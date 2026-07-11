@@ -1,0 +1,83 @@
+# Menu Resource Generator
+
+## PNG vs SVG
+
+For this CS2 particle menu, PNG is the right final asset format because Source 2's `vtex` pipeline consumes raster image frames for the sprite material. The VPCF layer only sees compiled texture frames, so SVG would still need to be rasterized before resource compilation.
+
+For long-term maintenance, avoid treating hand-edited PNGs as the source of truth. Use a template/config generator:
+
+- JSON stores menu data: title, eyebrow, hint, footer, tabs, item numbers, item titles, subtitles, and colors.
+- PowerShell/System.Drawing draws the final 1024x1024 PNG layers.
+- The script writes `.mks`, `.vtex`, and `.vpcf` files that match the current composite-particle renderer.
+- The official Panorama `bluedots_large` PNG is reused as a background texture input, not edited by hand.
+
+SVG is still useful as an intermediate design format for icons or complex vector decorations. If we add custom icons later, the best flow is `SVG source -> rasterized PNG layer -> VTEX`, with JSON still driving text and layout.
+
+## Current Generator
+
+Default config:
+
+```text
+F:\cs2dev\SkinTools\res\SwiftParticleMenuDemo\menu_config.json
+```
+
+Generate source assets and previews:
+
+```powershell
+powershell -ExecutionPolicy Bypass -File .\tools\generate_menu_assets.ps1
+```
+
+Use another config:
+
+```powershell
+powershell -ExecutionPolicy Bypass -File .\tools\generate_menu_assets.ps1 -ConfigPath .\menu_config.json
+```
+
+Build and deploy with another config:
+
+```powershell
+powershell -ExecutionPolicy Bypass -File .\build_and_deploy.ps1 -MenuConfigPath .\menu_config.json
+```
+
+## Config Fields
+
+```json
+{
+  "title": "Swift Particle Menu",
+  "eyebrow": "SERVER MENU",
+  "closeGlyph": "X",
+  "hint": "1-6 SELECT   W/S HIGHLIGHT   E SELECT   R CLOSE",
+  "footer": "SWIFT MENU",
+  "tabs": [
+    { "label": "ALL", "active": true }
+  ],
+  "style": {
+    "panelTopAlpha": 252,
+    "panelBottomAlpha": 248,
+    "backgroundTextureOpacity": 0.03,
+    "backgroundTextureTileSize": 576
+  },
+  "items": [
+    {
+      "number": "1",
+      "title": "Inventory",
+      "subtitle": "Browse player items",
+      "accent": "#E4AE39"
+    }
+  ]
+}
+```
+
+The current SwiftlyS2 plugin and VPCF paths are fixed to six menu rows. The generator validates this and fails fast if `items` does not contain exactly six entries. Supporting arbitrary item counts is the next runtime step: generate namespaced particle paths, make `ItemCount` dynamic, and precache resources from the same JSON.
+
+## Template Strategy
+
+For more menus, copy `menu_config.json` to a named config such as `menu_config.inventory.json`, change the data, then run the generator with `-ConfigPath`.
+
+Keep source control on:
+
+- JSON configs
+- generator script
+- optional source SVG/icon assets
+
+Treat generated PNG/MKS/VTEX/VPCF outputs as reproducible build outputs unless a resource compiler quirk requires keeping a checked-in template.

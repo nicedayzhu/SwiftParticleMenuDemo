@@ -1,6 +1,7 @@
 param(
     [string]$Cs2Root = "F:\Program Files (x86)\Steam\steamapps\common\Counter-Strike Global Offensive",
-    [string]$AddonName = "swift_particle_menu_demo"
+    [string]$AddonName = "swift_particle_menu_demo",
+    [string]$MenuConfigPath = (Join-Path $PSScriptRoot "..\menu_config.json")
 )
 
 $ErrorActionPreference = "Stop"
@@ -19,7 +20,7 @@ if (!(Test-Path $resourceCompiler)) {
     throw "resourcecompiler.exe not found: $resourceCompiler"
 }
 
-& (Join-Path $PSScriptRoot "generate_menu_assets.ps1") -OutputDir $sourceMaterialDir
+& (Join-Path $PSScriptRoot "generate_menu_assets.ps1") -OutputDir $sourceMaterialDir -ConfigPath $MenuConfigPath
 
 New-Item -ItemType Directory -Force -Path $contentMaterialDir | Out-Null
 New-Item -ItemType Directory -Force -Path $contentParticleDir | Out-Null

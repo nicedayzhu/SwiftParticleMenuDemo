@@ -1,4 +1,5 @@
 using Microsoft.Extensions.Logging;
+using System.Text.Json;
 using SwiftlyS2.Shared;
 using SwiftlyS2.Shared.Commands;
 using SwiftlyS2.Shared.EntitySystem;
@@ -60,7 +61,7 @@ public sealed partial class SwiftParticleMenuDemoPlugin(ISwiftlyCore core) : Bas
     private const string PreviewParticle = "particles/swift_particle_menu/menu_item_1_preview.vpcf";
     private const string OverlayTestParticle = "particles/swift_particle_menu/menu_item_1_overlay_lifetime_test.vpcf";
 
-    private static readonly string[] Labels =
+    private static readonly string[] DefaultLabels =
     [
         "Inventory",
         "Loadout",
@@ -171,12 +172,14 @@ public sealed partial class SwiftParticleMenuDemoPlugin(ISwiftlyCore core) : Bas
     private readonly Dictionary<int, long> chatOpenAtMs = [];
     private Guid? clientCommandHookId;
     private Guid? clientChatHookId;
+    private string[] labels = DefaultLabels.ToArray();
 
     private ILogger<SwiftParticleMenuDemoPlugin> Logger =>
         Core.LoggerFactory.CreateLogger<SwiftParticleMenuDemoPlugin>();
 
     public override void Load(bool hotReload)
     {
+        labels = LoadMenuLabels();
         Core.Event.OnPrecacheResource += OnPrecacheResource;
         Core.Event.OnTick += OnTick;
         Core.Event.OnClientKeyStateChanged += OnClientKeyStateChanged;
@@ -220,6 +223,56 @@ public sealed partial class SwiftParticleMenuDemoPlugin(ISwiftlyCore core) : Bas
         }
 
         Logger.LogInformation("SwiftParticleMenuDemo added {Count} resources to the precache manifest.", PrecacheResources.Length);
+    }
+
+    private string[] LoadMenuLabels()
+    {
+        var resolvedLabels = DefaultLabels.ToArray();
+        var configPath = Path.Combine(AppContext.BaseDirectory, "menu_config.json");
+
+        if (!File.Exists(configPath))
+        {
+            Logger.LogInformation("Menu config not found at {Path}; using built-in labels.", configPath);
+            return resolvedLabels;
+        }
+
+        try
+        {
+            using var document = JsonDocument.Parse(File.ReadAllText(configPath));
+            if (!document.RootElement.TryGetProperty("items", out var itemsElement) ||
+                itemsElement.ValueKind != JsonValueKind.Array)
+            {
+                Logger.LogWarning("Menu config {Path} does not contain an items array; using built-in labels.", configPath);
+                return resolvedLabels;
+            }
+
+            var index = 0;
+            foreach (var itemElement in itemsElement.EnumerateArray())
+            {
+                if (index >= ItemCount)
+                    break;
+
+                if (itemElement.TryGetProperty("title", out var titleElement) &&
+                    titleElement.ValueKind == JsonValueKind.String)
+                {
+                    var title = titleElement.GetString();
+                    if (!string.IsNullOrWhiteSpace(title))
+                    {
+                        resolvedLabels[index] = title;
+                    }
+                }
+
+                index++;
+            }
+
+            Logger.LogInformation("Loaded {Count} menu labels from {Path}.", resolvedLabels.Length, configPath);
+            return resolvedLabels;
+        }
+        catch (Exception ex)
+        {
+            Logger.LogWarning(ex, "Failed to load menu labels from {Path}; using built-in labels.", configPath);
+            return resolvedLabels;
+        }
     }
 
     [Command("swift_particle_menu_test", registerRaw: true, helpText: "Spawn the standalone preview particle for 10 seconds.")]
@@ -598,7 +651,7 @@ public sealed partial class SwiftParticleMenuDemoPlugin(ISwiftlyCore core) : Bas
                         startActive: true,
                         hudLayout);
 
-                    session.Items.Add(new MenuItem(i, Labels[i], particle, localY, logicalPosition, HudItemX, HudPanelY));
+                    session.Items.Add(new MenuItem(i, labels[i], particle, localY, logicalPosition, HudItemX, HudPanelY));
                 }
             }
             else
@@ -613,7 +666,7 @@ public sealed partial class SwiftParticleMenuDemoPlugin(ISwiftlyCore core) : Bas
                         : null;
                     var particle = SpawnMenuParticle(player.Slot, BuiltinItemParticle, position, pose.SpriteAngles, startActive: true, hudLayout);
 
-                    session.Items.Add(new MenuItem(i, Labels[i], particle, localY, position, HudItemX, hudY));
+                    session.Items.Add(new MenuItem(i, labels[i], particle, localY, position, HudItemX, hudY));
                 }
 
                 var highlightLayout = useHudOverlay

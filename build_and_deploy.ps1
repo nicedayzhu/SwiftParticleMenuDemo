@@ -7,7 +7,8 @@ param(
     [switch]$SkipGameInfo,
     [switch]$SkipServerVpk,
     [switch]$SkipServerGameInfo,
-    [switch]$NoClean
+    [switch]$NoClean,
+    [string]$MenuConfigPath = (Join-Path $PSScriptRoot "menu_config.json")
 )
 
 $ErrorActionPreference = "Stop"
@@ -50,7 +51,7 @@ try {
 
     if (!$SkipAssetBuild) {
         Write-Host "Compiling Source 2 menu assets..."
-        & (Join-Path $ProjectRoot "tools\build_source2_assets.ps1") -Cs2Root $Cs2Root -AddonName $AddonName
+        & (Join-Path $ProjectRoot "tools\build_source2_assets.ps1") -Cs2Root $Cs2Root -AddonName $AddonName -MenuConfigPath $MenuConfigPath
     }
 
     if (!$SkipLocalVpk) {

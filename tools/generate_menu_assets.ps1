@@ -1,6 +1,8 @@
 param(
     [string]$OutputDir = (Join-Path $PSScriptRoot "..\resources_src\materials\swift_particle_menu"),
-    [string]$NativeDotTexturePath = (Join-Path $PSScriptRoot "assets\bluedots_large.png")
+    [string]$NativeDotTexturePath = (Join-Path $PSScriptRoot "assets\bluedots_large.png"),
+    [string]$ConfigPath = (Join-Path $PSScriptRoot "..\menu_config.json"),
+    [string]$PreviewDir = (Join-Path $PSScriptRoot "..\build\previews")
 )
 
 $ErrorActionPreference = "Stop"
@@ -9,14 +11,171 @@ Add-Type -AssemblyName System.Drawing
 
 New-Item -ItemType Directory -Force -Path $OutputDir | Out-Null
 
-$items = @(
-    @{ Number = "1"; Title = "Inventory"; Subtitle = "Browse player items"; Accent = [System.Drawing.Color]::FromArgb(255, 228, 174, 57) },
-    @{ Number = "2"; Title = "Loadout"; Subtitle = "Equip saved presets"; Accent = [System.Drawing.Color]::FromArgb(255, 228, 174, 57) },
-    @{ Number = "3"; Title = "Market"; Subtitle = "Open trade actions"; Accent = [System.Drawing.Color]::FromArgb(255, 228, 174, 57) },
-    @{ Number = "4"; Title = "Craft"; Subtitle = "Combine materials"; Accent = [System.Drawing.Color]::FromArgb(255, 228, 174, 57) },
-    @{ Number = "5"; Title = "Settings"; Subtitle = "Tune menu options"; Accent = [System.Drawing.Color]::FromArgb(255, 228, 174, 57) },
-    @{ Number = "6"; Title = "Close"; Subtitle = "Dismiss the menu"; Accent = [System.Drawing.Color]::FromArgb(255, 219, 68, 55) }
-)
+function Get-JsonValue {
+    param(
+        [object]$Object,
+        [string]$Name,
+        [object]$Default
+    )
+
+    if ($null -eq $Object) {
+        return $Default
+    }
+
+    $property = $Object.PSObject.Properties[$Name]
+    if ($null -eq $property -or $null -eq $property.Value) {
+        return $Default
+    }
+
+    return $property.Value
+}
+
+function ConvertTo-MenuColor {
+    param(
+        [object]$Value,
+        [System.Drawing.Color]$Default
+    )
+
+    if ($Value -is [System.Drawing.Color]) {
+        return $Value
+    }
+
+    if ($Value -is [string] -and $Value.StartsWith("#")) {
+        $hex = $Value.Substring(1)
+        if ($hex.Length -eq 6) {
+            $r = [Convert]::ToInt32($hex.Substring(0, 2), 16)
+            $g = [Convert]::ToInt32($hex.Substring(2, 2), 16)
+            $b = [Convert]::ToInt32($hex.Substring(4, 2), 16)
+            return [System.Drawing.Color]::FromArgb(255, $r, $g, $b)
+        }
+
+        if ($hex.Length -eq 8) {
+            $a = [Convert]::ToInt32($hex.Substring(0, 2), 16)
+            $r = [Convert]::ToInt32($hex.Substring(2, 2), 16)
+            $g = [Convert]::ToInt32($hex.Substring(4, 2), 16)
+            $b = [Convert]::ToInt32($hex.Substring(6, 2), 16)
+            return [System.Drawing.Color]::FromArgb($a, $r, $g, $b)
+        }
+    }
+
+    return $Default
+}
+
+function ConvertTo-MenuFloat {
+    param(
+        [object]$Value,
+        [double]$Default
+    )
+
+    if ($null -eq $Value) {
+        return $Default
+    }
+
+    return [Convert]::ToDouble($Value, [System.Globalization.CultureInfo]::InvariantCulture)
+}
+
+function ConvertTo-MenuInt {
+    param(
+        [object]$Value,
+        [int]$Default
+    )
+
+    if ($null -eq $Value) {
+        return $Default
+    }
+
+    return [Convert]::ToInt32($Value, [System.Globalization.CultureInfo]::InvariantCulture)
+}
+
+function Read-MenuConfig {
+    param([string]$Path)
+
+    if (!(Test-Path -LiteralPath $Path)) {
+        throw "Menu config not found: $Path"
+    }
+
+    $raw = Get-Content -Raw -LiteralPath $Path
+    return $raw | ConvertFrom-Json
+}
+
+$menuConfig = Read-MenuConfig -Path $ConfigPath
+$menuTitle = [string](Get-JsonValue $menuConfig "title" "SWIFT MENU")
+$menuEyebrow = [string](Get-JsonValue $menuConfig "eyebrow" "SERVER MENU")
+$menuCloseGlyph = [string](Get-JsonValue $menuConfig "closeGlyph" "X")
+$menuHint = [string](Get-JsonValue $menuConfig "hint" "SELECT AN ACTION")
+$menuFooter = [string](Get-JsonValue $menuConfig "footer" "SWIFT MENU")
+$style = Get-JsonValue $menuConfig "style" ([pscustomobject]@{})
+$dotOpacity = ConvertTo-MenuFloat (Get-JsonValue $style "backgroundTextureOpacity" 0.030) 0.030
+$dotTileSize = ConvertTo-MenuInt (Get-JsonValue $style "backgroundTextureTileSize" 576) 576
+$panelTopAlpha = ConvertTo-MenuInt (Get-JsonValue $style "panelTopAlpha" 252) 252
+$panelBottomAlpha = ConvertTo-MenuInt (Get-JsonValue $style "panelBottomAlpha" 248) 248
+$tabs = @(Get-JsonValue $menuConfig "tabs" @())
+if ($tabs.Count -eq 0) {
+    $tabs = @(
+        [pscustomobject]@{ label = "ALL"; active = $true },
+        [pscustomobject]@{ label = "PLAYER"; active = $false },
+        [pscustomobject]@{ label = "WEAPONS"; active = $false },
+        [pscustomobject]@{ label = "MAPS"; active = $false },
+        [pscustomobject]@{ label = "DYNAMIC"; active = $false }
+    )
+}
+
+$rawItems = @(Get-JsonValue $menuConfig "items" @())
+if ($rawItems.Count -ne 6) {
+    throw "This demo plugin currently expects exactly 6 menu items; config '$ConfigPath' has $($rawItems.Count)."
+}
+
+$defaultAccent = [System.Drawing.Color]::FromArgb(255, 228, 174, 57)
+$items = for ($i = 0; $i -lt $rawItems.Count; $i++) {
+    $rawItem = $rawItems[$i]
+    [pscustomobject]@{
+        Number = [string](Get-JsonValue $rawItem "number" (($i + 1).ToString()))
+        Title = [string](Get-JsonValue $rawItem "title" ("Item {0}" -f ($i + 1)))
+        Subtitle = [string](Get-JsonValue $rawItem "subtitle" "")
+        Accent = ConvertTo-MenuColor (Get-JsonValue $rawItem "accent" "#E4AE39") $defaultAccent
+    }
+}
+
+function Draw-MenuTabs {
+    param(
+        [System.Drawing.Graphics]$Graphics,
+        [object[]]$Tabs,
+        [System.Drawing.Font]$Font,
+        [System.Drawing.Brush]$ActiveTextBrush,
+        [System.Drawing.Brush]$InactiveTextBrush,
+        [float]$X,
+        [float]$Y,
+        [float]$Height
+    )
+
+    $cursorX = $X
+    foreach ($tab in $Tabs) {
+        $label = [string](Get-JsonValue $tab "label" "")
+        if ([string]::IsNullOrWhiteSpace($label)) {
+            continue
+        }
+
+        $isActive = [bool](Get-JsonValue $tab "active" $false)
+        $size = $Graphics.MeasureString($label, $Font)
+        $width = [Math]::Max(54.0, [Math]::Ceiling($size.Width) + 28.0)
+
+        if ($isActive) {
+            $activeTabRect = [System.Drawing.RectangleF]::new($cursorX, $Y, $width, $Height)
+            $activeTabBrush = [System.Drawing.SolidBrush]::new([System.Drawing.Color]::FromArgb(28, 130, 215, 255))
+            $Graphics.FillRectangle($activeTabBrush, $activeTabRect)
+            $activeTabBrush.Dispose()
+
+            $activeTabPen = [System.Drawing.Pen]::new([System.Drawing.Color]::FromArgb(50, 130, 215, 255), 1)
+            $Graphics.DrawRectangle($activeTabPen, $activeTabRect.X, $activeTabRect.Y, $activeTabRect.Width, $activeTabRect.Height)
+            $activeTabPen.Dispose()
+        }
+
+        $textX = $cursorX + (($width - $size.Width) / 2)
+        $textBrush = if ($isActive) { $ActiveTextBrush } else { $InactiveTextBrush }
+        $Graphics.DrawString($label, $Font, $textBrush, $textX, $Y + 7)
+        $cursorX += $width + 12
+    }
+}
 
 function New-MenuItemBitmap {
     param(
@@ -431,8 +590,8 @@ function New-CompositeMenuLayerBitmap {
 
         $panelBrush = [System.Drawing.Drawing2D.LinearGradientBrush]::new(
             $panel,
-            [System.Drawing.Color]::FromArgb(252, 8, 13, 18),
-            [System.Drawing.Color]::FromArgb(248, 20, 28, 36),
+            [System.Drawing.Color]::FromArgb($panelTopAlpha, 8, 13, 18),
+            [System.Drawing.Color]::FromArgb($panelBottomAlpha, 20, 28, 36),
             32)
         $graphics.FillPath($panelBrush, $panelPath)
         $panelBrush.Dispose()
@@ -444,12 +603,12 @@ function New-CompositeMenuLayerBitmap {
             $dotColorMatrix.Matrix00 = 0.52
             $dotColorMatrix.Matrix11 = 0.72
             $dotColorMatrix.Matrix22 = 0.88
-            # Slightly stronger than Panorama's 0.018 so the pattern survives DXT5 compression.
-            $dotColorMatrix.Matrix33 = 0.030
+            # Slightly stronger than Panorama's 0.018 by default so the
+            # pattern survives DXT5 compression.
+            $dotColorMatrix.Matrix33 = [single]$dotOpacity
             $dotAttributes.SetColorMatrix($dotColorMatrix)
 
             $graphics.SetClip($panelPath)
-            $dotTileSize = 576
             for ($dotY = [int]$panel.Y; $dotY -lt $panel.Bottom; $dotY += $dotTileSize) {
                 for ($dotX = [int]$panel.X; $dotX -lt $panel.Right; $dotX += $dotTileSize) {
                     $dotDestination = [System.Drawing.Rectangle]::new($dotX, $dotY, $dotTileSize, $dotTileSize)
@@ -485,28 +644,24 @@ function New-CompositeMenuLayerBitmap {
         $statusFont = [System.Drawing.Font]::new("Bahnschrift SemiCondensed", 18, [System.Drawing.FontStyle]::Regular, [System.Drawing.GraphicsUnit]::Pixel)
         $footerFont = [System.Drawing.Font]::new("Bahnschrift SemiCondensed", 14, [System.Drawing.FontStyle]::Regular, [System.Drawing.GraphicsUnit]::Pixel)
 
-        $graphics.DrawString("SWIFT MENU", $titleFont, $titleBrush, 118, 82)
-        $graphics.DrawString("SERVER MENU", $subFont, $goldBrush, 120, 142)
-        $graphics.DrawString("X", $titleFont, $mutedBrush, 872, 82)
+        $graphics.DrawString($menuTitle, $titleFont, $titleBrush, 118, 82)
+        $graphics.DrawString($menuEyebrow, $subFont, $goldBrush, 120, 142)
+        $graphics.DrawString($menuCloseGlyph, $titleFont, $mutedBrush, 872, 82)
 
         $dividerPen = [System.Drawing.Pen]::new([System.Drawing.Color]::FromArgb(166, 228, 174, 57), 1)
         $graphics.DrawLine($dividerPen, 118, 184, 906, 184)
         $dividerPen.Dispose()
 
-        $activeTabRect = [System.Drawing.RectangleF]::new(118, 207, 64, 34)
-        $activeTabBrush = [System.Drawing.SolidBrush]::new([System.Drawing.Color]::FromArgb(28, 130, 215, 255))
-        $graphics.FillRectangle($activeTabBrush, $activeTabRect)
-        $activeTabBrush.Dispose()
-        $activeTabPen = [System.Drawing.Pen]::new([System.Drawing.Color]::FromArgb(50, 130, 215, 255), 1)
-        $graphics.DrawRectangle($activeTabPen, $activeTabRect.X, $activeTabRect.Y, $activeTabRect.Width, $activeTabRect.Height)
-        $activeTabPen.Dispose()
-
-        $graphics.DrawString("ALL", $tabFont, $blueBrush, 133, 214)
-        $graphics.DrawString("PLAYER", $tabFont, $dimBrush, 199, 214)
-        $graphics.DrawString("WEAPONS", $tabFont, $dimBrush, 292, 214)
-        $graphics.DrawString("MAPS", $tabFont, $dimBrush, 415, 214)
-        $graphics.DrawString("DYNAMIC", $tabFont, $dimBrush, 487, 214)
-        $graphics.DrawString("SELECT AN ACTION", $statusFont, $mutedBrush, 120, 270)
+        Draw-MenuTabs `
+            -Graphics $graphics `
+            -Tabs $tabs `
+            -Font $tabFont `
+            -ActiveTextBrush $blueBrush `
+            -InactiveTextBrush $dimBrush `
+            -X 118 `
+            -Y 207 `
+            -Height 34
+        $graphics.DrawString($menuHint, $statusFont, $mutedBrush, 120, 270)
 
         for ($i = 0; $i -lt $items.Count; $i++) {
             $currentY = $rowY + ($i * ($rowHeight + $rowGap))
@@ -536,7 +691,8 @@ function New-CompositeMenuLayerBitmap {
         $footerPen = [System.Drawing.Pen]::new([System.Drawing.Color]::FromArgb(62, 228, 174, 57), 1)
         $graphics.DrawLine($footerPen, 118, 880, 906, 880)
         $footerPen.Dispose()
-        $graphics.DrawString("SWIFT MENU", $footerFont, $dimBrush, 452, 916)
+        $footerSize = $graphics.MeasureString($menuFooter, $footerFont)
+        $graphics.DrawString($menuFooter, $footerFont, $dimBrush, 512 - ($footerSize.Width / 2), 916)
 
         $goldBrush.Dispose()
         $blueBrush.Dispose()
@@ -863,7 +1019,7 @@ New-DuplicatedFrameSequenceDefinition `
     -TextureName "menu_shell" `
     -Path (Join-Path $OutputDir "menu_shell.mks")
 
-$previewDir = Join-Path (Split-Path -Parent $PSScriptRoot) "build\previews"
+$previewDir = $PreviewDir
 New-Item -ItemType Directory -Force -Path $previewDir | Out-Null
 New-CompositeMenuPreview `
     -SelectedIndex -1 `
@@ -950,3 +1106,4 @@ New-MenuParticleDefinition `
 
 Write-Host "Generated menu PNG assets in $OutputDir"
 Write-Host "Generated menu VPCF assets in $particleDir"
+Write-Host "Menu config: $ConfigPath"

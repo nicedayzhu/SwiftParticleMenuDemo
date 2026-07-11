@@ -48,6 +48,14 @@ Generate PNGs in this repo:
 powershell -ExecutionPolicy Bypass -File .\tools\generate_menu_assets.ps1
 ```
 
+Menu text and style inputs live in `menu_config.json`. The same file is copied with the plugin publish output so server-side selection feedback uses the same item titles as the generated particle art. To generate with another menu definition:
+
+```powershell
+powershell -ExecutionPolicy Bypass -File .\tools\generate_menu_assets.ps1 -ConfigPath .\menu_config.json
+```
+
+More details are in `docs/menu-resource-generator.md`.
+
 Compile them into a CS2 addon with Valve's resource compiler:
 
 ```powershell
@@ -96,6 +104,7 @@ Useful switches:
 powershell -ExecutionPolicy Bypass -File .\build_and_deploy.ps1 -SkipAssetBuild -SkipLocalVpk -SkipGameInfo
 powershell -ExecutionPolicy Bypass -File .\build_and_deploy.ps1 -SkipServerVpk -SkipServerGameInfo
 powershell -ExecutionPolicy Bypass -File .\build_and_deploy.ps1 -ServerRoot F:\csgoserver_win\cs2 -Cs2Root "F:\Program Files (x86)\Steam\steamapps\common\Counter-Strike Global Offensive"
+powershell -ExecutionPolicy Bypass -File .\build_and_deploy.ps1 -MenuConfigPath .\menu_config.json
 ```
 
 ## Practical Limits

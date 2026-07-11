@@ -1,0 +1,58 @@
+{
+  "title": "Swift Particle Menu",
+  "eyebrow": "SERVER MENU",
+  "closeGlyph": "X",
+  "hint": "1-6 SELECT   W/S HIGHLIGHT   E SELECT   R CLOSE",
+  "footer": "SWIFT MENU",
+  "tabs": [
+    { "label": "ALL", "active": true },
+    { "label": "PLAYER", "active": false },
+    { "label": "WEAPONS", "active": false },
+    { "label": "MAPS", "active": false },
+    { "label": "DYNAMIC", "active": false }
+  ],
+  "style": {
+    "panelTopAlpha": 252,
+    "panelBottomAlpha": 248,
+    "backgroundTextureOpacity": 0.03,
+    "backgroundTextureTileSize": 576
+  },
+  "items": [
+    {
+      "number": "1",
+      "title": "Inventory",
+      "subtitle": "Browse player items",
+      "accent": "#E4AE39"
+    },
+    {
+      "number": "2",
+      "title": "Loadout",
+      "subtitle": "Equip saved presets",
+      "accent": "#E4AE39"
+    },
+    {
+      "number": "3",
+      "title": "Market",
+      "subtitle": "Open trade actions",
+      "accent": "#E4AE39"
+    },
+    {
+      "number": "4",
+      "title": "Craft",
+      "subtitle": "Combine materials",
+      "accent": "#E4AE39"
+    },
+    {
+      "number": "5",
+      "title": "Settings",
+      "subtitle": "Tune menu options",
+      "accent": "#E4AE39"
+    },
+    {
+      "number": "6",
+      "title": "Close",
+      "subtitle": "Dismiss the menu",
+      "accent": "#DB4437"
+    }
+  ]
+}
