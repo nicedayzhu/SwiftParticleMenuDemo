@@ -14,7 +14,7 @@ namespace SwiftParticleMenuDemo;
 
 [PluginMetadata(
     Id = "swift_particle_menu_demo",
-    Version = "1.3.0-composite-layers",
+    Version = "1.4.0-native-style",
     Name = "Swift Particle Menu Demo",
     Author = "SkinTools",
     Description = "Image particle screen-locked menu proof of concept using info_particle_system.",
@@ -39,8 +39,8 @@ public sealed partial class SwiftParticleMenuDemoPlugin(ISwiftlyCore core) : Bas
     private const float HudTopY = 1.35f;
     private const float HudHeaderY = 1.95f;
     private const float HudHeaderScale = 0.18f;
-    private const float HudPanelY = 0.32f;
-    private const float HudPanelScale = 0.38f;
+    private const float HudPanelY = 0.10f;
+    private const float HudPanelScale = 0.44f;
     private const float HudItemSpacing = 0.54f;
     private const float HudHighlightYOffset = 0.0f;
     private const ulong MenuCandidateButtonBits = ulong.MaxValue << 20;

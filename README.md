@@ -4,6 +4,8 @@ This is a SwiftlyS2 proof of concept for a screen-locked menu made from image ma
 
 The custom HUD renderer uses a composite particle layout: one opaque shell particle draws the complete panel background, while six transparent item particles share the exact same canvas, screen offset, and scale. Each item texture has an idle frame and a selected frame. This keeps the menu visually continuous while allowing every row to be animated or tinted independently.
 
+The shell styling mirrors the Panorama prototype under `swift_menu_poc`: charcoal chrome, CS2 gold and ice-blue accents, condensed UI typography, and the native `bluedots_large` background texture stored in `tools/assets/` for reproducible asset generation.
+
 ## What It Does
 
 - Spawns one shell particle and six independently controlled item particles.
