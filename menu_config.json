@@ -12,11 +12,14 @@
     { "label": "DYNAMIC", "active": false }
   ],
   "style": {
-    "panelTopAlpha": 252,
-    "panelBottomAlpha": 248,
-    "backgroundTextureOpacity": 0.075,
+    "panelTopAlpha": 232,
+    "panelBottomAlpha": 226,
+    "panelTopColor": "#30302E",
+    "panelBottomColor": "#252422",
+    "panelShadowAlpha": 0,
+    "backgroundTextureOpacity": 0.065,
     "backgroundTextureTileSize": 576,
-    "backgroundTextureTint": "#84B8E0"
+    "backgroundTextureTint": "#A8B4B8"
   },
   "items": [
     {

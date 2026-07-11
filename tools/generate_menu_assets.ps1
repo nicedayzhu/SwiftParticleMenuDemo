@@ -112,6 +112,13 @@ $dotTint = ConvertTo-MenuColor `
     ([System.Drawing.Color]::FromArgb(255, 132, 184, 224))
 $panelTopAlpha = ConvertTo-MenuInt (Get-JsonValue $style "panelTopAlpha" 252) 252
 $panelBottomAlpha = ConvertTo-MenuInt (Get-JsonValue $style "panelBottomAlpha" 248) 248
+$panelTopColor = ConvertTo-MenuColor `
+    (Get-JsonValue $style "panelTopColor" "#30302E") `
+    ([System.Drawing.Color]::FromArgb(255, 48, 48, 46))
+$panelBottomColor = ConvertTo-MenuColor `
+    (Get-JsonValue $style "panelBottomColor" "#252422") `
+    ([System.Drawing.Color]::FromArgb(255, 37, 36, 34))
+$panelShadowAlpha = ConvertTo-MenuInt (Get-JsonValue $style "panelShadowAlpha" 0) 0
 $tabs = @(Get-JsonValue $menuConfig "tabs" @())
 if ($tabs.Count -eq 0) {
     $tabs = @(
@@ -571,17 +578,19 @@ function New-CompositeMenuLayerBitmap {
 
     if ($Layer -eq "Shell") {
         $shadowRect = [System.Drawing.RectangleF]::new(52, 56, 920, 928)
-        $shadowPath = [System.Drawing.Drawing2D.GraphicsPath]::new()
-        $shadowRadius = 18
-        $shadowPath.AddArc($shadowRect.X, $shadowRect.Y, $shadowRadius, $shadowRadius, 180, 90)
-        $shadowPath.AddArc($shadowRect.Right - $shadowRadius, $shadowRect.Y, $shadowRadius, $shadowRadius, 270, 90)
-        $shadowPath.AddArc($shadowRect.Right - $shadowRadius, $shadowRect.Bottom - $shadowRadius, $shadowRadius, $shadowRadius, 0, 90)
-        $shadowPath.AddArc($shadowRect.X, $shadowRect.Bottom - $shadowRadius, $shadowRadius, $shadowRadius, 90, 90)
-        $shadowPath.CloseFigure()
-        $shadowBrush = [System.Drawing.SolidBrush]::new([System.Drawing.Color]::FromArgb(112, 0, 0, 0))
-        $graphics.FillPath($shadowBrush, $shadowPath)
-        $shadowBrush.Dispose()
-        $shadowPath.Dispose()
+        if ($panelShadowAlpha -gt 0) {
+            $shadowPath = [System.Drawing.Drawing2D.GraphicsPath]::new()
+            $shadowRadius = 18
+            $shadowPath.AddArc($shadowRect.X, $shadowRect.Y, $shadowRadius, $shadowRadius, 180, 90)
+            $shadowPath.AddArc($shadowRect.Right - $shadowRadius, $shadowRect.Y, $shadowRadius, $shadowRadius, 270, 90)
+            $shadowPath.AddArc($shadowRect.Right - $shadowRadius, $shadowRect.Bottom - $shadowRadius, $shadowRadius, $shadowRadius, 0, 90)
+            $shadowPath.AddArc($shadowRect.X, $shadowRect.Bottom - $shadowRadius, $shadowRadius, $shadowRadius, 90, 90)
+            $shadowPath.CloseFigure()
+            $shadowBrush = [System.Drawing.SolidBrush]::new([System.Drawing.Color]::FromArgb($panelShadowAlpha, 0, 0, 0))
+            $graphics.FillPath($shadowBrush, $shadowPath)
+            $shadowBrush.Dispose()
+            $shadowPath.Dispose()
+        }
 
         $panelPath = [System.Drawing.Drawing2D.GraphicsPath]::new()
         $panelRadius = 8
@@ -593,8 +602,8 @@ function New-CompositeMenuLayerBitmap {
 
         $panelBrush = [System.Drawing.Drawing2D.LinearGradientBrush]::new(
             $panel,
-            [System.Drawing.Color]::FromArgb($panelTopAlpha, 8, 13, 18),
-            [System.Drawing.Color]::FromArgb($panelBottomAlpha, 20, 28, 36),
+            [System.Drawing.Color]::FromArgb($panelTopAlpha, $panelTopColor),
+            [System.Drawing.Color]::FromArgb($panelBottomAlpha, $panelBottomColor),
             32)
         $graphics.FillPath($panelBrush, $panelPath)
         $panelBrush.Dispose()
@@ -672,7 +681,7 @@ function New-CompositeMenuLayerBitmap {
             $rowBrush = [System.Drawing.Drawing2D.LinearGradientBrush]::new(
                 $rowRect,
                 [System.Drawing.Color]::FromArgb(20, 255, 255, 255),
-                [System.Drawing.Color]::FromArgb(42, 20, 28, 36),
+                [System.Drawing.Color]::FromArgb(42, 54, 52, 48),
                 0)
             $graphics.FillRectangle($rowBrush, $rowRect)
             $rowBrush.Dispose()
@@ -682,7 +691,7 @@ function New-CompositeMenuLayerBitmap {
             $graphics.DrawRectangle($rowBorderPen, $rowRect.X, $rowRect.Y, $rowRect.Width, $rowRect.Height)
             $rowBorderPen.Dispose()
 
-            $keyBackBrush = [System.Drawing.SolidBrush]::new([System.Drawing.Color]::FromArgb(64, 0, 0, 0))
+            $keyBackBrush = [System.Drawing.SolidBrush]::new([System.Drawing.Color]::FromArgb(58, 46, 45, 42))
             $graphics.FillRectangle($keyBackBrush, $rowX, $currentY, 72, $rowHeight)
             $keyBackBrush.Dispose()
 
