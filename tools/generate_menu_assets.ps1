@@ -107,6 +107,9 @@ $menuFooter = [string](Get-JsonValue $menuConfig "footer" "SWIFT MENU")
 $style = Get-JsonValue $menuConfig "style" ([pscustomobject]@{})
 $dotOpacity = ConvertTo-MenuFloat (Get-JsonValue $style "backgroundTextureOpacity" 0.030) 0.030
 $dotTileSize = ConvertTo-MenuInt (Get-JsonValue $style "backgroundTextureTileSize" 576) 576
+$dotTint = ConvertTo-MenuColor `
+    (Get-JsonValue $style "backgroundTextureTint" "#84B8E0") `
+    ([System.Drawing.Color]::FromArgb(255, 132, 184, 224))
 $panelTopAlpha = ConvertTo-MenuInt (Get-JsonValue $style "panelTopAlpha" 252) 252
 $panelBottomAlpha = ConvertTo-MenuInt (Get-JsonValue $style "panelBottomAlpha" 248) 248
 $tabs = @(Get-JsonValue $menuConfig "tabs" @())
@@ -600,9 +603,9 @@ function New-CompositeMenuLayerBitmap {
             $dotTexture = [System.Drawing.Image]::FromFile($NativeDotTexturePath)
             $dotAttributes = [System.Drawing.Imaging.ImageAttributes]::new()
             $dotColorMatrix = [System.Drawing.Imaging.ColorMatrix]::new()
-            $dotColorMatrix.Matrix00 = 0.52
-            $dotColorMatrix.Matrix11 = 0.72
-            $dotColorMatrix.Matrix22 = 0.88
+            $dotColorMatrix.Matrix00 = [single]($dotTint.R / 255.0)
+            $dotColorMatrix.Matrix11 = [single]($dotTint.G / 255.0)
+            $dotColorMatrix.Matrix22 = [single]($dotTint.B / 255.0)
             # Slightly stronger than Panorama's 0.018 by default so the
             # pattern survives DXT5 compression.
             $dotColorMatrix.Matrix33 = [single]$dotOpacity

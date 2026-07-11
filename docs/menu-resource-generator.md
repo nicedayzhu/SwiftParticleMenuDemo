@@ -54,8 +54,9 @@ powershell -ExecutionPolicy Bypass -File .\build_and_deploy.ps1 -MenuConfigPath 
   "style": {
     "panelTopAlpha": 252,
     "panelBottomAlpha": 248,
-    "backgroundTextureOpacity": 0.03,
-    "backgroundTextureTileSize": 576
+    "backgroundTextureOpacity": 0.075,
+    "backgroundTextureTileSize": 576,
+    "backgroundTextureTint": "#84B8E0"
   },
   "items": [
     {
@@ -69,6 +70,8 @@ powershell -ExecutionPolicy Bypass -File .\build_and_deploy.ps1 -MenuConfigPath 
 ```
 
 The current SwiftlyS2 plugin and VPCF paths are fixed to six menu rows. The generator validates this and fails fast if `items` does not contain exactly six entries. Supporting arbitrary item counts is the next runtime step: generate namespaced particle paths, make `ItemCount` dynamic, and precache resources from the same JSON.
+
+`backgroundTextureOpacity`, `backgroundTextureTileSize`, and `backgroundTextureTint` control the Panorama-like `bluedots_large` texture baked into `menu_shell.png`. The particle renderer still uses one compiled sprite texture; the dot material is not layered at runtime like CSS, it is rasterized into the shell asset before `.vtex` compilation.
 
 ## Template Strategy
 

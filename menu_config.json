@@ -14,8 +14,9 @@
   "style": {
     "panelTopAlpha": 252,
     "panelBottomAlpha": 248,
-    "backgroundTextureOpacity": 0.03,
-    "backgroundTextureTileSize": 576
+    "backgroundTextureOpacity": 0.075,
+    "backgroundTextureTileSize": 576,
+    "backgroundTextureTint": "#84B8E0"
   },
   "items": [
     {
