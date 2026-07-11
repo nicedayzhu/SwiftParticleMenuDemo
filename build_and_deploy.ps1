@@ -14,6 +14,33 @@ param(
 $ErrorActionPreference = "Stop"
 Set-StrictMode -Version Latest
 
+if ($PSVersionTable.PSEdition -ne "Core" -or $PSVersionTable.PSVersion.Major -lt 7) {
+    $pwsh = Get-Command pwsh -ErrorAction SilentlyContinue
+    if ($null -eq $pwsh) {
+        throw "PowerShell 7+ (pwsh) is required for stable menu build and deploy."
+    }
+
+    $pwshArgs = @(
+        "-NoProfile",
+        "-ExecutionPolicy", "Bypass",
+        "-File", $PSCommandPath,
+        "-ServerRoot", $ServerRoot,
+        "-Cs2Root", $Cs2Root,
+        "-AddonName", $AddonName,
+        "-MenuConfigPath", $MenuConfigPath
+    )
+
+    if ($SkipAssetBuild.IsPresent) { $pwshArgs += "-SkipAssetBuild" }
+    if ($SkipLocalVpk.IsPresent) { $pwshArgs += "-SkipLocalVpk" }
+    if ($SkipGameInfo.IsPresent) { $pwshArgs += "-SkipGameInfo" }
+    if ($SkipServerVpk.IsPresent) { $pwshArgs += "-SkipServerVpk" }
+    if ($SkipServerGameInfo.IsPresent) { $pwshArgs += "-SkipServerGameInfo" }
+    if ($NoClean.IsPresent) { $pwshArgs += "-NoClean" }
+
+    & $pwsh.Source @pwshArgs
+    exit $LASTEXITCODE
+}
+
 $ProjectRoot = Split-Path -Parent $MyInvocation.MyCommand.Path
 $PluginName = "SwiftParticleMenuDemo"
 $ServerPluginDir = Join-Path $ServerRoot "game\csgo\addons\swiftlys2\plugins\$PluginName"

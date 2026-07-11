@@ -7,6 +7,23 @@ param(
 
 $ErrorActionPreference = "Stop"
 
+if ($PSVersionTable.PSEdition -ne "Core" -or $PSVersionTable.PSVersion.Major -lt 7) {
+    $pwsh = Get-Command pwsh -ErrorAction SilentlyContinue
+    if ($null -eq $pwsh) {
+        throw "PowerShell 7+ (pwsh) is required for stable menu asset generation."
+    }
+
+    & $pwsh.Source `
+        -NoProfile `
+        -ExecutionPolicy Bypass `
+        -File $PSCommandPath `
+        -OutputDir $OutputDir `
+        -NativeDotTexturePath $NativeDotTexturePath `
+        -ConfigPath $ConfigPath `
+        -PreviewDir $PreviewDir
+    exit $LASTEXITCODE
+}
+
 Add-Type -AssemblyName System.Drawing
 
 New-Item -ItemType Directory -Force -Path $OutputDir | Out-Null

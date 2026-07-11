@@ -6,6 +6,22 @@ param(
 
 $ErrorActionPreference = "Stop"
 
+if ($PSVersionTable.PSEdition -ne "Core" -or $PSVersionTable.PSVersion.Major -lt 7) {
+    $pwsh = Get-Command pwsh -ErrorAction SilentlyContinue
+    if ($null -eq $pwsh) {
+        throw "PowerShell 7+ (pwsh) is required for stable menu asset builds."
+    }
+
+    & $pwsh.Source `
+        -NoProfile `
+        -ExecutionPolicy Bypass `
+        -File $PSCommandPath `
+        -Cs2Root $Cs2Root `
+        -AddonName $AddonName `
+        -MenuConfigPath $MenuConfigPath
+    exit $LASTEXITCODE
+}
+
 $projectRoot = Resolve-Path (Join-Path $PSScriptRoot "..")
 $sourceRoot = Join-Path $projectRoot "resources_src"
 $sourceMaterialDir = Join-Path $sourceRoot "materials\swift_particle_menu"

@@ -27,6 +27,8 @@ Generate source assets and previews:
 powershell -ExecutionPolicy Bypass -File .\tools\generate_menu_assets.ps1
 ```
 
+The build scripts standardize on PowerShell 7/`pwsh`. If they are launched from Windows PowerShell 5.1, they re-exec themselves with `pwsh` before generating PNG assets. This keeps `System.Drawing` output consistent with the tracked resources and prevents tiny cross-runtime antialiasing differences from making generated images look dirty after deploy builds.
+
 Use another config:
 
 ```powershell
