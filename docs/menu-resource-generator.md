@@ -59,6 +59,7 @@ powershell -ExecutionPolicy Bypass -File .\build_and_deploy.ps1 -MenuConfigPath 
     "panelTopColor": "#30302E",
     "panelBottomColor": "#252422",
     "panelShadowAlpha": 0,
+    "panelLeftAccentWidth": 0,
     "backgroundTextureOpacity": 0.065,
     "backgroundTextureTileSize": 576,
     "backgroundTextureTint": "#A8B4B8"
@@ -76,7 +77,7 @@ powershell -ExecutionPolicy Bypass -File .\build_and_deploy.ps1 -MenuConfigPath 
 
 The current SwiftlyS2 plugin and VPCF paths are fixed to six menu rows. The generator validates this and fails fast if `items` does not contain exactly six entries. Supporting arbitrary item counts is the next runtime step: generate namespaced particle paths, make `ItemCount` dynamic, and precache resources from the same JSON.
 
-`panelTopColor`, `panelBottomColor`, `panelTopAlpha`, and `panelBottomAlpha` control the shell color. `panelShadowAlpha` controls the baked outer shadow; the default is `0` because the Panorama reference reads cleaner without a dark halo in particle rendering.
+`panelTopColor`, `panelBottomColor`, `panelTopAlpha`, and `panelBottomAlpha` control the shell color. `panelShadowAlpha` controls the baked outer shadow; the default is `0` because the Panorama reference reads cleaner without a dark halo in particle rendering. `panelLeftAccentWidth` controls the shell's left gold accent strip; the default is `0`.
 
 `backgroundTextureOpacity`, `backgroundTextureTileSize`, and `backgroundTextureTint` control the Panorama-like `bluedots_large` texture baked into `menu_shell.png`. The particle renderer still uses one compiled sprite texture; the dot material is not layered at runtime like CSS, it is rasterized into the shell asset before `.vtex` compilation.
 

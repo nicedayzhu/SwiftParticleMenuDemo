@@ -136,6 +136,7 @@ $panelBottomColor = ConvertTo-MenuColor `
     (Get-JsonValue $style "panelBottomColor" "#252422") `
     ([System.Drawing.Color]::FromArgb(255, 37, 36, 34))
 $panelShadowAlpha = ConvertTo-MenuInt (Get-JsonValue $style "panelShadowAlpha" 0) 0
+$panelLeftAccentWidth = ConvertTo-MenuInt (Get-JsonValue $style "panelLeftAccentWidth" 0) 0
 $tabs = @(Get-JsonValue $menuConfig "tabs" @())
 if ($tabs.Count -eq 0) {
     $tabs = @(
@@ -665,7 +666,9 @@ function New-CompositeMenuLayerBitmap {
 
         $goldBrush = [System.Drawing.SolidBrush]::new($gold)
         $blueBrush = [System.Drawing.SolidBrush]::new($blue)
-        $graphics.FillRectangle($goldBrush, $panel.X, $panel.Y, 5, $panel.Height)
+        if ($panelLeftAccentWidth -gt 0) {
+            $graphics.FillRectangle($goldBrush, $panel.X, $panel.Y, $panelLeftAccentWidth, $panel.Height)
+        }
 
         $titleFont = [System.Drawing.Font]::new("Bahnschrift SemiBold Condensed", 50, [System.Drawing.FontStyle]::Regular, [System.Drawing.GraphicsUnit]::Pixel)
         $subFont = [System.Drawing.Font]::new("Bahnschrift SemiBold Condensed", 17, [System.Drawing.FontStyle]::Regular, [System.Drawing.GraphicsUnit]::Pixel)
