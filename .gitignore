@@ -1,0 +1,23 @@
+# .NET build output
+build/
+bin/
+obj/
+*.user
+*.suo
+
+# Local editor/tool state
+.vs/
+.vscode/
+.idea/
+.omo/
+
+# Investigation extracts and temporary archives
+official_particle_extract/
+official_sprite_extract/
+*.zip
+*.bak
+*_bak
+
+# Local logs and scratch notes
+*.log
+exceptions.txt

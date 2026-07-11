@@ -1,0 +1,193 @@
+<!-- kv3 encoding:text:version{e21c7f3c-8a33-41c5-9977-a76d3a32aa0d} format:vpcf63:version{a6e6a69e-52d3-4527-8b9c-ff3bb91aca3e} -->
+{
+	_class = "CParticleSystemDefinition"
+	m_nBehaviorVersion = 12
+	m_nMaxParticles = 1
+	m_bInfiniteBounds = true
+
+	m_controlPointConfigurations =
+	[
+		{
+			m_name = "preview"
+		},
+	]
+
+	m_PreEmissionOperators =
+	[
+	]
+
+	m_Emitters =
+	[
+		{
+			_class = "C_OP_InstantaneousEmitter"
+			m_nParticlesToEmit =
+			{
+				m_nType = "PF_TYPE_LITERAL"
+				m_nMapType = "PF_MAP_TYPE_DIRECT"
+				m_flLiteralValue = 1.000000
+			}
+		},
+	]
+
+	m_Initializers =
+	[
+		{
+			_class = "C_INIT_CreateWithinBox"
+			m_vecMin =
+			{
+				m_nType = "PVEC_TYPE_LITERAL"
+				m_vLiteralValue =
+				[
+					0.000000,
+					0.000000,
+					0.000000,
+				]
+			}
+			m_vecMax =
+			{
+				m_nType = "PVEC_TYPE_LITERAL"
+				m_vLiteralValue =
+				[
+					0.000000,
+					0.000000,
+					0.000000,
+				]
+			}
+			m_bLocalSpace = false
+		},
+
+		{
+			_class = "C_INIT_InitFloat"
+			m_InputValue =
+			{
+				m_nType = "PF_TYPE_LITERAL"
+				m_nMapType = "PF_MAP_TYPE_DIRECT"
+				m_flLiteralValue = 1000000000.000000
+			}
+			m_nOutputField = 1
+		},
+
+		{
+			_class = "C_INIT_InitFloat"
+			m_InputValue =
+			{
+				m_nType = "PF_TYPE_LITERAL"
+				m_nMapType = "PF_MAP_TYPE_DIRECT"
+				m_flLiteralValue = 96.000000
+			}
+			m_nOutputField = 3
+		},
+
+		{
+			_class = "C_INIT_InitVec"
+			m_InputValue =
+			{
+				m_nType = "PVEC_TYPE_LITERAL"
+				m_vLiteralValue =
+				[
+					1.000000,
+					1.000000,
+					1.000000,
+				]
+			}
+			m_nOutputField = 6
+			m_nSetMethod = "PARTICLE_SET_REPLACE_VALUE"
+		},
+
+		{
+			_class = "C_INIT_InitFloat"
+			m_InputValue =
+			{
+				m_nType = "PF_TYPE_LITERAL"
+				m_nMapType = "PF_MAP_TYPE_DIRECT"
+				m_flLiteralValue = 1.000000
+			}
+			m_nOutputField = 7
+		},
+	]
+
+	m_Operators =
+	[
+		{
+			_class = "C_OP_Decay"
+		},
+	]
+
+	m_Renderers =
+	[
+		{
+			_class = "C_OP_RenderSprites"
+
+			m_vecTexturesInput =
+			[
+				{
+					m_hTexture = resource:"materials/swift_particle_menu/menu_item_1.vtex"
+				},
+			]
+
+			m_flSelfIllumAmount =
+			{
+				m_nType = "PF_TYPE_LITERAL"
+				m_nMapType = "PF_MAP_TYPE_DIRECT"
+				m_flLiteralValue = 1.000000
+			}
+
+			m_bOnlyRenderInEffecsGameOverlay = false
+
+			m_flOutlineStart0 = 0.000000
+			m_flOutlineStart1 = 0.500000
+			m_flOutlineEnd0 = 0.500000
+			m_flOutlineEnd1 = 1.000000
+
+			m_flMinSize =
+			{
+				m_nType = "PF_TYPE_LITERAL"
+				m_nMapType = "PF_MAP_TYPE_DIRECT"
+				m_flLiteralValue = 1.000000
+			}
+
+			m_flMaxSize =
+			{
+				m_nType = "PF_TYPE_LITERAL"
+				m_nMapType = "PF_MAP_TYPE_DIRECT"
+				m_flLiteralValue = 512.000000
+			}
+
+			m_flDiffuseAmount =
+			{
+				m_nType = "PF_TYPE_LITERAL"
+				m_nMapType = "PF_MAP_TYPE_DIRECT"
+				m_flLiteralValue = 0.000000
+			}
+
+			m_nFogType = "PARTICLE_FOG_DISABLED"
+			m_bDisableZBuffering = true
+			m_nAnimationType = "ANIMATION_TYPE_MANUAL_FRAMES"
+			m_bAnimateInFPS = true
+			m_bRefractSolid = false
+
+			m_flCenterYOffset =
+			{
+				m_nType = "PF_TYPE_LITERAL"
+				m_nMapType = "PF_MAP_TYPE_DIRECT"
+				m_flLiteralValue = 0.000000
+			}
+
+			m_flCenterXOffset =
+			{
+				m_nType = "PF_TYPE_LITERAL"
+				m_nMapType = "PF_MAP_TYPE_DIRECT"
+				m_flLiteralValue = 0.000000
+			}
+
+			m_bBlendFramesSeq0 = false
+
+			m_flDepthBias =
+			{
+				m_nType = "PF_TYPE_LITERAL"
+				m_nMapType = "PF_MAP_TYPE_DIRECT"
+				m_flLiteralValue = 0.000000
+			}
+		},
+	]
+}

@@ -1,0 +1,645 @@
+param(
+    [string]$OutputDir = (Join-Path $PSScriptRoot "..\resources_src\materials\swift_particle_menu")
+)
+
+$ErrorActionPreference = "Stop"
+
+Add-Type -AssemblyName System.Drawing
+
+New-Item -ItemType Directory -Force -Path $OutputDir | Out-Null
+
+$items = @(
+    @{ Number = "1"; Title = "Inventory"; Subtitle = "Browse player items"; Accent = [System.Drawing.Color]::FromArgb(255, 58, 193, 255) },
+    @{ Number = "2"; Title = "Loadout"; Subtitle = "Equip saved presets"; Accent = [System.Drawing.Color]::FromArgb(255, 255, 192, 69) },
+    @{ Number = "3"; Title = "Market"; Subtitle = "Open trade actions"; Accent = [System.Drawing.Color]::FromArgb(255, 81, 220, 147) },
+    @{ Number = "4"; Title = "Craft"; Subtitle = "Combine materials"; Accent = [System.Drawing.Color]::FromArgb(255, 255, 105, 118) },
+    @{ Number = "5"; Title = "Settings"; Subtitle = "Tune menu options"; Accent = [System.Drawing.Color]::FromArgb(255, 177, 130, 255) },
+    @{ Number = "6"; Title = "Close"; Subtitle = "Dismiss the menu"; Accent = [System.Drawing.Color]::FromArgb(255, 164, 174, 189) }
+)
+
+function New-MenuItemBitmap {
+    param(
+        [string]$Number,
+        [string]$Title,
+        [string]$Subtitle,
+        [System.Drawing.Color]$Accent,
+        [string]$Path
+    )
+
+    $width = 512
+    $height = 512
+    $cardHeight = 128
+    $cardY = [int](($height - $cardHeight) / 2)
+    $bitmap = [System.Drawing.Bitmap]::new($width, $height, [System.Drawing.Imaging.PixelFormat]::Format32bppArgb)
+    $graphics = [System.Drawing.Graphics]::FromImage($bitmap)
+    $graphics.SmoothingMode = [System.Drawing.Drawing2D.SmoothingMode]::AntiAlias
+    $graphics.TextRenderingHint = [System.Drawing.Text.TextRenderingHint]::ClearTypeGridFit
+    $graphics.Clear([System.Drawing.Color]::Transparent)
+
+    $rect = [System.Drawing.RectangleF]::new(8, $cardY + 8, $width - 16, $cardHeight - 16)
+    $shapePath = [System.Drawing.Drawing2D.GraphicsPath]::new()
+    $radius = 18
+    $shapePath.AddArc($rect.X, $rect.Y, $radius, $radius, 180, 90)
+    $shapePath.AddArc($rect.Right - $radius, $rect.Y, $radius, $radius, 270, 90)
+    $shapePath.AddArc($rect.Right - $radius, $rect.Bottom - $radius, $radius, $radius, 0, 90)
+    $shapePath.AddArc($rect.X, $rect.Bottom - $radius, $radius, $radius, 90, 90)
+    $shapePath.CloseFigure()
+
+    $bgTop = [System.Drawing.Color]::FromArgb(226, 28, 34, 39)
+    $bgBottom = [System.Drawing.Color]::FromArgb(218, 13, 17, 22)
+    $brush = [System.Drawing.Drawing2D.LinearGradientBrush]::new($rect, $bgTop, $bgBottom, 90)
+    $graphics.FillPath($brush, $shapePath)
+    $brush.Dispose()
+
+    $borderPen = [System.Drawing.Pen]::new([System.Drawing.Color]::FromArgb(154, 78, 90, 101), 2)
+    $borderPen.Alignment = [System.Drawing.Drawing2D.PenAlignment]::Inset
+    $graphics.DrawPath($borderPen, $shapePath)
+    $borderPen.Dispose()
+
+    $dividerPen = [System.Drawing.Pen]::new([System.Drawing.Color]::FromArgb(84, 134, 144, 154), 1)
+    $graphics.DrawLine($dividerPen, 98, $cardY + 18, 98, $cardY + 110)
+    $dividerPen.Dispose()
+
+    $barBrush = [System.Drawing.SolidBrush]::new([System.Drawing.Color]::FromArgb(230, $Accent))
+    $graphics.FillRectangle($barBrush, 19, $cardY + 28, 6, 72)
+    $barBrush.Dispose()
+
+    $numFont = [System.Drawing.Font]::new("Consolas", 34, [System.Drawing.FontStyle]::Bold, [System.Drawing.GraphicsUnit]::Pixel)
+    $titleFont = [System.Drawing.Font]::new("Segoe UI Semibold", 29, [System.Drawing.FontStyle]::Bold, [System.Drawing.GraphicsUnit]::Pixel)
+    $subFont = [System.Drawing.Font]::new("Segoe UI", 17, [System.Drawing.FontStyle]::Regular, [System.Drawing.GraphicsUnit]::Pixel)
+    $numBrush = [System.Drawing.SolidBrush]::new($Accent)
+    $titleBrush = [System.Drawing.SolidBrush]::new([System.Drawing.Color]::FromArgb(255, 242, 247, 252))
+    $subBrush = [System.Drawing.SolidBrush]::new([System.Drawing.Color]::FromArgb(210, 162, 174, 190))
+
+    $graphics.DrawString($Number, $numFont, $numBrush, 47, $cardY + 39)
+    $graphics.DrawString($Title, $titleFont, $titleBrush, 116, $cardY + 31)
+    $graphics.DrawString($Subtitle, $subFont, $subBrush, 118, $cardY + 73)
+
+    $numFont.Dispose()
+    $titleFont.Dispose()
+    $subFont.Dispose()
+    $numBrush.Dispose()
+    $titleBrush.Dispose()
+    $subBrush.Dispose()
+    $shapePath.Dispose()
+
+    $bitmap.Save($Path, [System.Drawing.Imaging.ImageFormat]::Png)
+    $graphics.Dispose()
+    $bitmap.Dispose()
+}
+
+function New-HighlightBitmap {
+    param([string]$Path)
+
+    $width = 512
+    $height = 512
+    $cardHeight = 128
+    $cardY = [int](($height - $cardHeight) / 2)
+    $bitmap = [System.Drawing.Bitmap]::new($width, $height, [System.Drawing.Imaging.PixelFormat]::Format32bppArgb)
+    $graphics = [System.Drawing.Graphics]::FromImage($bitmap)
+    $graphics.SmoothingMode = [System.Drawing.Drawing2D.SmoothingMode]::AntiAlias
+    $graphics.Clear([System.Drawing.Color]::Transparent)
+
+    $rect = [System.Drawing.RectangleF]::new(8, $cardY + 8, $width - 16, $cardHeight - 16)
+    $shapePath = [System.Drawing.Drawing2D.GraphicsPath]::new()
+    $radius = 18
+    $shapePath.AddArc($rect.X, $rect.Y, $radius, $radius, 180, 90)
+    $shapePath.AddArc($rect.Right - $radius, $rect.Y, $radius, $radius, 270, 90)
+    $shapePath.AddArc($rect.Right - $radius, $rect.Bottom - $radius, $radius, $radius, 0, 90)
+    $shapePath.AddArc($rect.X, $rect.Bottom - $radius, $radius, $radius, 90, 90)
+    $shapePath.CloseFigure()
+
+    $fillBrush = [System.Drawing.SolidBrush]::new([System.Drawing.Color]::FromArgb(34, 55, 205, 255))
+    $graphics.FillPath($fillBrush, $shapePath)
+    $fillBrush.Dispose()
+
+    $innerPen = [System.Drawing.Pen]::new([System.Drawing.Color]::FromArgb(230, 56, 205, 255), 4)
+    $innerPen.Alignment = [System.Drawing.Drawing2D.PenAlignment]::Inset
+    $graphics.DrawPath($innerPen, $shapePath)
+    $innerPen.Dispose()
+
+    $edgePen = [System.Drawing.Pen]::new([System.Drawing.Color]::FromArgb(150, 210, 246, 255), 1)
+    $edgePen.Alignment = [System.Drawing.Drawing2D.PenAlignment]::Inset
+    $graphics.DrawPath($edgePen, $shapePath)
+    $edgePen.Dispose()
+
+    $shapePath.Dispose()
+    $bitmap.Save($Path, [System.Drawing.Imaging.ImageFormat]::Png)
+    $graphics.Dispose()
+    $bitmap.Dispose()
+}
+
+function New-HeaderBitmap {
+    param([string]$Path)
+
+    $width = 512
+    $height = 512
+    $panelHeight = 164
+    $panelY = [int](($height - $panelHeight) / 2)
+    $bitmap = [System.Drawing.Bitmap]::new($width, $height, [System.Drawing.Imaging.PixelFormat]::Format32bppArgb)
+    $graphics = [System.Drawing.Graphics]::FromImage($bitmap)
+    $graphics.SmoothingMode = [System.Drawing.Drawing2D.SmoothingMode]::AntiAlias
+    $graphics.TextRenderingHint = [System.Drawing.Text.TextRenderingHint]::ClearTypeGridFit
+    $graphics.Clear([System.Drawing.Color]::Transparent)
+
+    $rect = [System.Drawing.RectangleF]::new(8, $panelY + 8, $width - 16, $panelHeight - 16)
+    $shapePath = [System.Drawing.Drawing2D.GraphicsPath]::new()
+    $radius = 10
+    $shapePath.AddArc($rect.X, $rect.Y, $radius, $radius, 180, 90)
+    $shapePath.AddArc($rect.Right - $radius, $rect.Y, $radius, $radius, 270, 90)
+    $shapePath.AddArc($rect.Right - $radius, $rect.Bottom - $radius, $radius, $radius, 0, 90)
+    $shapePath.AddArc($rect.X, $rect.Bottom - $radius, $radius, $radius, 90, 90)
+    $shapePath.CloseFigure()
+
+    $bgBrush = [System.Drawing.Drawing2D.LinearGradientBrush]::new(
+        $rect,
+        [System.Drawing.Color]::FromArgb(236, 8, 14, 20),
+        [System.Drawing.Color]::FromArgb(232, 14, 22, 30),
+        24)
+    $graphics.FillPath($bgBrush, $shapePath)
+    $bgBrush.Dispose()
+
+    $borderPen = [System.Drawing.Pen]::new([System.Drawing.Color]::FromArgb(42, 255, 255, 255), 2)
+    $borderPen.Alignment = [System.Drawing.Drawing2D.PenAlignment]::Inset
+    $graphics.DrawPath($borderPen, $shapePath)
+    $borderPen.Dispose()
+
+    $goldBrush = [System.Drawing.SolidBrush]::new([System.Drawing.Color]::FromArgb(255, 228, 174, 57))
+    $graphics.FillRectangle($goldBrush, 12, $panelY + 8, 4, $panelHeight - 16)
+
+    $titleFont = [System.Drawing.Font]::new("Segoe UI Semibold", 30, [System.Drawing.FontStyle]::Bold, [System.Drawing.GraphicsUnit]::Pixel)
+    $subFont = [System.Drawing.Font]::new("Segoe UI Semibold", 12, [System.Drawing.FontStyle]::Bold, [System.Drawing.GraphicsUnit]::Pixel)
+    $tabFont = [System.Drawing.Font]::new("Segoe UI Semibold", 13, [System.Drawing.FontStyle]::Bold, [System.Drawing.GraphicsUnit]::Pixel)
+    $statusFont = [System.Drawing.Font]::new("Segoe UI", 14, [System.Drawing.FontStyle]::Regular, [System.Drawing.GraphicsUnit]::Pixel)
+    $titleBrush = [System.Drawing.SolidBrush]::new([System.Drawing.Color]::FromArgb(255, 243, 246, 251))
+    $mutedBrush = [System.Drawing.SolidBrush]::new([System.Drawing.Color]::FromArgb(210, 136, 153, 170))
+    $tabBrush = [System.Drawing.SolidBrush]::new([System.Drawing.Color]::FromArgb(255, 130, 215, 255))
+    $dimTabBrush = [System.Drawing.SolidBrush]::new([System.Drawing.Color]::FromArgb(178, 255, 255, 255))
+
+    $graphics.DrawString("Swift Particle Menu", $titleFont, $titleBrush, 36, $panelY + 22)
+    $graphics.DrawString("SERVER MENU", $subFont, $goldBrush, 38, $panelY + 59)
+
+    $dividerPen = [System.Drawing.Pen]::new([System.Drawing.Color]::FromArgb(150, 228, 174, 57), 1)
+    $graphics.DrawLine($dividerPen, 36, $panelY + 82, 462, $panelY + 82)
+    $dividerPen.Dispose()
+
+    $activeTabRect = [System.Drawing.RectangleF]::new(36, $panelY + 94, 44, 26)
+    $activeTabBrush = [System.Drawing.SolidBrush]::new([System.Drawing.Color]::FromArgb(26, 130, 215, 255))
+    $graphics.FillRectangle($activeTabBrush, $activeTabRect)
+    $activeTabBrush.Dispose()
+    $activeTabPen = [System.Drawing.Pen]::new([System.Drawing.Color]::FromArgb(42, 130, 215, 255), 1)
+    $graphics.DrawRectangle($activeTabPen, $activeTabRect.X, $activeTabRect.Y, $activeTabRect.Width, $activeTabRect.Height)
+    $activeTabPen.Dispose()
+
+    $graphics.DrawString("All", $tabFont, $tabBrush, 46, $panelY + 99)
+    $graphics.DrawString("Player", $tabFont, $dimTabBrush, 92, $panelY + 99)
+    $graphics.DrawString("Weapons", $tabFont, $dimTabBrush, 154, $panelY + 99)
+    $graphics.DrawString("Maps", $tabFont, $dimTabBrush, 242, $panelY + 99)
+    $graphics.DrawString("Dynamic", $tabFont, $dimTabBrush, 302, $panelY + 99)
+    $graphics.DrawString("W/S highlight  E select  R close", $statusFont, $mutedBrush, 38, $panelY + 132)
+
+    $goldBrush.Dispose()
+    $titleFont.Dispose()
+    $subFont.Dispose()
+    $tabFont.Dispose()
+    $statusFont.Dispose()
+    $titleBrush.Dispose()
+    $mutedBrush.Dispose()
+    $tabBrush.Dispose()
+    $dimTabBrush.Dispose()
+    $shapePath.Dispose()
+
+    $bitmap.Save($Path, [System.Drawing.Imaging.ImageFormat]::Png)
+    $graphics.Dispose()
+    $bitmap.Dispose()
+}
+
+function New-MenuPanelBitmap {
+    param(
+        [int]$SelectedIndex,
+        [string]$Path
+    )
+
+    $width = 1024
+    $height = 1024
+    $bitmap = [System.Drawing.Bitmap]::new($width, $height, [System.Drawing.Imaging.PixelFormat]::Format32bppArgb)
+    $graphics = [System.Drawing.Graphics]::FromImage($bitmap)
+    $graphics.SmoothingMode = [System.Drawing.Drawing2D.SmoothingMode]::AntiAlias
+    $graphics.TextRenderingHint = [System.Drawing.Text.TextRenderingHint]::ClearTypeGridFit
+    $graphics.Clear([System.Drawing.Color]::Transparent)
+
+    $panel = [System.Drawing.RectangleF]::new(64, 36, 896, 940)
+    $panelPath = [System.Drawing.Drawing2D.GraphicsPath]::new()
+    $panelRadius = 12
+    $panelPath.AddArc($panel.X, $panel.Y, $panelRadius, $panelRadius, 180, 90)
+    $panelPath.AddArc($panel.Right - $panelRadius, $panel.Y, $panelRadius, $panelRadius, 270, 90)
+    $panelPath.AddArc($panel.Right - $panelRadius, $panel.Bottom - $panelRadius, $panelRadius, $panelRadius, 0, 90)
+    $panelPath.AddArc($panel.X, $panel.Bottom - $panelRadius, $panelRadius, $panelRadius, 90, 90)
+    $panelPath.CloseFigure()
+
+    $panelBrush = [System.Drawing.Drawing2D.LinearGradientBrush]::new(
+        $panel,
+        [System.Drawing.Color]::FromArgb(238, 8, 14, 20),
+        [System.Drawing.Color]::FromArgb(234, 15, 23, 30),
+        28)
+    $graphics.FillPath($panelBrush, $panelPath)
+    $panelBrush.Dispose()
+
+    $dotBrush = [System.Drawing.SolidBrush]::new([System.Drawing.Color]::FromArgb(10, 132, 184, 220))
+    for ($dotY = 50; $dotY -lt 960; $dotY += 14) {
+        for ($dotX = 86; $dotX -lt 936; $dotX += 14) {
+            $graphics.FillRectangle($dotBrush, $dotX, $dotY, 1, 1)
+        }
+    }
+    $dotBrush.Dispose()
+
+    $borderPen = [System.Drawing.Pen]::new([System.Drawing.Color]::FromArgb(34, 255, 255, 255), 2)
+    $borderPen.Alignment = [System.Drawing.Drawing2D.PenAlignment]::Inset
+    $graphics.DrawPath($borderPen, $panelPath)
+    $borderPen.Dispose()
+
+    $gold = [System.Drawing.Color]::FromArgb(255, 228, 174, 57)
+    $blue = [System.Drawing.Color]::FromArgb(255, 130, 215, 255)
+    $goldBrush = [System.Drawing.SolidBrush]::new($gold)
+    $graphics.FillRectangle($goldBrush, 64, 36, 5, 940)
+
+    $titleFont = [System.Drawing.Font]::new("Segoe UI Semibold", 44, [System.Drawing.FontStyle]::Bold, [System.Drawing.GraphicsUnit]::Pixel)
+    $subFont = [System.Drawing.Font]::new("Segoe UI Semibold", 16, [System.Drawing.FontStyle]::Bold, [System.Drawing.GraphicsUnit]::Pixel)
+    $tabFont = [System.Drawing.Font]::new("Segoe UI Semibold", 18, [System.Drawing.FontStyle]::Bold, [System.Drawing.GraphicsUnit]::Pixel)
+    $statusFont = [System.Drawing.Font]::new("Segoe UI", 18, [System.Drawing.FontStyle]::Regular, [System.Drawing.GraphicsUnit]::Pixel)
+    $numFont = [System.Drawing.Font]::new("Consolas", 40, [System.Drawing.FontStyle]::Bold, [System.Drawing.GraphicsUnit]::Pixel)
+    $rowTitleFont = [System.Drawing.Font]::new("Segoe UI Semibold", 36, [System.Drawing.FontStyle]::Bold, [System.Drawing.GraphicsUnit]::Pixel)
+    $rowSubFont = [System.Drawing.Font]::new("Segoe UI", 19, [System.Drawing.FontStyle]::Regular, [System.Drawing.GraphicsUnit]::Pixel)
+    $footerFont = [System.Drawing.Font]::new("Segoe UI", 15, [System.Drawing.FontStyle]::Regular, [System.Drawing.GraphicsUnit]::Pixel)
+
+    $titleBrush = [System.Drawing.SolidBrush]::new([System.Drawing.Color]::FromArgb(255, 243, 246, 251))
+    $mutedBrush = [System.Drawing.SolidBrush]::new([System.Drawing.Color]::FromArgb(210, 136, 153, 170))
+    $dimBrush = [System.Drawing.SolidBrush]::new([System.Drawing.Color]::FromArgb(160, 255, 255, 255))
+    $blueBrush = [System.Drawing.SolidBrush]::new($blue)
+
+    $graphics.DrawString("Swift Particle Menu", $titleFont, $titleBrush, 112, 70)
+    $graphics.DrawString("SERVER MENU", $subFont, $goldBrush, 114, 124)
+    $graphics.DrawString("x", $titleFont, $mutedBrush, 884, 70)
+
+    $dividerPen = [System.Drawing.Pen]::new([System.Drawing.Color]::FromArgb(150, 228, 174, 57), 1)
+    $graphics.DrawLine($dividerPen, 112, 164, 912, 164)
+    $dividerPen.Dispose()
+
+    $activeTabRect = [System.Drawing.RectangleF]::new(112, 188, 60, 32)
+    $activeTabBrush = [System.Drawing.SolidBrush]::new([System.Drawing.Color]::FromArgb(30, 130, 215, 255))
+    $graphics.FillRectangle($activeTabBrush, $activeTabRect)
+    $activeTabBrush.Dispose()
+    $activeTabPen = [System.Drawing.Pen]::new([System.Drawing.Color]::FromArgb(50, 130, 215, 255), 1)
+    $graphics.DrawRectangle($activeTabPen, $activeTabRect.X, $activeTabRect.Y, $activeTabRect.Width, $activeTabRect.Height)
+    $activeTabPen.Dispose()
+
+    $graphics.DrawString("All", $tabFont, $blueBrush, 128, 194)
+    $graphics.DrawString("Player", $tabFont, $dimBrush, 196, 194)
+    $graphics.DrawString("Weapons", $tabFont, $dimBrush, 294, 194)
+    $graphics.DrawString("Maps", $tabFont, $dimBrush, 430, 194)
+    $graphics.DrawString("Dynamic", $tabFont, $dimBrush, 522, 194)
+    $graphics.DrawString("1-6 select  W/S highlight  E select  R close", $statusFont, $mutedBrush, 114, 238)
+
+    $rowX = 112
+    $rowY = 286
+    $rowWidth = 800
+    $rowHeight = 94
+    $separatorPen = [System.Drawing.Pen]::new([System.Drawing.Color]::FromArgb(24, 255, 255, 255), 1)
+
+    for ($i = 0; $i -lt $items.Count; $i++) {
+        $item = $items[$i]
+        $currentY = $rowY + ($i * $rowHeight)
+        $rowRect = [System.Drawing.RectangleF]::new($rowX, $currentY, $rowWidth, $rowHeight)
+
+        if ($i -eq $SelectedIndex) {
+            $highlightBrush = [System.Drawing.Drawing2D.LinearGradientBrush]::new(
+                $rowRect,
+                [System.Drawing.Color]::FromArgb(52, 228, 174, 57),
+                [System.Drawing.Color]::FromArgb(42, 50, 129, 172),
+                0)
+            $graphics.FillRectangle($highlightBrush, $rowRect)
+            $highlightBrush.Dispose()
+            $highlightPen = [System.Drawing.Pen]::new([System.Drawing.Color]::FromArgb(210, 130, 215, 255), 2)
+            $highlightPen.Alignment = [System.Drawing.Drawing2D.PenAlignment]::Inset
+            $graphics.DrawRectangle($highlightPen, $rowRect.X, $rowRect.Y, $rowRect.Width, $rowRect.Height)
+            $highlightPen.Dispose()
+        }
+        else {
+            $rowBrush = [System.Drawing.Drawing2D.LinearGradientBrush]::new(
+                $rowRect,
+                [System.Drawing.Color]::FromArgb(20, 255, 255, 255),
+                [System.Drawing.Color]::FromArgb(46, 0, 0, 0),
+                0)
+            $graphics.FillRectangle($rowBrush, $rowRect)
+            $rowBrush.Dispose()
+        }
+
+        $graphics.DrawLine($separatorPen, $rowX, $currentY + $rowHeight, $rowX + $rowWidth, $currentY + $rowHeight)
+
+        $keyBackBrush = [System.Drawing.SolidBrush]::new([System.Drawing.Color]::FromArgb(50, 0, 0, 0))
+        $graphics.FillRectangle($keyBackBrush, $rowX, $currentY, 104, $rowHeight)
+        $keyBackBrush.Dispose()
+
+        $accentBrush = [System.Drawing.SolidBrush]::new([System.Drawing.Color]::FromArgb(230, $item.Accent))
+        $graphics.FillRectangle($accentBrush, $rowX, $currentY + 16, 6, $rowHeight - 32)
+        $graphics.DrawString($item.Number, $numFont, $accentBrush, $rowX + 50, $currentY + 25)
+        $accentBrush.Dispose()
+
+        $graphics.DrawString($item.Title, $rowTitleFont, $titleBrush, $rowX + 148, $currentY + 18)
+        $graphics.DrawString($item.Subtitle, $rowSubFont, $mutedBrush, $rowX + 151, $currentY + 59)
+    }
+
+    $separatorPen.Dispose()
+
+    $footerPen = [System.Drawing.Pen]::new([System.Drawing.Color]::FromArgb(70, 228, 174, 57), 1)
+    $graphics.DrawLine($footerPen, 112, 874, 912, 874)
+    $footerPen.Dispose()
+    $graphics.DrawString("Swift Menu crafted with particle materials", $footerFont, $dimBrush, 356, 910)
+
+    $goldBrush.Dispose()
+    $titleFont.Dispose()
+    $subFont.Dispose()
+    $tabFont.Dispose()
+    $statusFont.Dispose()
+    $numFont.Dispose()
+    $rowTitleFont.Dispose()
+    $rowSubFont.Dispose()
+    $footerFont.Dispose()
+    $titleBrush.Dispose()
+    $mutedBrush.Dispose()
+    $dimBrush.Dispose()
+    $blueBrush.Dispose()
+    $panelPath.Dispose()
+
+    $bitmap.Save($Path, [System.Drawing.Imaging.ImageFormat]::Png)
+    $graphics.Dispose()
+    $bitmap.Dispose()
+}
+
+function Set-MenuPanelFrameControlPoint {
+    param([string]$Content)
+
+    $pattern = '(m_nControlPoint = )32(\s+m_nScalarAttribute = 3\s+m_nVectorAttribute = 6\s+m_nVectorComponent = )0(.*?m_nOutputField = 38)'
+    $regex = [regex]::new($pattern, [System.Text.RegularExpressions.RegexOptions]::Singleline)
+    return $regex.Replace($Content, '${1}34${2}1${3}', 1)
+}
+
+function New-MenuParticleDefinition {
+    param(
+        [string]$TextureName,
+        [string]$Path,
+        [double]$Radius = 36.0,
+        [double]$Lifespan = 99999.0
+    )
+
+    $texturePath = "materials/swift_particle_menu/$TextureName.vtex"
+    $particleRoot = Join-Path (Split-Path -Parent (Split-Path -Parent $OutputDir)) "particles\swift_particle_menu"
+    $localTemplateCandidates = @(
+        (Join-Path $particleRoot "menu_panel_1.vpcf"),
+        (Join-Path $particleRoot "menu_item_1.vpcf"),
+        (Join-Path $particleRoot "menu_item_1_overlay_lifetime_test.vpcf")
+    )
+    $localTemplate = $localTemplateCandidates | Where-Object { Test-Path -LiteralPath $_ } | Select-Object -First 1
+    if ($localTemplate) {
+        $content = [System.IO.File]::ReadAllText($localTemplate)
+        $content = [regex]::Replace(
+            $content,
+            'resource:"materials/swift_particle_menu/[^"]+\.vtex"',
+            ('resource:"{0}"' -f $texturePath))
+        if ($TextureName -eq "menu_panel") {
+            $content = Set-MenuPanelFrameControlPoint -Content $content
+        }
+        [System.IO.File]::WriteAllText($Path, $content, [System.Text.UTF8Encoding]::new($false))
+        return
+    }
+
+    $content = @"
+<!-- kv3 encoding:text:version{e21c7f3c-8a33-41c5-9977-a76d3a32aa0d} format:vpcf61:version{39d3ce1d-9442-4407-9b78-8317145b1732} -->
+{
+	_class = "CParticleSystemDefinition"
+	m_nBehaviorVersion = 12
+	m_nMaxParticles = 1
+	m_nInitialParticles = 1
+	m_flNoDrawTimeToGoToSleep = -1.000000
+	m_bInfiniteBounds = true
+	m_bShouldSort = false
+	m_flMaxDrawDistance = 20000.000000
+	m_flConstantRadius = $($Radius.ToString("0.000000", [System.Globalization.CultureInfo]::InvariantCulture))
+	m_flConstantLifespan = $($Lifespan.ToString("0.000000", [System.Globalization.CultureInfo]::InvariantCulture))
+	m_controlPointConfigurations =
+	[
+		{
+			m_name = "preview"
+		},
+	]
+	m_Renderers =
+	[
+		{
+			_class = "C_OP_RenderSprites"
+			m_vecTexturesInput =
+			[
+				{
+					m_hTexture = resource:"$texturePath"
+				},
+			]
+			m_flSelfIllumAmount =
+			{
+				m_nType = "PF_TYPE_LITERAL"
+				m_nMapType = "PF_MAP_TYPE_DIRECT"
+				m_flLiteralValue = 1.000000
+			}
+			m_flDiffuseAmount =
+			{
+				m_nType = "PF_TYPE_LITERAL"
+				m_nMapType = "PF_MAP_TYPE_DIRECT"
+				m_flLiteralValue = 0.000000
+			}
+			m_nOutputBlendMode = "PARTICLE_OUTPUT_BLEND_MODE_ALPHA"
+		},
+	]
+}
+"@
+
+    [System.IO.File]::WriteAllText($Path, $content, [System.Text.UTF8Encoding]::new($false))
+}
+
+function New-MenuTextureDefinition {
+    param(
+        [string]$TextureName,
+        [string]$Path
+    )
+
+    $mksPath = "materials/swift_particle_menu/$TextureName.mks"
+    $content = @"
+<!-- dmx encoding keyvalues2_noids 1 format vtex 1 -->
+"CDmeVtex"
+{
+	"m_inputTextureArray" "element_array"
+	[
+		"CDmeInputTexture"
+		{
+			"m_name" "string" "InputTexture0"
+			"m_fileName" "string" "$mksPath"
+			"m_colorSpace" "string" "srgb"
+			"m_typeString" "string" "2D"
+			"m_imageProcessorArray" "element_array"
+			[
+				"CDmeImageProcessor"
+				{
+					"m_algorithm" "string" "None"
+					"m_stringArg" "string" ""
+					"m_vFloat4Arg" "vector4" "0 0 0 0"
+				}
+			]
+		}
+	]
+	"m_outputTypeString" "string" "2D"
+	"m_outputFormat" "string" "DXT5"
+	"m_outputClearColor" "vector4" "0 0 0 0"
+	"m_nOutputMinDimension" "int" "0"
+	"m_nOutputMaxDimension" "int" "0"
+	"m_textureOutputChannelArray" "element_array"
+	[
+		"CDmeTextureOutputChannel"
+		{
+			"m_inputTextureArray" "string_array" [ "InputTexture0" ]
+			"m_srcChannels" "string" "rgba"
+			"m_dstChannels" "string" "rgba"
+			"m_mipAlgorithm" "CDmeImageProcessor"
+			{
+				"m_algorithm" "string" "Box"
+				"m_stringArg" "string" ""
+				"m_vFloat4Arg" "vector4" "0 0 0 0"
+			}
+			"m_outputColorSpace" "string" "srgb"
+		}
+	]
+	"m_vClamp" "vector3" "0 0 0"
+	"m_bNoLod" "bool" "1"
+}
+"@
+
+    [System.IO.File]::WriteAllText($Path, $content, [System.Text.UTF8Encoding]::new($false))
+}
+
+function New-MenuSequenceDefinition {
+    param(
+        [string]$TextureName,
+        [string]$Path
+    )
+
+    $content = @"
+sequence 0
+
+frame $TextureName.png 1
+"@
+
+    [System.IO.File]::WriteAllText($Path, $content, [System.Text.UTF8Encoding]::new($false))
+}
+
+function New-MenuPanelSequenceDefinition {
+    param([string]$Path)
+
+    $builder = [System.Text.StringBuilder]::new()
+    [void]$builder.AppendLine("sequence 0")
+    [void]$builder.AppendLine()
+    [void]$builder.AppendLine("frame menu_panel_idle.png 1")
+
+    for ($i = 1; $i -le $items.Count; $i++) {
+        [void]$builder.AppendLine(("frame menu_panel_{0}.png 1" -f $i))
+    }
+
+    # resourcecompiler gives the final MKS frame a zero display time, so keep
+    # a duplicate sentinel after Close and address only frames 0..6 in code.
+    [void]$builder.AppendLine(("frame menu_panel_{0}.png 1" -f $items.Count))
+
+    [System.IO.File]::WriteAllText($Path, $builder.ToString(), [System.Text.UTF8Encoding]::new($false))
+}
+
+for ($i = 0; $i -lt $items.Count; $i++) {
+    $item = $items[$i]
+    $textureName = "menu_item_{0}" -f ($i + 1)
+    New-MenuItemBitmap `
+        -Number $item.Number `
+        -Title $item.Title `
+        -Subtitle $item.Subtitle `
+        -Accent $item.Accent `
+        -Path (Join-Path $OutputDir "$textureName.png")
+    New-MenuTextureDefinition `
+        -TextureName $textureName `
+        -Path (Join-Path $OutputDir "$textureName.vtex")
+    New-MenuSequenceDefinition `
+        -TextureName $textureName `
+        -Path (Join-Path $OutputDir "$textureName.mks")
+}
+
+New-HighlightBitmap -Path (Join-Path $OutputDir "menu_highlight.png")
+New-MenuTextureDefinition `
+    -TextureName "menu_highlight" `
+    -Path (Join-Path $OutputDir "menu_highlight.vtex")
+New-MenuSequenceDefinition `
+    -TextureName "menu_highlight" `
+    -Path (Join-Path $OutputDir "menu_highlight.mks")
+
+New-HeaderBitmap -Path (Join-Path $OutputDir "menu_header.png")
+New-MenuTextureDefinition `
+    -TextureName "menu_header" `
+    -Path (Join-Path $OutputDir "menu_header.vtex")
+New-MenuSequenceDefinition `
+    -TextureName "menu_header" `
+    -Path (Join-Path $OutputDir "menu_header.mks")
+
+New-MenuPanelBitmap `
+    -SelectedIndex -1 `
+    -Path (Join-Path $OutputDir "menu_panel_idle.png")
+
+for ($i = 0; $i -lt $items.Count; $i++) {
+    $textureName = "menu_panel_{0}" -f ($i + 1)
+    New-MenuPanelBitmap `
+        -SelectedIndex $i `
+        -Path (Join-Path $OutputDir "$textureName.png")
+    New-MenuTextureDefinition `
+        -TextureName $textureName `
+        -Path (Join-Path $OutputDir "$textureName.vtex")
+    New-MenuSequenceDefinition `
+        -TextureName $textureName `
+        -Path (Join-Path $OutputDir "$textureName.mks")
+}
+
+New-MenuTextureDefinition `
+    -TextureName "menu_panel" `
+    -Path (Join-Path $OutputDir "menu_panel.vtex")
+New-MenuPanelSequenceDefinition `
+    -Path (Join-Path $OutputDir "menu_panel.mks")
+
+$particleDir = Join-Path (Split-Path -Parent (Split-Path -Parent $OutputDir)) "particles\swift_particle_menu"
+New-Item -ItemType Directory -Force -Path $particleDir | Out-Null
+
+for ($i = 1; $i -le $items.Count; $i++) {
+    New-MenuParticleDefinition `
+        -TextureName ("menu_item_{0}" -f $i) `
+        -Path (Join-Path $particleDir ("menu_item_{0}.vpcf" -f $i))
+
+    New-MenuParticleDefinition `
+        -TextureName ("menu_panel_{0}" -f $i) `
+        -Path (Join-Path $particleDir ("menu_panel_{0}.vpcf" -f $i)) `
+        -Radius 42.0
+}
+
+New-MenuParticleDefinition `
+    -TextureName "menu_highlight" `
+    -Path (Join-Path $particleDir "menu_highlight.vpcf") `
+    -Radius 38.0
+
+New-MenuParticleDefinition `
+    -TextureName "menu_header" `
+    -Path (Join-Path $particleDir "menu_header.vpcf") `
+    -Radius 38.0
+
+New-MenuParticleDefinition `
+    -TextureName "menu_panel" `
+    -Path (Join-Path $particleDir "menu_panel.vpcf") `
+    -Radius 42.0
+
+Write-Host "Generated menu PNG assets in $OutputDir"
+Write-Host "Generated menu VPCF assets in $particleDir"

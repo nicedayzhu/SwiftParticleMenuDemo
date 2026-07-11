@@ -1,0 +1,17 @@
+"Layer0"
+{
+	"shader" "csgo_unlitgeneric.vfx"
+	"F_BLEND_MODE" "4"
+	"F_DISABLE_Z_BUFFERING" "1"
+	"F_RENDER_BACKFACES" "1"
+	"F_UNLIT" "1"
+	"F_VERTEX_COLOR" "1"
+	"g_bFogEnabled" "0"
+	"g_vColorTint" "[1.000000 1.000000 1.000000 0.000000]"
+	"TextureColor" "materials/swift_particle_menu/menu_item_4.png"
+	"TextureTranslucency" "materials/swift_particle_menu/menu_item_4.png"
+	"SystemAttributes"
+	{
+		"PhysicsSurfaceProperties" "no_decal"
+	}
+}

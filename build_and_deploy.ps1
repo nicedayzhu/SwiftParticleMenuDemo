@@ -1,0 +1,104 @@
+param(
+    [string]$ServerRoot = "F:\csgoserver_win\cs2",
+    [string]$Cs2Root = "F:\Program Files (x86)\Steam\steamapps\common\Counter-Strike Global Offensive",
+    [string]$AddonName = "swift_particle_menu_demo",
+    [switch]$SkipAssetBuild,
+    [switch]$SkipLocalVpk,
+    [switch]$SkipGameInfo,
+    [switch]$SkipServerVpk,
+    [switch]$SkipServerGameInfo,
+    [switch]$NoClean
+)
+
+$ErrorActionPreference = "Stop"
+Set-StrictMode -Version Latest
+
+$ProjectRoot = Split-Path -Parent $MyInvocation.MyCommand.Path
+$PluginName = "SwiftParticleMenuDemo"
+$ServerPluginDir = Join-Path $ServerRoot "game\csgo\addons\swiftlys2\plugins\$PluginName"
+$PublishDir = Join-Path $ProjectRoot "build\publish\$PluginName"
+$LocalOverrideVpk = Join-Path $Cs2Root "game\csgo\overrides\$AddonName.vpk"
+$ServerOverrideVpk = Join-Path $ServerRoot "game\csgo\overrides\$AddonName.vpk"
+
+function Assert-PathExists {
+    param(
+        [Parameter(Mandatory = $true)]
+        [string]$Path,
+        [Parameter(Mandatory = $true)]
+        [string]$Description
+    )
+
+    if (!(Test-Path -LiteralPath $Path)) {
+        throw "$Description not found: $Path"
+    }
+}
+
+Push-Location $ProjectRoot
+try {
+    Write-Host "Publishing $PluginName..."
+    dotnet publish -c Release /p:SkipZip=true
+
+    Assert-PathExists -Path $PublishDir -Description "Publish output"
+
+    if ((Test-Path -LiteralPath $ServerPluginDir) -and !$NoClean) {
+        Remove-Item -LiteralPath $ServerPluginDir -Recurse -Force
+    }
+
+    New-Item -ItemType Directory -Force -Path $ServerPluginDir | Out-Null
+    Copy-Item -Path (Join-Path $PublishDir "*") -Destination $ServerPluginDir -Recurse -Force
+    Write-Host "$PluginName deployed to $ServerPluginDir"
+
+    if (!$SkipAssetBuild) {
+        Write-Host "Compiling Source 2 menu assets..."
+        & (Join-Path $ProjectRoot "tools\build_source2_assets.ps1") -Cs2Root $Cs2Root -AddonName $AddonName
+    }
+
+    if (!$SkipLocalVpk) {
+        Write-Host "Packing local override VPK..."
+        & (Join-Path $ProjectRoot "tools\package_override_vpk.ps1") -Cs2Root $Cs2Root -AddonName $AddonName
+    }
+
+    if (!$SkipGameInfo) {
+        Write-Host "Ensuring gameinfo.gi mounts the local override VPK..."
+        & (Join-Path $ProjectRoot "tools\install_gameinfo_override.ps1") -Cs2Root $Cs2Root -AddonName $AddonName
+    }
+
+    if (!$SkipServerVpk) {
+        Write-Host "Installing override VPK to dedicated server..."
+        Assert-PathExists -Path $LocalOverrideVpk -Description "Local override VPK"
+
+        $serverOverrideDir = Split-Path -Parent $ServerOverrideVpk
+        New-Item -ItemType Directory -Force -Path $serverOverrideDir | Out-Null
+
+        $copyServerVpk = $true
+        if (Test-Path -LiteralPath $ServerOverrideVpk) {
+            $localHash = (Get-FileHash -Algorithm SHA256 -LiteralPath $LocalOverrideVpk).Hash
+            $serverHash = (Get-FileHash -Algorithm SHA256 -LiteralPath $ServerOverrideVpk).Hash
+            if ($localHash -eq $serverHash) {
+                $copyServerVpk = $false
+                Write-Host "Server override VPK already matches local VPK; skipping copy."
+            }
+        }
+
+        if ($copyServerVpk) {
+            try {
+                Copy-Item -LiteralPath $LocalOverrideVpk -Destination $ServerOverrideVpk -Force
+            }
+            catch {
+                throw "Failed to copy server override VPK. Stop the dedicated server if it has the VPK mounted, then rerun this script. Original error: $($_.Exception.Message)"
+            }
+        }
+
+        Write-Host "Server override VPK: $ServerOverrideVpk"
+    }
+
+    if (!$SkipServerGameInfo) {
+        Write-Host "Ensuring dedicated server gameinfo.gi mounts the override VPK..."
+        & (Join-Path $ProjectRoot "tools\install_gameinfo_override.ps1") -Cs2Root $ServerRoot -AddonName $AddonName
+    }
+
+    Write-Host "Done."
+}
+finally {
+    Pop-Location
+}
