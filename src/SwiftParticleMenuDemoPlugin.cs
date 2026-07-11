@@ -14,7 +14,7 @@ namespace SwiftParticleMenuDemo;
 
 [PluginMetadata(
     Id = "swift_particle_menu_demo",
-    Version = "1.2.0-gamehook-probe",
+    Version = "1.3.0-composite-layers",
     Name = "Swift Particle Menu Demo",
     Author = "SkinTools",
     Description = "Image particle screen-locked menu proof of concept using info_particle_system.",
@@ -56,6 +56,7 @@ public sealed partial class SwiftParticleMenuDemoPlugin(ISwiftlyCore core) : Bas
     private const string CustomHighlightParticle = "particles/swift_particle_menu/menu_highlight.vpcf";
     private const string CustomHeaderParticle = "particles/swift_particle_menu/menu_header.vpcf";
     private const string CustomPanelParticle = "particles/swift_particle_menu/menu_panel.vpcf";
+    private const string CustomShellParticle = "particles/swift_particle_menu/menu_shell.vpcf";
     private const string PreviewParticle = "particles/swift_particle_menu/menu_item_1_preview.vpcf";
     private const string OverlayTestParticle = "particles/swift_particle_menu/menu_item_1_overlay_lifetime_test.vpcf";
 
@@ -156,6 +157,7 @@ public sealed partial class SwiftParticleMenuDemoPlugin(ISwiftlyCore core) : Bas
         OverlayTestParticle,
         CustomHeaderParticle,
         CustomPanelParticle,
+        CustomShellParticle,
         ..CustomItemParticles,
         CustomHighlightParticle,
         BuiltinItemParticle,
@@ -579,16 +581,25 @@ public sealed partial class SwiftParticleMenuDemoPlugin(ISwiftlyCore core) : Bas
 
             if (useCustomMaterials)
             {
+                session.Panel = SpawnCompositeShellParticle(session);
+
                 for (var i = 0; i < ItemCount; i++)
                 {
                     var localY = ((ItemCount - 1) * ItemSpacing * 0.5f) - (i * ItemSpacing);
                     var logicalPosition = pose.Center + (pose.Up * localY);
+                    var hudLayout = useHudOverlay
+                        ? CreateCompositeHudLayout(frame: 0)
+                        : null;
+                    var particle = SpawnMenuParticle(
+                        player.Slot,
+                        CustomItemParticles[i],
+                        pose.Center,
+                        pose.SpriteAngles,
+                        startActive: true,
+                        hudLayout);
 
-                    session.Items.Add(new MenuItem(i, Labels[i], null, localY, logicalPosition, HudItemX, HudPanelY));
+                    session.Items.Add(new MenuItem(i, Labels[i], particle, localY, logicalPosition, HudItemX, HudPanelY));
                 }
-
-                session.Panel = SpawnCustomPanelParticle(session, -1);
-                session.PanelIndex = MenuIndexToPanelFrame(-1);
             }
             else
             {
@@ -1092,6 +1103,10 @@ public sealed partial class SwiftParticleMenuDemoPlugin(ISwiftlyCore core) : Bas
             foreach (var item in session.Items)
             {
                 item.WorldPosition = session.Pose.Center + (session.Pose.Up * item.LocalY);
+                if (item.Particle?.IsValidEntity == true)
+                {
+                    item.Particle.Teleport(session.Pose.Center, session.Pose.SpriteAngles, Vector.Zero);
+                }
             }
 
             if (session.Panel?.IsValidEntity == true)
@@ -1166,7 +1181,21 @@ public sealed partial class SwiftParticleMenuDemoPlugin(ISwiftlyCore core) : Bas
 
         if (session.UsesCustomMaterials)
         {
-            ReplaceCustomPanelParticle(session, hover);
+            foreach (var item in session.Items)
+            {
+                if (item.Particle?.IsValidEntity != true)
+                    continue;
+
+                var frame = item.Index == hover ? 1 : 0;
+                if (item.HudFrame == frame)
+                    continue;
+
+                ApplyHudLayout(
+                    item.Particle,
+                    CreateCompositeHudLayout(frame));
+                item.HudFrame = frame;
+            }
+
             ApplyMenuTransmit(session);
             return;
         }
@@ -1204,51 +1233,23 @@ public sealed partial class SwiftParticleMenuDemoPlugin(ISwiftlyCore core) : Bas
         }
     }
 
-    private CParticleSystem SpawnCustomPanelParticle(MenuSession session, int hover)
+    private CParticleSystem SpawnCompositeShellParticle(MenuSession session)
     {
-        var panelIndex = MenuIndexToPanelFrame(hover);
         var hudLayout = session.UseHudOverlay
-            ? new HudParticleLayout(HudItemX, HudPanelY, HudPanelScale, new Vector(255f, 255f, 255f), panelIndex)
+            ? CreateCompositeHudLayout(frame: 0)
             : null;
 
         return SpawnMenuParticle(
             session.Slot,
-            CustomPanelParticle,
+            CustomShellParticle,
             session.Pose.Center,
             session.Pose.SpriteAngles,
             startActive: true,
             hudLayout);
     }
 
-    private void ReplaceCustomPanelParticle(MenuSession session, int hover)
-    {
-        var panelIndex = MenuIndexToPanelFrame(hover);
-        if (session.PanelIndex == panelIndex && session.Panel?.IsValidEntity == true)
-            return;
-
-        if (session.Panel?.IsValidEntity == true)
-        {
-            ApplyHudLayout(
-                session.Panel,
-                new HudParticleLayout(HudItemX, HudPanelY, HudPanelScale, new Vector(255f, 255f, 255f), panelIndex));
-            session.PanelIndex = panelIndex;
-            return;
-        }
-
-        session.Panel = SpawnCustomPanelParticle(session, hover);
-        session.PanelIndex = panelIndex;
-    }
-
-    private static int MenuIndexToPanelFrame(int index)
-    {
-        if (index < 0)
-            return 0;
-
-        if (index >= ItemCount)
-            return ItemCount;
-
-        return index + 1;
-    }
+    private static HudParticleLayout CreateCompositeHudLayout(int frame) =>
+        new(HudItemX, HudPanelY, HudPanelScale, new Vector(255f, 255f, 255f), frame);
 
     private static void StartParticleSystem(CParticleSystem particle)
     {
@@ -1860,7 +1861,6 @@ public sealed partial class SwiftParticleMenuDemoPlugin(ISwiftlyCore core) : Bas
             UsesCustomMaterials && FollowMode == MenuFollowMode.FollowView;
         public CParticleSystem? Header { get; set; }
         public CParticleSystem? Panel { get; set; }
-        public int PanelIndex { get; set; } = -1;
         public List<MenuItem> Items { get; } = [];
         public CParticleSystem? Highlight { get; set; }
         public bool HighlightStarted { get; set; }
@@ -1893,6 +1893,7 @@ public sealed partial class SwiftParticleMenuDemoPlugin(ISwiftlyCore core) : Bas
         public Vector WorldPosition { get; set; } = worldPosition;
         public float HudX { get; } = hudX;
         public float HudY { get; } = hudY;
+        public int HudFrame { get; set; }
     }
 
     private sealed record HudParticleLayout(float X, float Y, float Scale, Vector Color, int? Frame = null);

@@ -1,3 +1,5 @@
 sequence 0
 
-frame menu_item_1.png 1
+frame menu_item_1_idle.png 1
+frame menu_item_1_selected.png 1
+frame menu_item_1_selected.png 1

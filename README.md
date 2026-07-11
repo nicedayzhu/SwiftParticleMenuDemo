@@ -1,12 +1,14 @@
 # SwiftParticleMenuDemo
 
-This is a SwiftlyS2 proof of concept for an in-world menu made from image materials and particle feedback. It deliberately avoids Panorama XML/custom layout loading.
+This is a SwiftlyS2 proof of concept for a screen-locked menu made from image materials and particle feedback. It deliberately avoids Panorama XML/custom layout loading.
+
+The custom HUD renderer uses a composite particle layout: one opaque shell particle draws the complete panel background, while six transparent item particles share the exact same canvas, screen offset, and scale. Each item texture has an idle frame and a selected frame. This keeps the menu visually continuous while allowing every row to be animated or tinted independently.
 
 ## What It Does
 
-- Spawns six `env_sprite_oriented` entities in front of the player.
-- Each menu row uses a Source 2 material path such as `materials/swift_particle_menu/menu_item_1.vmat`.
-- Uses one extra image sprite as the hover frame.
+- Spawns one shell particle and six independently controlled item particles.
+- Every layer uses the same 1024x1024 coordinate space, so rows align without runtime offset math.
+- Each item switches between texture frame 0 (idle) and frame 1 (selected); the duplicated final frame is a resourcecompiler sentinel.
 - Default mode is screen-locked: sprites are rebuilt every tick on a near plane parallel to the player's screen, and numeric keys select items.
 - Optional fixed/follow-position modes still use player view ray vs. a menu plane for hover.
 - Uses `slot1` through `slot6` client commands for reliable numeric selection.
@@ -97,6 +99,6 @@ powershell -ExecutionPolicy Bypass -File .\build_and_deploy.ps1 -ServerRoot F:\c
 ## Practical Limits
 
 - This is not real Panorama UI. There is no DOM, no mouse cursor, and no client-side layout engine.
-- HUD mode has no hover; it is rebuilt on a plane parallel to the current screen every tick and only `slot1` through `slot6` select items.
+- HUD mode uses W/S or A/D navigation and numeric selection; it is rendered in the game overlay and does not move with the player's view.
 - Fixed/follow-position modes still have hover based on aim direction.
 - Asset paths must be preinstalled or distributed on both sides. If the dedicated server cannot resolve a custom material, CS2 can assert with `Serialized nonresident asset`.
