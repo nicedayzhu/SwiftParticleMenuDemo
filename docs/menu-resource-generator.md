@@ -79,6 +79,8 @@ powershell -ExecutionPolicy Bypass -File .\build_and_deploy.ps1 -MenuConfigPath 
 
 The current SwiftlyS2 plugin and VPCF paths are fixed to six menu rows. The generator validates this and fails fast if `items` does not contain exactly six entries. Supporting arbitrary item counts is the next runtime step: generate namespaced particle paths, make `ItemCount` dynamic, and precache resources from the same JSON.
 
+`menu_config.json` is the source for generated artwork and item labels. Runtime positions, cursor behavior, world hit testing, and network update thresholds are configured separately through SwiftlyS2's generated plugin `config.jsonc`; see the runtime configuration section in the project README.
+
 The modular `menu_shell` uses `panelTopColor`/`panelTopAlpha` as one continuous flat gunmetal surface, matching the legacy `menu_panel` look without introducing a large compression-sensitive gradient. `panelBottomColor`/`panelBottomAlpha` remain available to the legacy panel generator. `panelShadowAlpha` defaults to `0`, and `panelLeftAccentWidth` defaults to `5` for the full-height gold rail. `rowBackgroundColor` and `rowBackgroundAlpha` define the flat idle-item fill.
 
 The root-composite shell and item layers intentionally use the same Segoe UI/Segoe UI Semibold typography as `menu_panel`. Item layers use a flat row fill, darker number cell, gold leading rail, and a single bottom separator instead of independently outlined cards. The reusable highlight remains a separate text-free particle and uses a flat translucent gold fill.

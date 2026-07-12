@@ -41,6 +41,49 @@ swift_particle_menu_select <1-6>
 
 `swift_particle_menu_fixed` opens the old fixed world panel. `swift_particle_menu_follow` follows player position but keeps the opening view angle, which preserves aim-hover behavior while moving.
 
+## Runtime Plugin Configuration
+
+Runtime tuning uses SwiftlyS2's plugin configuration service rather than compile-time constants. On first load the plugin creates `config.jsonc` under its SwiftlyS2 plugin configuration directory and watches it with `reloadOnChange`.
+
+```jsonc
+{
+  "ParticleMenu": {
+    "Hud": {
+      "ItemScale": 0.18,
+      "HighlightScale": 0.18,
+      "ItemX": 0.0,
+      "TopY": 1.35,
+      "PanelY": 0.10,
+      "PanelScale": 0.44,
+      "ItemSpacing": 0.54,
+      "HighlightYOffset": 0.0,
+      "CursorSensitivityX": 0.042,
+      "CursorRowsPerPitchDegree": 0.20,
+      "CursorXLimit": 0.66
+    },
+    "World": {
+      "ScreenDistance": 72.0,
+      "WorldDistance": 115.0,
+      "ItemHalfWidth": 32.0,
+      "ItemHalfHeight": 4.2,
+      "ItemSpacing": 8.2,
+      "HighlightDepthOffset": 0.65,
+      "MaxInteractDistance": 260.0
+    },
+    "Network": {
+      "CursorXStep": 0.004,
+      "CursorRowStep": 0.02,
+      "CursorSyncIntervalMs": 15,
+      "TransmitRefreshIntervalMs": 1000
+    }
+  }
+}
+```
+
+Reloaded values are validated and clamped before use. Cursor sensitivity/range and network timing changes apply to open menus on the next server tick. HUD layout and world-interaction values are captured as a validated session snapshot; close and reopen an existing menu to apply those changes without creating a display/hitbox mismatch. Resource paths, the fixed six-row topology, and texture-grid coordinates remain compile-time constants because they must match the generated VPCF/PNG assets.
+
+This runtime `config.jsonc` is separate from repository `menu_config.json`: the latter drives generated menu artwork and item labels.
+
 ## Generate And Compile Assets
 
 Generate PNGs in this repo:
