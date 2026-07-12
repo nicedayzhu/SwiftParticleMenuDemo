@@ -2,18 +2,19 @@
 
 This is a SwiftlyS2 proof of concept for a screen-locked menu made from image materials and particle feedback. It deliberately avoids Panorama XML/custom layout loading.
 
-The custom HUD renderer uses a composite particle layout: one opaque shell particle draws the complete panel background, while six transparent item particles share the exact same canvas, screen offset, and scale. Each item texture has an idle frame and a selected frame. This keeps the menu visually continuous while allowing every row to be animated or tinted independently.
+The custom HUD renderer uses one root VPCF with an ordered child list: the root renders the outer shell and owns one reusable highlight, six item cards, and one reusable cursor. Source 2 creates and starts the whole collection from one network entity, eliminating cross-entity start ordering without duplicating focus assets per row.
 
 The shell styling mirrors the Panorama prototype under `swift_menu_poc`: charcoal chrome, CS2 gold and ice-blue accents, condensed UI typography, and the native `bluedots_large` background texture stored in `tools/assets/` for reproducible asset generation.
 
 ## What It Does
 
-- Spawns one shell particle and six independently controlled item particles.
-- Every layer uses the same 1024x1024 coordinate space, so rows align without runtime offset math.
-- Each item switches between texture frame 0 (idle) and frame 1 (selected); the duplicated final frame is a resourcecompiler sentinel.
-- Default mode is screen-locked: sprites are rebuilt every tick on a near plane parallel to the player's screen, and numeric keys select items.
+- Spawns one networked root particle with eight children: one highlight, six ordered item cards, and one cursor.
+- Uses the child list for deterministic render order: outer shell below, six static item cards, then the single highlight and cursor overlays.
+- Sends the selected item through CP34.y; the highlight maps that index onto the shared 1024px row grid.
+- Sends continuous cursor X/Y through CP33.z and CP34.z, so view movement moves one pointer instead of switching row-specific particles.
+- Uses one `menu_highlight` and one `menu_cursor` PNG/MKS/VTEX/VPCF set; selected item PNG frames are not used at runtime.
+- Default mode is a game-overlay particle HUD: move the mouse or use W/S to highlight, then press E to select.
 - Optional fixed/follow-position modes still use player view ray vs. a menu plane for hover.
-- Uses `slot1` through `slot6` client commands for reliable numeric selection.
 - Uses `R`/`Esc` as close when those buttons are visible to the server.
 - Sends particle effects on open, hover, and selection.
 - Sends local UI sounds to the player on open, select, and close through the client `play` command.
@@ -109,7 +110,7 @@ powershell -ExecutionPolicy Bypass -File .\build_and_deploy.ps1 -MenuConfigPath 
 
 ## Practical Limits
 
-- This is not real Panorama UI. There is no DOM, no mouse cursor, and no client-side layout engine.
-- HUD mode uses W/S or A/D navigation and numeric selection; it is rendered in the game overlay and does not move with the player's view.
+- This is not real Panorama UI. There is no DOM or client-side layout engine; the visible pointer is a particle driven by a server-side virtual cursor.
+- HUD mode uses mouse movement or W/S/A/D navigation and E/Mouse1 confirmation. It is rendered in the game overlay and does not move with the player's view.
 - Fixed/follow-position modes still have hover based on aim direction.
 - Asset paths must be preinstalled or distributed on both sides. If the dedicated server cannot resolve a custom material, CS2 can assert with `Serialized nonresident asset`.

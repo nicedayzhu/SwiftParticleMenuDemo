@@ -29,8 +29,32 @@ $sourceParticleDir = Join-Path $sourceRoot "particles\swift_particle_menu"
 $contentAddonRoot = Join-Path $Cs2Root "content\csgo_addons\$AddonName"
 $contentMaterialDir = Join-Path $contentAddonRoot "materials\swift_particle_menu"
 $contentParticleDir = Join-Path $contentAddonRoot "particles\swift_particle_menu"
+$gameAddonRoot = Join-Path $Cs2Root "game\csgo_addons\$AddonName"
+$gameMaterialDir = Join-Path $gameAddonRoot "materials\swift_particle_menu"
+$gameParticleDir = Join-Path $gameAddonRoot "particles\swift_particle_menu"
 $gameDir = Join-Path $Cs2Root "game\csgo"
 $resourceCompiler = Join-Path $Cs2Root "game\bin\win64\resourcecompiler.exe"
+
+function Reset-GeneratedDirectory {
+    param(
+        [Parameter(Mandatory = $true)][string]$Path,
+        [Parameter(Mandatory = $true)][string]$ExpectedParent
+    )
+
+    $fullPath = [System.IO.Path]::GetFullPath($Path)
+    $fullParent = [System.IO.Path]::GetFullPath($ExpectedParent).TrimEnd([System.IO.Path]::DirectorySeparatorChar)
+    $expectedPrefix = $fullParent + [System.IO.Path]::DirectorySeparatorChar
+    if (!$fullPath.StartsWith($expectedPrefix, [System.StringComparison]::OrdinalIgnoreCase) -or
+        (Split-Path -Leaf $fullPath) -ne "swift_particle_menu") {
+        throw "Refusing to reset unexpected generated directory: $fullPath"
+    }
+
+    if (Test-Path -LiteralPath $fullPath) {
+        Remove-Item -LiteralPath $fullPath -Recurse -Force
+    }
+
+    New-Item -ItemType Directory -Force -Path $fullPath | Out-Null
+}
 
 if (!(Test-Path $resourceCompiler)) {
     throw "resourcecompiler.exe not found: $resourceCompiler"
@@ -38,8 +62,12 @@ if (!(Test-Path $resourceCompiler)) {
 
 & (Join-Path $PSScriptRoot "generate_menu_assets.ps1") -OutputDir $sourceMaterialDir -ConfigPath $MenuConfigPath
 
-New-Item -ItemType Directory -Force -Path $contentMaterialDir | Out-Null
-New-Item -ItemType Directory -Force -Path $contentParticleDir | Out-Null
+# These two trees are generated mirrors. Reset both source-content targets and
+# compiled-game targets so renamed/deleted assets cannot leak into the VPK.
+Reset-GeneratedDirectory -Path $contentMaterialDir -ExpectedParent (Join-Path $contentAddonRoot "materials")
+Reset-GeneratedDirectory -Path $contentParticleDir -ExpectedParent (Join-Path $contentAddonRoot "particles")
+Reset-GeneratedDirectory -Path $gameMaterialDir -ExpectedParent (Join-Path $gameAddonRoot "materials")
+Reset-GeneratedDirectory -Path $gameParticleDir -ExpectedParent (Join-Path $gameAddonRoot "particles")
 Copy-Item -Path (Join-Path $sourceMaterialDir "*") -Destination $contentMaterialDir -Force
 Copy-Item -Path (Join-Path $sourceParticleDir "*") -Destination $contentParticleDir -Force
 

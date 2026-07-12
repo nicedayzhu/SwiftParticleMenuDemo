@@ -137,6 +137,10 @@ $panelBottomColor = ConvertTo-MenuColor `
     ([System.Drawing.Color]::FromArgb(255, 37, 36, 34))
 $panelShadowAlpha = ConvertTo-MenuInt (Get-JsonValue $style "panelShadowAlpha" 0) 0
 $panelLeftAccentWidth = ConvertTo-MenuInt (Get-JsonValue $style "panelLeftAccentWidth" 0) 0
+$rowBackgroundAlpha = ConvertTo-MenuInt (Get-JsonValue $style "rowBackgroundAlpha" 34) 34
+$rowBackgroundColor = ConvertTo-MenuColor `
+    (Get-JsonValue $style "rowBackgroundColor" "#363330") `
+    ([System.Drawing.Color]::FromArgb(255, 54, 51, 48))
 $tabs = @(Get-JsonValue $menuConfig "tabs" @())
 if ($tabs.Count -eq 0) {
     $tabs = @(
@@ -279,39 +283,84 @@ function New-MenuItemBitmap {
 function New-HighlightBitmap {
     param([string]$Path)
 
-    $width = 512
-    $height = 512
-    $cardHeight = 128
-    $cardY = [int](($height - $cardHeight) / 2)
+    # One centered mask is repositioned by the renderer. Row positions are
+    # derived from this same 1024px canvas in Set-MenuHighlightParticleBehavior.
+    $width = 1024
+    $height = 1024
+    $rowX = 118
+    $rowWidth = 788
+    $rowHeight = 82
+    $rowY = ($height - $rowHeight) / 2
     $bitmap = [System.Drawing.Bitmap]::new($width, $height, [System.Drawing.Imaging.PixelFormat]::Format32bppArgb)
     $graphics = [System.Drawing.Graphics]::FromImage($bitmap)
     $graphics.SmoothingMode = [System.Drawing.Drawing2D.SmoothingMode]::AntiAlias
     $graphics.Clear([System.Drawing.Color]::Transparent)
 
-    $rect = [System.Drawing.RectangleF]::new(8, $cardY + 8, $width - 16, $cardHeight - 16)
+    $rect = [System.Drawing.RectangleF]::new($rowX, $rowY, $rowWidth, $rowHeight)
     $shapePath = [System.Drawing.Drawing2D.GraphicsPath]::new()
-    $radius = 18
+    $radius = 8
     $shapePath.AddArc($rect.X, $rect.Y, $radius, $radius, 180, 90)
     $shapePath.AddArc($rect.Right - $radius, $rect.Y, $radius, $radius, 270, 90)
     $shapePath.AddArc($rect.Right - $radius, $rect.Bottom - $radius, $radius, $radius, 0, 90)
     $shapePath.AddArc($rect.X, $rect.Bottom - $radius, $radius, $radius, 90, 90)
     $shapePath.CloseFigure()
 
-    $fillBrush = [System.Drawing.SolidBrush]::new([System.Drawing.Color]::FromArgb(34, 55, 205, 255))
+    $fillBrush = [System.Drawing.Drawing2D.LinearGradientBrush]::new(
+        $rect,
+        [System.Drawing.Color]::FromArgb(86, 228, 174, 57),
+        [System.Drawing.Color]::FromArgb(48, 45, 182, 238),
+        0)
     $graphics.FillPath($fillBrush, $shapePath)
     $fillBrush.Dispose()
 
-    $innerPen = [System.Drawing.Pen]::new([System.Drawing.Color]::FromArgb(230, 56, 205, 255), 4)
+    $innerPen = [System.Drawing.Pen]::new([System.Drawing.Color]::FromArgb(220, 69, 199, 255), 3)
     $innerPen.Alignment = [System.Drawing.Drawing2D.PenAlignment]::Inset
     $graphics.DrawPath($innerPen, $shapePath)
     $innerPen.Dispose()
 
-    $edgePen = [System.Drawing.Pen]::new([System.Drawing.Color]::FromArgb(150, 210, 246, 255), 1)
+    $edgePen = [System.Drawing.Pen]::new([System.Drawing.Color]::FromArgb(170, 224, 248, 255), 1)
     $edgePen.Alignment = [System.Drawing.Drawing2D.PenAlignment]::Inset
     $graphics.DrawPath($edgePen, $shapePath)
     $edgePen.Dispose()
 
     $shapePath.Dispose()
+    $bitmap.Save($Path, [System.Drawing.Imaging.ImageFormat]::Png)
+    $graphics.Dispose()
+    $bitmap.Dispose()
+}
+
+function New-MenuCursorBitmap {
+    param([string]$Path)
+
+    # A single centered pointer. CP33.z and CP34.z provide continuous renderer
+    # offsets, so mouse movement does not create or switch particle children.
+    $bitmap = [System.Drawing.Bitmap]::new(1024, 1024, [System.Drawing.Imaging.PixelFormat]::Format32bppArgb)
+    $graphics = [System.Drawing.Graphics]::FromImage($bitmap)
+    $graphics.SmoothingMode = [System.Drawing.Drawing2D.SmoothingMode]::AntiAlias
+    $graphics.Clear([System.Drawing.Color]::Transparent)
+
+    $centerX = 512.0
+    $centerY = 512.0
+    $outerPen = [System.Drawing.Pen]::new([System.Drawing.Color]::FromArgb(90, 47, 201, 255), 10)
+    $innerPen = [System.Drawing.Pen]::new([System.Drawing.Color]::FromArgb(245, 205, 244, 255), 3)
+    $graphics.DrawEllipse($outerPen, $centerX - 20, $centerY - 20, 40, 40)
+    $graphics.DrawEllipse($innerPen, $centerX - 17, $centerY - 17, 34, 34)
+
+    foreach ($line in @(
+        [pscustomobject]@{ X1 = $centerX; Y1 = $centerY - 32; X2 = $centerX; Y2 = $centerY - 20 },
+        [pscustomobject]@{ X1 = $centerX; Y1 = $centerY + 20; X2 = $centerX; Y2 = $centerY + 32 },
+        [pscustomobject]@{ X1 = $centerX - 32; Y1 = $centerY; X2 = $centerX - 20; Y2 = $centerY },
+        [pscustomobject]@{ X1 = $centerX + 20; Y1 = $centerY; X2 = $centerX + 32; Y2 = $centerY }
+    )) {
+        $graphics.DrawLine($innerPen, $line.X1, $line.Y1, $line.X2, $line.Y2)
+    }
+
+    $dotBrush = [System.Drawing.SolidBrush]::new([System.Drawing.Color]::FromArgb(255, 232, 177, 55))
+    $graphics.FillEllipse($dotBrush, $centerX - 4, $centerY - 4, 8, 8)
+
+    $dotBrush.Dispose()
+    $innerPen.Dispose()
+    $outerPen.Dispose()
     $bitmap.Save($Path, [System.Drawing.Imaging.ImageFormat]::Png)
     $graphics.Dispose()
     $bitmap.Dispose()
@@ -695,31 +744,6 @@ function New-CompositeMenuLayerBitmap {
             -Height 34
         $graphics.DrawString($menuHint, $statusFont, $mutedBrush, 120, 270)
 
-        for ($i = 0; $i -lt $items.Count; $i++) {
-            $currentY = $rowY + ($i * ($rowHeight + $rowGap))
-            $rowRect = [System.Drawing.RectangleF]::new($rowX, $currentY, $rowWidth, $rowHeight)
-            $rowBrush = [System.Drawing.Drawing2D.LinearGradientBrush]::new(
-                $rowRect,
-                [System.Drawing.Color]::FromArgb(20, 255, 255, 255),
-                [System.Drawing.Color]::FromArgb(42, 54, 52, 48),
-                0)
-            $graphics.FillRectangle($rowBrush, $rowRect)
-            $rowBrush.Dispose()
-
-            $rowBorderPen = [System.Drawing.Pen]::new([System.Drawing.Color]::FromArgb(28, 255, 255, 255), 1)
-            $rowBorderPen.Alignment = [System.Drawing.Drawing2D.PenAlignment]::Inset
-            $graphics.DrawRectangle($rowBorderPen, $rowRect.X, $rowRect.Y, $rowRect.Width, $rowRect.Height)
-            $rowBorderPen.Dispose()
-
-            $keyBackBrush = [System.Drawing.SolidBrush]::new([System.Drawing.Color]::FromArgb(58, 46, 45, 42))
-            $graphics.FillRectangle($keyBackBrush, $rowX, $currentY, 72, $rowHeight)
-            $keyBackBrush.Dispose()
-
-            $keyDividerPen = [System.Drawing.Pen]::new([System.Drawing.Color]::FromArgb(26, 255, 255, 255), 1)
-            $graphics.DrawLine($keyDividerPen, $rowX + 72, $currentY, $rowX + 72, $currentY + $rowHeight)
-            $keyDividerPen.Dispose()
-        }
-
         $footerPen = [System.Drawing.Pen]::new([System.Drawing.Color]::FromArgb(62, 228, 174, 57), 1)
         $graphics.DrawLine($footerPen, 118, 880, 906, 880)
         $footerPen.Dispose()
@@ -739,6 +763,30 @@ function New-CompositeMenuLayerBitmap {
         $item = $items[$ItemIndex]
         $currentY = $rowY + ($ItemIndex * ($rowHeight + $rowGap))
         $rowRect = [System.Drawing.RectangleF]::new($rowX, $currentY, $rowWidth, $rowHeight)
+
+        # The row card belongs to its item child, not the shell. This keeps the
+        # VPCF composition genuinely modular and prevents the shell layer from
+        # leaving six baked row outlines during particle teardown.
+        # A long translucent RGB+alpha gradient becomes visibly quantized into
+        # vertical bands after sprite-sheet packing and DXT5 compression. Keep
+        # idle cards flat; highlight is a separate particle layer.
+        $rowBrush = [System.Drawing.SolidBrush]::new(
+            [System.Drawing.Color]::FromArgb($rowBackgroundAlpha, $rowBackgroundColor))
+        $graphics.FillRectangle($rowBrush, $rowRect)
+        $rowBrush.Dispose()
+
+        $rowBorderPen = [System.Drawing.Pen]::new([System.Drawing.Color]::FromArgb(28, 255, 255, 255), 1)
+        $rowBorderPen.Alignment = [System.Drawing.Drawing2D.PenAlignment]::Inset
+        $graphics.DrawRectangle($rowBorderPen, $rowRect.X, $rowRect.Y, $rowRect.Width, $rowRect.Height)
+        $rowBorderPen.Dispose()
+
+        $keyBackBrush = [System.Drawing.SolidBrush]::new([System.Drawing.Color]::FromArgb(58, 46, 45, 42))
+        $graphics.FillRectangle($keyBackBrush, $rowX, $currentY, 72, $rowHeight)
+        $keyBackBrush.Dispose()
+
+        $keyDividerPen = [System.Drawing.Pen]::new([System.Drawing.Color]::FromArgb(26, 255, 255, 255), 1)
+        $graphics.DrawLine($keyDividerPen, $rowX + 72, $currentY, $rowX + 72, $currentY + $rowHeight)
+        $keyDividerPen.Dispose()
 
         if ($Selected) {
             $highlightBrush = [System.Drawing.Drawing2D.LinearGradientBrush]::new(
@@ -794,9 +842,21 @@ function New-CompositeMenuPreview {
     $graphics.DrawImageUnscaled($shell, 0, 0)
     $shell.Dispose()
 
+    if ($SelectedIndex -ge 0 -and $SelectedIndex -lt $items.Count) {
+        $highlight = [System.Drawing.Image]::FromFile(
+            (Join-Path $OutputDir "menu_highlight.png"))
+        $destination = [System.Drawing.Rectangle]::new(118, 318 + ($SelectedIndex * 90), 788, 82)
+        $source = [System.Drawing.Rectangle]::new(118, 471, 788, 82)
+        $graphics.DrawImage(
+            $highlight,
+            $destination,
+            $source,
+            [System.Drawing.GraphicsUnit]::Pixel)
+        $highlight.Dispose()
+    }
+
     for ($i = 0; $i -lt $items.Count; $i++) {
-        $state = if ($i -eq $SelectedIndex) { "selected" } else { "idle" }
-        $textureName = "menu_item_{0}_{1}.png" -f ($i + 1), $state
+        $textureName = "menu_item_{0}_idle.png" -f ($i + 1)
         $layer = [System.Drawing.Image]::FromFile((Join-Path $OutputDir $textureName))
         $graphics.DrawImageUnscaled($layer, 0, 0)
         $layer.Dispose()
@@ -813,6 +873,159 @@ function Set-MenuPanelFrameControlPoint {
     $pattern = '(m_nControlPoint = )32(\s+m_nScalarAttribute = 3\s+m_nVectorAttribute = 6\s+m_nVectorComponent = )0(.*?m_nOutputField = 38)'
     $regex = [regex]::new($pattern, [System.Text.RegularExpressions.RegexOptions]::Singleline)
     return $regex.Replace($Content, '${1}34${2}1${3}', 1)
+}
+
+function Remove-MenuTextureFrameOperator {
+    param([string]$Content)
+
+    $operatorPattern = '(?s)\t\t\{\s*_class = "C_OP_SetFloat"(?:(?!\t\t\{\s*_class = "C_OP_SetFloat").)*?m_nOutputField = 38\s*\},'
+    $operatorRegex = [regex]::new($operatorPattern)
+    $match = $operatorRegex.Match($Content)
+    if (!$match.Success) {
+        throw "Could not find the texture-frame operator."
+    }
+
+    return $Content.Remove($match.Index, $match.Length)
+}
+
+function Set-MenuHighlightParticleBehavior {
+    param(
+        [string]$Content,
+        [double]$Alpha
+    )
+
+    $updated = $Content
+    $operatorPattern = '(?s)\t\t\{\s*_class = "C_OP_SetFloat"(?:(?!\t\t\{\s*_class = "C_OP_SetFloat").)*?m_nOutputField = 38\s*\},'
+    $operatorRegex = [regex]::new($operatorPattern)
+    $match = $operatorRegex.Match($updated)
+    if (!$match.Success) {
+        throw "Could not find the template texture-frame operator for the highlight particle."
+    }
+
+    $alphaText = $Alpha.ToString("0.000000", [System.Globalization.CultureInfo]::InvariantCulture)
+    $visibilityOperator = @"
+		{
+			_class = "C_OP_SetFloat"
+			m_InputValue =
+			{
+				m_nType = "PF_TYPE_CONTROL_POINT_COMPONENT"
+				m_nMapType = "PF_MAP_TYPE_NOTCHED"
+				m_nControlPoint = 34
+				m_nVectorComponent = 1
+				m_flInput0 = 0.000000
+				m_flInput1 = 6.000000
+				m_flOutput0 = 0.000000
+				m_flOutput1 = $alphaText
+				m_flNotchedRangeMin = 0.500000
+				m_flNotchedRangeMax = 6.500000
+				m_flNotchedOutputOutside = 0.000000
+				m_flNotchedOutputInside = $alphaText
+			}
+			m_nOutputField = 7
+			m_nSetMethod = "PARTICLE_SET_SCALE_CURRENT_VALUE"
+		},
+"@
+    $updated = $updated.Substring(0, $match.Index) + $visibilityOperator.TrimEnd("`r", "`n") + $updated.Substring($match.Index + $match.Length)
+
+    # CenterYOffset uses normalized half-canvas units. The shared texture grid
+    # has row centers at 359 + N*90 on a 1024px canvas. Positive renderer Y is
+    # upward, hence: panelY - (textureY - 512) / 512.
+    $canvasHalf = 512.0
+    $panelY = 0.10
+    $firstRowCenterY = 359.0
+    $lastRowCenterY = $firstRowCenterY + (($items.Count - 1) * 90.0)
+    $firstRendererY = $panelY - (($firstRowCenterY - $canvasHalf) / $canvasHalf)
+    $lastRendererY = $panelY - (($lastRowCenterY - $canvasHalf) / $canvasHalf)
+    $firstRendererYText = $firstRendererY.ToString("0.000000", [System.Globalization.CultureInfo]::InvariantCulture)
+    $lastRendererYText = $lastRendererY.ToString("0.000000", [System.Globalization.CultureInfo]::InvariantCulture)
+
+    $centerYPattern = '(?s)(\t\t\tm_flCenterYOffset =\s*\{.*?)(\t\t\t\})'
+    $centerYRegex = [regex]::new($centerYPattern)
+    $centerYMatch = $centerYRegex.Match($updated)
+    if (!$centerYMatch.Success) {
+        throw "Could not find the highlight renderer Y-offset input."
+    }
+
+    $centerY = $centerYMatch.Value
+    $centerY = [regex]::Replace($centerY, 'm_nMapType = "[^"]+"', 'm_nMapType = "PF_MAP_TYPE_REMAP"', 1)
+    $centerY = [regex]::Replace($centerY, 'm_nControlPoint = \d+', 'm_nControlPoint = 34', 1)
+    $centerY = [regex]::Replace($centerY, 'm_nVectorComponent = \d+', 'm_nVectorComponent = 1', 1)
+    $centerY = [regex]::Replace($centerY, 'm_flInput0 = [-0-9.]+', 'm_flInput0 = 1.000000', 1)
+    $centerY = [regex]::Replace($centerY, 'm_flInput1 = [-0-9.]+', ('m_flInput1 = {0}.000000' -f $items.Count), 1)
+    $centerY = [regex]::Replace($centerY, 'm_flOutput0 = [-0-9.]+', ('m_flOutput0 = {0}' -f $firstRendererYText), 1)
+    $centerY = [regex]::Replace($centerY, 'm_flOutput1 = [-0-9.]+', ('m_flOutput1 = {0}' -f $lastRendererYText), 1)
+    $updated = $updated.Substring(0, $centerYMatch.Index) + $centerY + $updated.Substring($centerYMatch.Index + $centerYMatch.Length)
+
+    return $updated
+}
+
+function Set-MenuCursorParticleBehavior {
+    param([string]$Content)
+
+    # The cursor is always one live child while the menu exists. CP17 controls
+    # lifecycle alpha; CP33.z and CP34.z control continuous X/Y movement.
+    $updated = Remove-MenuTextureFrameOperator -Content $Content
+
+    $centerXPattern = '(?s)(\t\t\tm_flCenterXOffset =\s*\{.*?)(\t\t\t\})'
+    $centerXRegex = [regex]::new($centerXPattern)
+    $centerXMatch = $centerXRegex.Match($updated)
+    if (!$centerXMatch.Success) {
+        throw "Could not find the cursor renderer X-offset input."
+    }
+
+    $centerX = $centerXMatch.Value
+    $centerX = [regex]::Replace($centerX, 'm_nVectorComponent = 0', 'm_nVectorComponent = 2', 1)
+    $updated = $updated.Substring(0, $centerXMatch.Index) + $centerX + $updated.Substring($centerXMatch.Index + $centerXMatch.Length)
+
+    $centerYPattern = '(?s)(\t\t\tm_flCenterYOffset =\s*\{.*?)(\t\t\t\})'
+    $centerYRegex = [regex]::new($centerYPattern)
+    $centerYMatch = $centerYRegex.Match($updated)
+    if (!$centerYMatch.Success) {
+        throw "Could not find the cursor renderer Y-offset input."
+    }
+
+    $centerY = $centerYMatch.Value
+    $centerY = [regex]::Replace($centerY, 'm_nControlPoint = \d+', 'm_nControlPoint = 34', 1)
+    $centerY = [regex]::Replace($centerY, 'm_nVectorComponent = \d+', 'm_nVectorComponent = 2', 1)
+    $updated = $updated.Substring(0, $centerYMatch.Index) + $centerY + $updated.Substring($centerYMatch.Index + $centerYMatch.Length)
+
+    return $updated
+}
+
+function New-MenuRootParticleDefinition {
+    param([string]$Path)
+
+    $particleRoot = Split-Path -Parent $Path
+    $shellPath = Join-Path $particleRoot "menu_shell.vpcf"
+    if (!(Test-Path -LiteralPath $shellPath)) {
+        throw "Menu shell particle must exist before creating the root: $shellPath"
+    }
+
+    $content = [System.IO.File]::ReadAllText($shellPath)
+
+    $children = [System.Text.StringBuilder]::new()
+    [void]$children.AppendLine("`tm_Children =")
+    [void]$children.AppendLine("`t[")
+    for ($i = 1; $i -le $items.Count; $i++) {
+        [void]$children.AppendLine("`t`t{")
+        [void]$children.AppendLine(("`t`t`tm_ChildRef = resource:`"particles/swift_particle_menu/menu_item_{0}.vpcf`"" -f $i))
+        [void]$children.AppendLine("`t`t},")
+    }
+    [void]$children.AppendLine("`t`t{")
+    [void]$children.AppendLine("`t`t`tm_ChildRef = resource:`"particles/swift_particle_menu/menu_highlight.vpcf`"")
+    [void]$children.AppendLine("`t`t},")
+    [void]$children.AppendLine("`t`t{")
+    [void]$children.AppendLine("`t`t`tm_ChildRef = resource:`"particles/swift_particle_menu/menu_cursor.vpcf`"")
+    [void]$children.AppendLine("`t`t},")
+    [void]$children.AppendLine("`t]")
+
+    $content = [regex]::Replace(
+        $content,
+        '\r?\n}\s*$',
+        "`r`n$($children.ToString().TrimEnd())`r`n}",
+        1)
+
+    [System.IO.File]::WriteAllText($Path, $content, [System.Text.UTF8Encoding]::new($false))
 }
 
 function New-MenuParticleDefinition {
@@ -837,7 +1050,18 @@ function New-MenuParticleDefinition {
             $content,
             'resource:"materials/swift_particle_menu/[^"]+\.vtex"',
             ('resource:"{0}"' -f $texturePath))
-        if ($TextureName -eq "menu_panel" -or $TextureName -like "menu_item_*") {
+        if ($TextureName -match '^menu_item_(\d+)$') {
+            $content = Remove-MenuTextureFrameOperator -Content $content
+        }
+        elseif ($TextureName -eq "menu_highlight") {
+            $content = Set-MenuHighlightParticleBehavior `
+                -Content $content `
+                -Alpha 0.90
+        }
+        elseif ($TextureName -eq "menu_cursor") {
+            $content = Set-MenuCursorParticleBehavior -Content $content
+        }
+        elseif ($TextureName -eq "menu_panel") {
             $content = Set-MenuPanelFrameControlPoint -Content $content
         }
         [System.IO.File]::WriteAllText($Path, $content, [System.Text.UTF8Encoding]::new($false))
@@ -997,8 +1221,7 @@ function New-CompositeItemSequenceDefinition {
 sequence 0
 
 frame ${TextureName}_idle.png 1
-frame ${TextureName}_selected.png 1
-frame ${TextureName}_selected.png 1
+frame ${TextureName}_idle.png 1
 "@
 
     [System.IO.File]::WriteAllText($Path, $content, [System.Text.UTF8Encoding]::new($false))
@@ -1028,11 +1251,6 @@ for ($i = 0; $i -lt $items.Count; $i++) {
         -ItemIndex $i `
         -Selected $false `
         -Path (Join-Path $OutputDir "${textureName}_idle.png")
-    New-CompositeMenuLayerBitmap `
-        -Layer Item `
-        -ItemIndex $i `
-        -Selected $true `
-        -Path (Join-Path $OutputDir "${textureName}_selected.png")
     New-MenuTextureDefinition `
         -TextureName $textureName `
         -Path (Join-Path $OutputDir "$textureName.vtex")
@@ -1051,6 +1269,22 @@ New-DuplicatedFrameSequenceDefinition `
     -TextureName "menu_shell" `
     -Path (Join-Path $OutputDir "menu_shell.mks")
 
+New-HighlightBitmap -Path (Join-Path $OutputDir "menu_highlight.png")
+New-MenuTextureDefinition `
+    -TextureName "menu_highlight" `
+    -Path (Join-Path $OutputDir "menu_highlight.vtex")
+New-MenuSequenceDefinition `
+    -TextureName "menu_highlight" `
+    -Path (Join-Path $OutputDir "menu_highlight.mks")
+
+New-MenuCursorBitmap -Path (Join-Path $OutputDir "menu_cursor.png")
+New-MenuTextureDefinition `
+    -TextureName "menu_cursor" `
+    -Path (Join-Path $OutputDir "menu_cursor.vtex")
+New-MenuSequenceDefinition `
+    -TextureName "menu_cursor" `
+    -Path (Join-Path $OutputDir "menu_cursor.mks")
+
 $previewDir = $PreviewDir
 New-Item -ItemType Directory -Force -Path $previewDir | Out-Null
 New-CompositeMenuPreview `
@@ -1062,14 +1296,6 @@ New-CompositeMenuPreview `
 New-CompositeMenuPreview `
     -SelectedIndex 5 `
     -Path (Join-Path $previewDir "menu_item_6_selected.png")
-
-New-HighlightBitmap -Path (Join-Path $OutputDir "menu_highlight.png")
-New-MenuTextureDefinition `
-    -TextureName "menu_highlight" `
-    -Path (Join-Path $OutputDir "menu_highlight.vtex")
-New-MenuSequenceDefinition `
-    -TextureName "menu_highlight" `
-    -Path (Join-Path $OutputDir "menu_highlight.mks")
 
 New-HeaderBitmap -Path (Join-Path $OutputDir "menu_header.png")
 New-MenuTextureDefinition `
@@ -1114,12 +1340,18 @@ for ($i = 1; $i -le $items.Count; $i++) {
         -TextureName ("menu_panel_{0}" -f $i) `
         -Path (Join-Path $particleDir ("menu_panel_{0}.vpcf" -f $i)) `
         -Radius 42.0
+
 }
 
 New-MenuParticleDefinition `
     -TextureName "menu_highlight" `
     -Path (Join-Path $particleDir "menu_highlight.vpcf") `
     -Radius 38.0
+
+New-MenuParticleDefinition `
+    -TextureName "menu_cursor" `
+    -Path (Join-Path $particleDir "menu_cursor.vpcf") `
+    -Radius 42.0
 
 New-MenuParticleDefinition `
     -TextureName "menu_header" `
@@ -1130,6 +1362,9 @@ New-MenuParticleDefinition `
     -TextureName "menu_shell" `
     -Path (Join-Path $particleDir "menu_shell.vpcf") `
     -Radius 42.0
+
+New-MenuRootParticleDefinition `
+    -Path (Join-Path $particleDir "menu_hud_root.vpcf")
 
 New-MenuParticleDefinition `
     -TextureName "menu_panel" `
