@@ -461,7 +461,7 @@ function New-HeaderBitmap {
     $graphics.DrawString("Weapons", $tabFont, $dimTabBrush, 154, $panelY + 99)
     $graphics.DrawString("Maps", $tabFont, $dimTabBrush, 242, $panelY + 99)
     $graphics.DrawString("Dynamic", $tabFont, $dimTabBrush, 302, $panelY + 99)
-    $graphics.DrawString("W/S highlight  E select  R close", $statusFont, $mutedBrush, 38, $panelY + 132)
+    $graphics.DrawString("Mouse aim  E select  R close", $statusFont, $mutedBrush, 38, $panelY + 132)
 
     $goldBrush.Dispose()
     $titleFont.Dispose()
@@ -555,7 +555,7 @@ function New-MenuPanelBitmap {
     $graphics.DrawString("Weapons", $tabFont, $dimBrush, 294, 194)
     $graphics.DrawString("Maps", $tabFont, $dimBrush, 430, 194)
     $graphics.DrawString("Dynamic", $tabFont, $dimBrush, 522, 194)
-    $graphics.DrawString("1-6 select  W/S highlight  E select  R close", $statusFont, $mutedBrush, 114, 238)
+    $graphics.DrawString("Mouse aim  E select  R close", $statusFont, $mutedBrush, 114, 238)
 
     $rowX = 112
     $rowY = 286

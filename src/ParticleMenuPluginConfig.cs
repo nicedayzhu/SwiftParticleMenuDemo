@@ -4,6 +4,7 @@ public sealed class ParticleMenuPluginConfig
 {
     public HudMenuConfig Hud { get; set; } = new();
     public WorldMenuConfig World { get; set; } = new();
+    public ParticleMenuInputConfig Input { get; set; } = new();
     public ParticleMenuNetworkConfig Network { get; set; } = new();
 
     internal static ParticleMenuPluginConfig Normalize(ParticleMenuPluginConfig? source)
@@ -11,6 +12,7 @@ public sealed class ParticleMenuPluginConfig
         source ??= new ParticleMenuPluginConfig();
         var hud = source.Hud ?? new HudMenuConfig();
         var world = source.World ?? new WorldMenuConfig();
+        var input = source.Input ?? new ParticleMenuInputConfig();
         var network = source.Network ?? new ParticleMenuNetworkConfig();
 
         var normalizedWorld = new WorldMenuConfig
@@ -44,6 +46,10 @@ public sealed class ParticleMenuPluginConfig
                 CursorXLimit = Math.Clamp(hud.CursorXLimit, 0.05f, 2f)
             },
             World = normalizedWorld,
+            Input = new ParticleMenuInputConfig
+            {
+                EnableWsNavigation = input.EnableWsNavigation
+            },
             Network = new ParticleMenuNetworkConfig
             {
                 CursorXStep = Math.Clamp(network.CursorXStep, 0.0001f, 0.1f),
@@ -53,6 +59,11 @@ public sealed class ParticleMenuPluginConfig
             }
         };
     }
+}
+
+public sealed class ParticleMenuInputConfig
+{
+    public bool EnableWsNavigation { get; set; } = false;
 }
 
 public sealed class HudMenuConfig

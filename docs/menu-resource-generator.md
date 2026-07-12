@@ -48,7 +48,7 @@ powershell -ExecutionPolicy Bypass -File .\build_and_deploy.ps1 -MenuConfigPath 
   "title": "Swift Particle Menu",
   "eyebrow": "SERVER MENU",
   "closeGlyph": "X",
-  "hint": "MOUSE AIM   W/S HIGHLIGHT   E SELECT   R CLOSE",
+  "hint": "MOUSE AIM   E SELECT   R CLOSE",
   "footer": "SWIFT MENU",
   "tabs": [
     { "label": "ALL", "active": true }

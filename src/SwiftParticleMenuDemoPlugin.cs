@@ -6,7 +6,6 @@ using SwiftlyS2.Shared;
 using SwiftlyS2.Shared.Commands;
 using SwiftlyS2.Shared.EntitySystem;
 using SwiftlyS2.Shared.Events;
-using SwiftlyS2.Shared.GameHooks;
 using SwiftlyS2.Shared.Misc;
 using SwiftlyS2.Shared.Natives;
 using SwiftlyS2.Shared.Players;
@@ -17,7 +16,7 @@ namespace SwiftParticleMenuDemo;
 
 [PluginMetadata(
     Id = "swift_particle_menu_demo",
-    Version = "1.11.0-runtime-config",
+    Version = "1.12.1-movement-config",
     Name = "Swift Particle Menu Demo",
     Author = "SkinTools",
     Description = "Image particle screen-locked menu proof of concept using info_particle_system.",
@@ -35,7 +34,6 @@ public sealed partial class SwiftParticleMenuDemoPlugin(ISwiftlyCore core) : Bas
     private const float HudRowRendererSpacing = -(HudRowTextureSpacing / HudCanvasHalfSize);
     private const float HudCursorRowMin = -0.5f;
     private const float HudCursorRowMax = ItemCount - 0.5f;
-    private const ulong MenuCandidateButtonBits = ulong.MaxValue << 20;
     private const string RuntimeConfigFileName = "config.jsonc";
     private const string RuntimeConfigSectionName = "ParticleMenu";
 
@@ -76,77 +74,6 @@ public sealed partial class SwiftParticleMenuDemoPlugin(ISwiftlyCore core) : Bas
         "particles/swift_particle_menu/menu_item_6.vpcf"
     ];
 
-    private static readonly string[] ClientSlotBindShimCommands =
-    [
-        @"bind 1 ""slot1; swift_particle_menu_select 1""",
-        @"bind 2 ""slot2; swift_particle_menu_select 2""",
-        @"bind 3 ""slot3; swift_particle_menu_select 3""",
-        @"bind 4 ""slot4; swift_particle_menu_select 4""",
-        @"bind 5 ""slot5; swift_particle_menu_select 5""",
-        @"bind 6 ""slot6; swift_particle_menu_select 6"""
-    ];
-
-    private static readonly string[] DefaultClientSlotBindCommands =
-    [
-        "bind 1 slot1",
-        "bind 2 slot2",
-        "bind 3 slot3",
-        "bind 4 slot4",
-        "bind 5 slot5",
-        "bind 6 slot6"
-    ];
-
-    private static readonly HashSet<string> PrimaryWeaponClassNames = new(StringComparer.OrdinalIgnoreCase)
-    {
-        "weapon_ak47",
-        "weapon_aug",
-        "weapon_awp",
-        "weapon_bizon",
-        "weapon_famas",
-        "weapon_g3sg1",
-        "weapon_galilar",
-        "weapon_m249",
-        "weapon_m4a1",
-        "weapon_m4a1_silencer",
-        "weapon_mac10",
-        "weapon_mag7",
-        "weapon_mp5sd",
-        "weapon_mp7",
-        "weapon_mp9",
-        "weapon_negev",
-        "weapon_nova",
-        "weapon_p90",
-        "weapon_sawedoff",
-        "weapon_scar20",
-        "weapon_sg556",
-        "weapon_ssg08",
-        "weapon_ump45",
-        "weapon_xm1014"
-    };
-
-    private static readonly HashSet<string> SecondaryWeaponClassNames = new(StringComparer.OrdinalIgnoreCase)
-    {
-        "weapon_cz75a",
-        "weapon_deagle",
-        "weapon_elite",
-        "weapon_fiveseven",
-        "weapon_glock",
-        "weapon_hkp2000",
-        "weapon_p250",
-        "weapon_revolver",
-        "weapon_tec9",
-        "weapon_usp_silencer"
-    };
-
-    private static readonly HashSet<string> UtilityWeaponClassNames = new(StringComparer.OrdinalIgnoreCase)
-    {
-        "weapon_decoy",
-        "weapon_flashbang",
-        "weapon_incgrenade",
-        "weapon_molotov",
-        "weapon_smokegrenade"
-    };
-
     private static readonly string[] PrecacheResources =
     [
         PreviewParticle,
@@ -167,7 +94,6 @@ public sealed partial class SwiftParticleMenuDemoPlugin(ISwiftlyCore core) : Bas
 
     private readonly Dictionary<int, MenuSession> sessions = [];
     private readonly Dictionary<int, long> chatOpenAtMs = [];
-    private Guid? clientCommandHookId;
     private Guid? clientChatHookId;
     private IDisposable? configReloadSubscription;
     private string[] labels = DefaultLabels.ToArray();
@@ -185,10 +111,9 @@ public sealed partial class SwiftParticleMenuDemoPlugin(ISwiftlyCore core) : Bas
         Core.Event.OnPrecacheResource += OnPrecacheResource;
         Core.Event.OnTick += OnTick;
         Core.Event.OnClientKeyStateChanged += OnClientKeyStateChanged;
-        clientCommandHookId = Core.Command.HookClientCommand(OnClientCommand);
         clientChatHookId = Core.Command.HookClientChat(OnClientChat);
         Logger.LogInformation(
-            "SwiftParticleMenuDemo loaded. Tests: swift_particle_menu_test, swift_particle_menu_overlay_test [x] [y] [scale]. Menu: swift_particle_menu, pmenu, swift_particle_menu_close, swift_particle_menu_select <1-6>");
+            "SwiftParticleMenuDemo loaded. Tests: swift_particle_menu_test, swift_particle_menu_overlay_test [x] [y] [scale]. Menu: swift_particle_menu, pmenu, swift_particle_menu_close");
     }
 
     public override void Unload()
@@ -198,12 +123,6 @@ public sealed partial class SwiftParticleMenuDemoPlugin(ISwiftlyCore core) : Bas
         Core.Event.OnPrecacheResource -= OnPrecacheResource;
         Core.Event.OnTick -= OnTick;
         Core.Event.OnClientKeyStateChanged -= OnClientKeyStateChanged;
-
-        if (clientCommandHookId is { } hookId)
-        {
-            Core.Command.UnhookClientCommand(hookId);
-            clientCommandHookId = null;
-        }
 
         if (clientChatHookId is { } chatHookId)
         {
@@ -242,8 +161,9 @@ public sealed partial class SwiftParticleMenuDemoPlugin(ISwiftlyCore core) : Bas
             runtimeConfig = normalized;
 
             Logger.LogInformation(
-                "Particle menu config loaded from {Path}: cursor interval={CursorInterval}ms, X step={CursorXStep:F4}, row step={CursorRowStep:F3}.",
+                "Particle menu config loaded from {Path}: W/S navigation={WsNavigation}, cursor interval={CursorInterval}ms, X step={CursorXStep:F4}, row step={CursorRowStep:F3}.",
                 Core.Configuration.GetConfigPath(RuntimeConfigFileName),
+                normalized.Input.EnableWsNavigation,
                 normalized.Network.CursorSyncIntervalMs,
                 normalized.Network.CursorXStep,
                 normalized.Network.CursorRowStep);
@@ -572,55 +492,6 @@ public sealed partial class SwiftParticleMenuDemoPlugin(ISwiftlyCore core) : Bas
         SelectItem(session, session.HoverIndex, "command");
     }
 
-    [Command("swift_particle_menu_select", registerRaw: true, helpText: "Select a particle menu item by index.")]
-    public void SelectMenuCommand(ICommandContext context)
-    {
-        if (context.Sender?.IsValid != true)
-        {
-            context.Reply("[ParticleMenu] This command must be run by an in-game player.");
-            return;
-        }
-
-        if (!sessions.TryGetValue(context.Sender.Slot, out var session))
-        {
-            return;
-        }
-
-        if (context.Args.Length == 0 || !int.TryParse(context.Args[0], out var number))
-        {
-            context.Reply("[ParticleMenu] Usage: swift_particle_menu_select <1-6>");
-            return;
-        }
-
-        SelectItem(session, number - 1, "command");
-    }
-
-    [Command("swift_particle_menu_install_slot_binds", registerRaw: true, helpText: "Bind 1-6 to slotN plus particle-menu selection.")]
-    public void InstallSlotBindsCommand(ICommandContext context)
-    {
-        if (context.Sender?.IsValid != true)
-        {
-            context.Reply("[ParticleMenu] This command must be run by an in-game player.");
-            return;
-        }
-
-        InstallSlotBindShim(context.Sender, "command");
-        context.Reply("[ParticleMenu] Installed 1-6 slot/menu bind shim.");
-    }
-
-    [Command("swift_particle_menu_restore_slot_binds", registerRaw: true, helpText: "Restore default 1-6 slot binds.")]
-    public void RestoreSlotBindsCommand(ICommandContext context)
-    {
-        if (context.Sender?.IsValid != true)
-        {
-            context.Reply("[ParticleMenu] This command must be run by an in-game player.");
-            return;
-        }
-
-        RestoreDefaultSlotBinds(context.Sender, "command");
-        context.Reply("[ParticleMenu] Restored default 1-6 slot binds.");
-    }
-
     private void OpenMenu(ICommandContext context, bool useCustomMaterials, MenuFollowMode followMode)
     {
         if (context.Sender?.IsValid != true)
@@ -675,7 +546,10 @@ public sealed partial class SwiftParticleMenuDemoPlugin(ISwiftlyCore core) : Bas
                 HudCursorX = settings.Hud.ItemX,
                 HudCursorRowPosition = 0f
             };
-            FreezePlayerForMenu(player, session);
+            if (settings.Input.EnableWsNavigation)
+            {
+                FreezePlayerForMenu(player, session);
+            }
             var useHudOverlay = session.UseHudOverlay;
 
             if (useCustomMaterials && useHudOverlay)
@@ -796,7 +670,9 @@ public sealed partial class SwiftParticleMenuDemoPlugin(ISwiftlyCore core) : Bas
             }
 
             var controls = followMode == MenuFollowMode.FollowView
-                ? "Move the mouse or use W/S to highlight, E selects, R/Esc closes."
+                ? settings.Input.EnableWsNavigation
+                    ? "Move the mouse or use W/S to highlight, E/Mouse1 selects, R/Esc closes."
+                    : "Move the mouse to highlight, E/Mouse1 selects, R/Esc closes."
                 : "Aim to hover, Mouse1/E selects, R/Esc closes.";
             var modeLabel = GetModeLabel(followMode);
 
@@ -919,106 +795,6 @@ public sealed partial class SwiftParticleMenuDemoPlugin(ISwiftlyCore core) : Bas
             layout.CursorY);
     }
 
-    private void OnProcessUsercmdsPre(ref ProcessUsercmdsPreContext context)
-    {
-        var player = context.Params.Player;
-        if (player?.IsValid != true ||
-            !sessions.TryGetValue(player.Slot, out var session) ||
-            session.Closing)
-        {
-            return;
-        }
-
-        var selectedIndex = -1;
-        var selectedWeapon = 0;
-
-        foreach (var userCmd in context.Params.Usercmds)
-        {
-            var baseCmd = userCmd.CSGOUserCmd.Base;
-            if (baseCmd is null)
-                continue;
-
-            var weaponSelect = baseCmd.Weaponselect;
-            if (weaponSelect == 0)
-                continue;
-
-            // Stop the normal client-requested weapon switch while the menu is open.
-            // We only modify this field; movement/buttons continue through RunCommand.
-            baseCmd.Weaponselect = 0;
-
-            if (selectedIndex >= 0)
-                continue;
-
-            selectedIndex = WeaponSelectToMenuIndex(player, weaponSelect);
-            selectedWeapon = weaponSelect;
-
-            var now = Environment.TickCount64;
-            if (weaponSelect == session.LastWeaponSelectValue &&
-                now - session.LastWeaponSelectLogAtMs < 100)
-            {
-                continue;
-            }
-
-            session.LastWeaponSelectValue = weaponSelect;
-            session.LastWeaponSelectLogAtMs = now;
-
-            Logger.LogInformation(
-                "MENU_WEAPONSELECT slot={Slot} command={CommandNumber} weaponselect={WeaponSelect} mappedIndex={MappedIndex} hover={Hover}.",
-                player.Slot,
-                userCmd.CommandNumber,
-                weaponSelect,
-                selectedIndex,
-                session.HoverIndex);
-        }
-
-        if (selectedIndex >= 0 && !session.Closing)
-        {
-            SelectItem(session, selectedIndex, $"weaponselect:{selectedWeapon}");
-        }
-    }
-
-    private HookResult OnClientCommand(int playerId, string commandLine)
-    {
-        if (!sessions.TryGetValue(playerId, out var session) || session.Closing)
-            return HookResult.Continue;
-
-        var command = FirstToken(commandLine);
-        if (string.IsNullOrEmpty(command))
-            return HookResult.Continue;
-
-        if (command.Equals("invnext", StringComparison.OrdinalIgnoreCase))
-        {
-            MoveHover(session, 1);
-            return HookResult.Stop;
-        }
-
-        if (command.Equals("invprev", StringComparison.OrdinalIgnoreCase))
-        {
-            MoveHover(session, -1);
-            return HookResult.Stop;
-        }
-
-        if (command.Equals("+attack", StringComparison.OrdinalIgnoreCase) ||
-            command.Equals("+use", StringComparison.OrdinalIgnoreCase))
-        {
-            SelectItem(session, session.HoverIndex, command);
-            return HookResult.Stop;
-        }
-
-        if (command.Equals("-attack", StringComparison.OrdinalIgnoreCase) ||
-            command.Equals("-use", StringComparison.OrdinalIgnoreCase))
-            return HookResult.Stop;
-
-        if (command.Equals("cancelselect", StringComparison.OrdinalIgnoreCase) ||
-            command.Equals("lastinv", StringComparison.OrdinalIgnoreCase))
-        {
-            CloseSession(playerId, notify: true, reason: command);
-            return HookResult.Stop;
-        }
-
-        return HookResult.Continue;
-    }
-
     private HookResult OnClientChat(int playerId, string text, bool teamOnly)
     {
         var command = FirstToken(text.Trim());
@@ -1097,6 +873,8 @@ public sealed partial class SwiftParticleMenuDemoPlugin(ISwiftlyCore core) : Bas
             return;
         }
 
+        SyncPlayerMovementForMenu(player, session);
+
         if (session.UseHudOverlay)
         {
             UpdateHudCursor(session, player);
@@ -1125,15 +903,18 @@ public sealed partial class SwiftParticleMenuDemoPlugin(ISwiftlyCore core) : Bas
         var pressed = buttons & ~session.LastButtons;
         session.LastButtons = buttons;
 
-        // Navigation is intentionally read from the raw button bitset. Some
-        // Swiftly key-state event builds report W/S inconsistently; the raw
-        // movement bits preserve the physical direction and edge semantics.
-        var wPressed = HasButton(pressed, GameButtonFlags.W);
-        var sPressed = HasButton(pressed, GameButtonFlags.S);
-        if (wPressed != sPressed)
+        if (RuntimeConfig.Input.EnableWsNavigation)
         {
-            MoveHover(session, wPressed ? -1 : 1, wPressed ? "button:W" : "button:S");
-            return;
+            // Read optional navigation from the raw button bitset. Some Swiftly
+            // key-state event builds report W/S inconsistently; raw movement bits
+            // preserve physical direction and edge semantics.
+            var wPressed = HasButton(pressed, GameButtonFlags.W);
+            var sPressed = HasButton(pressed, GameButtonFlags.S);
+            if (wPressed != sPressed)
+            {
+                MoveHover(session, wPressed ? -1 : 1, wPressed ? "button:W" : "button:S");
+                return;
+            }
         }
 
         if (HasButton(pressed, GameButtonFlags.Mouse1) ||
@@ -1645,9 +1426,21 @@ public sealed partial class SwiftParticleMenuDemoPlugin(ISwiftlyCore core) : Bas
             reason.StartsWith("key:", StringComparison.OrdinalIgnoreCase);
     }
 
+    private void SyncPlayerMovementForMenu(IPlayer player, MenuSession session)
+    {
+        if (RuntimeConfig.Input.EnableWsNavigation)
+        {
+            FreezePlayerForMenu(player, session);
+        }
+        else
+        {
+            RestorePlayerAfterMenu(player, session);
+        }
+    }
+
     private void FreezePlayerForMenu(IPlayer player, MenuSession session)
     {
-        if (player.PlayerPawn?.IsValid != true)
+        if (session.MoveFrozen || player.PlayerPawn?.IsValid != true)
             return;
 
         try
@@ -1660,6 +1453,8 @@ public sealed partial class SwiftParticleMenuDemoPlugin(ISwiftlyCore core) : Bas
             {
                 if (!sessions.TryGetValue(session.Slot, out var activeSession) ||
                     !ReferenceEquals(activeSession, session) ||
+                    !session.MoveFrozen ||
+                    !RuntimeConfig.Input.EnableWsNavigation ||
                     player.PlayerPawn?.IsValid != true)
                 {
                     return;
@@ -1914,44 +1709,6 @@ public sealed partial class SwiftParticleMenuDemoPlugin(ISwiftlyCore core) : Bas
         return ((ItemCount - 1) * settings.World.ItemSpacing * 0.5f) + settings.World.ItemSpacing;
     }
 
-    private void InstallSlotBindShim(IPlayer player, string reason)
-    {
-        ExecuteClientCommands(player, ClientSlotBindShimCommands, "install-slot-bind-shim", reason);
-    }
-
-    private void RestoreDefaultSlotBinds(IPlayer player, string reason)
-    {
-        ExecuteClientCommands(player, DefaultClientSlotBindCommands, "restore-default-slot-binds", reason);
-    }
-
-    private void ExecuteClientCommands(IPlayer player, IReadOnlyList<string> commands, string action, string reason)
-    {
-        foreach (var command in commands)
-        {
-            try
-            {
-                player.ExecuteCommand(command);
-            }
-            catch (Exception ex)
-            {
-                Logger.LogWarning(
-                    ex,
-                    "Failed to execute client command for slot {Slot}; action={Action}; reason={Reason}; command={Command}.",
-                    player.Slot,
-                    action,
-                    reason,
-                    command);
-                return;
-            }
-        }
-
-        Logger.LogInformation(
-            "MENU_CLIENT_BINDS slot={Slot} action={Action} reason={Reason}.",
-            player.Slot,
-            action,
-            reason);
-    }
-
     private static string FirstToken(string commandLine)
     {
         return commandLine
@@ -1963,129 +1720,6 @@ public sealed partial class SwiftParticleMenuDemoPlugin(ISwiftlyCore core) : Bas
     private static bool IsOpenChatAlias(string command)
     {
         return command is "!pmenu" or ".pmenu" or "pmenu" or "!swift_particle_menu" or ".swift_particle_menu";
-    }
-
-    private static int KeyKindToMenuIndex(KeyKind key)
-    {
-        return key switch
-        {
-            KeyKind.Weapon1 => 0,
-            KeyKind.Weapon2 => 1,
-            KeyKind.Grenade1 => 3,
-            KeyKind.Grenade2 => 5,
-            _ => -1
-        };
-    }
-
-    private static int PressedButtonSlotToMenuIndex(GameButtonFlags pressed)
-    {
-        if (HasButton(pressed, GameButtonFlags.UnknownKeyWeapon1))
-            return 0;
-
-        if (HasButton(pressed, GameButtonFlags.UnknownKeyWeapon2))
-            return 1;
-
-        if (HasButton(pressed, GameButtonFlags.UnknownKeyBullrush))
-            return 2;
-
-        if (HasButton(pressed, GameButtonFlags.UnknownKeyGrenade1))
-            return 3;
-
-        if (HasButton(pressed, GameButtonFlags.UnknownKeyGrenade2))
-            return 4;
-
-        if (HasButton(pressed, GameButtonFlags.UnknownKeyLookspin))
-            return 5;
-
-        return -1;
-    }
-
-    private void LogUnmappedMenuCandidateButtons(MenuSession session, GameButtonFlags pressed)
-    {
-        var candidateBits = (ulong)pressed & MenuCandidateButtonBits;
-        if (candidateBits == 0)
-            return;
-
-        var now = Environment.TickCount64;
-        if (candidateBits == session.LastCandidateButtonBits &&
-            now - session.LastCandidateButtonLogAtMs < 200)
-        {
-            return;
-        }
-
-        session.LastCandidateButtonBits = candidateBits;
-        session.LastCandidateButtonLogAtMs = now;
-
-        Logger.LogInformation(
-            "MENU_UNMAPPED_BUTTONFLAGS slot={Slot} pressed=0x{Pressed:X16} candidate=0x{Candidate:X16} hover={Hover}.",
-            session.Slot,
-            (ulong)pressed,
-            candidateBits,
-            session.HoverIndex);
-    }
-
-    private static int WeaponSelectToMenuIndex(IPlayer player, int weaponSelect)
-    {
-        if (weaponSelect >= 1 && weaponSelect <= ItemCount)
-            return weaponSelect - 1;
-
-        try
-        {
-            var weapons = player.PlayerPawn?.WeaponServices?.MyValidWeapons;
-            if (weapons is null)
-                return -1;
-
-            foreach (var weapon in weapons)
-            {
-                if (weapon?.IsValidEntity != true || weapon.Index != weaponSelect)
-                    continue;
-
-                var className = weapon.DesignerName;
-                if (string.IsNullOrWhiteSpace(className))
-                    return -1;
-
-                if (PrimaryWeaponClassNames.Contains(className))
-                    return 0;
-
-                if (SecondaryWeaponClassNames.Contains(className))
-                    return 1;
-
-                if (className.Contains("knife", StringComparison.OrdinalIgnoreCase) ||
-                    className.Equals("weapon_bayonet", StringComparison.OrdinalIgnoreCase))
-                    return 2;
-
-                if (UtilityWeaponClassNames.Contains(className))
-                    return 3;
-
-                if (className.Equals("weapon_c4", StringComparison.OrdinalIgnoreCase))
-                    return 4;
-
-                if (className.Equals("weapon_hegrenade", StringComparison.OrdinalIgnoreCase))
-                    return 5;
-
-                return -1;
-            }
-        }
-        catch
-        {
-            return -1;
-        }
-
-        return -1;
-    }
-
-    private static int SlotCommandToIndex(string command)
-    {
-        return command switch
-        {
-            "slot1" => 0,
-            "slot2" => 1,
-            "slot3" => 2,
-            "slot4" => 3,
-            "slot5" => 4,
-            "slot6" => 5,
-            _ => -1
-        };
     }
 
     private static string GetModeLabel(MenuFollowMode followMode)
@@ -2136,10 +1770,6 @@ public sealed partial class SwiftParticleMenuDemoPlugin(ISwiftlyCore core) : Bas
         public long LastTransmitRefreshAtMs { get; set; }
         public GameButtonFlags LastButtons { get; set; }
         public bool Closing { get; set; }
-        public int LastWeaponSelectValue { get; set; }
-        public long LastWeaponSelectLogAtMs { get; set; }
-        public ulong LastCandidateButtonBits { get; set; }
-        public long LastCandidateButtonLogAtMs { get; set; }
         public bool MoveFrozen { get; set; }
         public MoveType_t? OriginalMoveType { get; set; }
         public MoveType_t? OriginalActualMoveType { get; set; }

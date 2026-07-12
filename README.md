@@ -13,7 +13,8 @@ The shell styling mirrors the proven `menu_panel` language: clean neutral gunmet
 - Sends the selected item through CP34.y; the highlight maps that index onto the shared 1024px row grid.
 - Sends continuous cursor X/Y through CP33.z and CP34.z, so view movement moves one pointer instead of switching row-specific particles.
 - Uses one `menu_highlight` and one `menu_cursor` PNG/MKS/VTEX/VPCF set; selected item PNG frames are not used at runtime.
-- Default mode is a game-overlay particle HUD: move the mouse or use W/S to highlight, then press E to select.
+- Default mode is a game-overlay particle HUD: move the mouse to highlight, then press E or Mouse1 to select.
+- Optional W/S item navigation can be enabled through the runtime plugin configuration.
 - Optional fixed/follow-position modes still use player view ray vs. a menu plane for hover.
 - Uses `R`/`Esc` as close when those buttons are visible to the server.
 - Sends particle effects on open, hover, and selection.
@@ -34,7 +35,6 @@ swift_particle_menu_builtin_hud
 swift_particle_menu_builtin_fixed
 swift_particle_menu_builtin_follow
 swift_particle_menu_close
-swift_particle_menu_select <1-6>
 ```
 
 `swift_particle_menu`, `pmenu`, and `swift_particle_menu_hud` open the screen-locked pseudo HUD. They expect the custom materials to exist on the client. Use `swift_particle_menu_builtin` or `swift_particle_menu_builtin_hud` to test the entity/input chain without installing custom assets.
@@ -70,6 +70,9 @@ Runtime tuning uses SwiftlyS2's plugin configuration service rather than compile
       "HighlightDepthOffset": 0.65,
       "MaxInteractDistance": 260.0
     },
+    "Input": {
+      "EnableWsNavigation": false
+    },
     "Network": {
       "CursorXStep": 0.004,
       "CursorRowStep": 0.02,
@@ -80,7 +83,7 @@ Runtime tuning uses SwiftlyS2's plugin configuration service rather than compile
 }
 ```
 
-Reloaded values are validated and clamped before use. Cursor sensitivity/range and network timing changes apply to open menus on the next server tick. HUD layout and world-interaction values are captured as a validated session snapshot; close and reopen an existing menu to apply those changes without creating a display/hitbox mismatch. Resource paths, the fixed six-row topology, and texture-grid coordinates remain compile-time constants because they must match the generated VPCF/PNG assets.
+Reloaded values are validated and clamped before use. Cursor sensitivity/range, input behavior, and network timing changes apply to open menus on the next server tick. `Input.EnableWsNavigation` defaults to `false`, making mouse-pointer navigation the standard behavior and leaving player movement unrestricted while the menu is open. Set it to `true` only when W/S row navigation is desired; in that mode player movement is frozen so navigation input cannot also move the player. Toggling the option at runtime immediately synchronizes movement state for open menus. HUD layout and world-interaction values are captured as a validated session snapshot; close and reopen an existing menu to apply those changes without creating a display/hitbox mismatch. Resource paths, the fixed six-row topology, and texture-grid coordinates remain compile-time constants because they must match the generated VPCF/PNG assets.
 
 This runtime `config.jsonc` is separate from repository `menu_config.json`: the latter drives generated menu artwork and item labels.
 
@@ -154,6 +157,6 @@ powershell -ExecutionPolicy Bypass -File .\build_and_deploy.ps1 -MenuConfigPath 
 ## Practical Limits
 
 - This is not real Panorama UI. There is no DOM or client-side layout engine; the visible pointer is a particle driven by a server-side virtual cursor.
-- HUD mode uses mouse movement or W/S/A/D navigation and E/Mouse1 confirmation. It is rendered in the game overlay and does not move with the player's view.
+- HUD mode uses mouse-pointer navigation and E/Mouse1 confirmation without freezing player movement. Optional W/S row navigation is disabled by default; enabling it also freezes movement while the menu is open.
 - Fixed/follow-position modes still have hover based on aim direction.
 - Asset paths must be preinstalled or distributed on both sides. If the dedicated server cannot resolve a custom material, CS2 can assert with `Serialized nonresident asset`.
