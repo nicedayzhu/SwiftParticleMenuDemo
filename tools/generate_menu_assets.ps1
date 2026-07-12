@@ -122,25 +122,25 @@ $menuCloseGlyph = [string](Get-JsonValue $menuConfig "closeGlyph" "X")
 $menuHint = [string](Get-JsonValue $menuConfig "hint" "SELECT AN ACTION")
 $menuFooter = [string](Get-JsonValue $menuConfig "footer" "SWIFT MENU")
 $style = Get-JsonValue $menuConfig "style" ([pscustomobject]@{})
-$dotOpacity = ConvertTo-MenuFloat (Get-JsonValue $style "backgroundTextureOpacity" 0.030) 0.030
+$dotOpacity = ConvertTo-MenuFloat (Get-JsonValue $style "backgroundTextureOpacity" 0.0) 0.0
 $dotTileSize = ConvertTo-MenuInt (Get-JsonValue $style "backgroundTextureTileSize" 576) 576
 $dotTint = ConvertTo-MenuColor `
-    (Get-JsonValue $style "backgroundTextureTint" "#84B8E0") `
-    ([System.Drawing.Color]::FromArgb(255, 132, 184, 224))
-$panelTopAlpha = ConvertTo-MenuInt (Get-JsonValue $style "panelTopAlpha" 252) 252
-$panelBottomAlpha = ConvertTo-MenuInt (Get-JsonValue $style "panelBottomAlpha" 248) 248
+    (Get-JsonValue $style "backgroundTextureTint" "#D6D0C4") `
+    ([System.Drawing.Color]::FromArgb(255, 214, 208, 196))
+$panelTopAlpha = ConvertTo-MenuInt (Get-JsonValue $style "panelTopAlpha" 248) 248
+$panelBottomAlpha = ConvertTo-MenuInt (Get-JsonValue $style "panelBottomAlpha" 245) 245
 $panelTopColor = ConvertTo-MenuColor `
-    (Get-JsonValue $style "panelTopColor" "#30302E") `
-    ([System.Drawing.Color]::FromArgb(255, 48, 48, 46))
+    (Get-JsonValue $style "panelTopColor" "#343532") `
+    ([System.Drawing.Color]::FromArgb(255, 52, 53, 50))
 $panelBottomColor = ConvertTo-MenuColor `
-    (Get-JsonValue $style "panelBottomColor" "#252422") `
-    ([System.Drawing.Color]::FromArgb(255, 37, 36, 34))
+    (Get-JsonValue $style "panelBottomColor" "#282927") `
+    ([System.Drawing.Color]::FromArgb(255, 40, 41, 39))
 $panelShadowAlpha = ConvertTo-MenuInt (Get-JsonValue $style "panelShadowAlpha" 0) 0
-$panelLeftAccentWidth = ConvertTo-MenuInt (Get-JsonValue $style "panelLeftAccentWidth" 0) 0
-$rowBackgroundAlpha = ConvertTo-MenuInt (Get-JsonValue $style "rowBackgroundAlpha" 34) 34
+$panelLeftAccentWidth = ConvertTo-MenuInt (Get-JsonValue $style "panelLeftAccentWidth" 5) 5
+$rowBackgroundAlpha = ConvertTo-MenuInt (Get-JsonValue $style "rowBackgroundAlpha" 30) 30
 $rowBackgroundColor = ConvertTo-MenuColor `
-    (Get-JsonValue $style "rowBackgroundColor" "#363330") `
-    ([System.Drawing.Color]::FromArgb(255, 54, 51, 48))
+    (Get-JsonValue $style "rowBackgroundColor" "#F1EEE7") `
+    ([System.Drawing.Color]::FromArgb(255, 241, 238, 231))
 $tabs = @(Get-JsonValue $menuConfig "tabs" @())
 if ($tabs.Count -eq 0) {
     $tabs = @(
@@ -193,13 +193,17 @@ function Draw-MenuTabs {
 
         if ($isActive) {
             $activeTabRect = [System.Drawing.RectangleF]::new($cursorX, $Y, $width, $Height)
-            $activeTabBrush = [System.Drawing.SolidBrush]::new([System.Drawing.Color]::FromArgb(28, 130, 215, 255))
+            $activeTabBrush = [System.Drawing.SolidBrush]::new([System.Drawing.Color]::FromArgb(30, 228, 174, 57))
             $Graphics.FillRectangle($activeTabBrush, $activeTabRect)
             $activeTabBrush.Dispose()
 
-            $activeTabPen = [System.Drawing.Pen]::new([System.Drawing.Color]::FromArgb(50, 130, 215, 255), 1)
+            $activeTabPen = [System.Drawing.Pen]::new([System.Drawing.Color]::FromArgb(102, 228, 174, 57), 1)
             $Graphics.DrawRectangle($activeTabPen, $activeTabRect.X, $activeTabRect.Y, $activeTabRect.Width, $activeTabRect.Height)
             $activeTabPen.Dispose()
+
+            $activeTabUnderline = [System.Drawing.Pen]::new([System.Drawing.Color]::FromArgb(224, 238, 187, 73), 2)
+            $Graphics.DrawLine($activeTabUnderline, $activeTabRect.X + 1, $activeTabRect.Bottom - 1, $activeTabRect.Right - 1, $activeTabRect.Bottom - 1)
+            $activeTabUnderline.Dispose()
         }
 
         $textX = $cursorX + (($width - $size.Width) / 2)
@@ -305,23 +309,26 @@ function New-HighlightBitmap {
     $shapePath.AddArc($rect.X, $rect.Bottom - $radius, $radius, $radius, 90, 90)
     $shapePath.CloseFigure()
 
-    $fillBrush = [System.Drawing.Drawing2D.LinearGradientBrush]::new(
-        $rect,
-        [System.Drawing.Color]::FromArgb(86, 228, 174, 57),
-        [System.Drawing.Color]::FromArgb(48, 45, 182, 238),
-        0)
+    # Flat fill matches menu_panel and avoids a visible midpoint seam after
+    # sprite-sheet packing and DXT compression.
+    $fillBrush = [System.Drawing.SolidBrush]::new(
+        [System.Drawing.Color]::FromArgb(58, 228, 174, 57))
     $graphics.FillPath($fillBrush, $shapePath)
     $fillBrush.Dispose()
 
-    $innerPen = [System.Drawing.Pen]::new([System.Drawing.Color]::FromArgb(220, 69, 199, 255), 3)
+    $innerPen = [System.Drawing.Pen]::new([System.Drawing.Color]::FromArgb(232, 238, 187, 73), 3)
     $innerPen.Alignment = [System.Drawing.Drawing2D.PenAlignment]::Inset
     $graphics.DrawPath($innerPen, $shapePath)
     $innerPen.Dispose()
 
-    $edgePen = [System.Drawing.Pen]::new([System.Drawing.Color]::FromArgb(170, 224, 248, 255), 1)
+    $edgePen = [System.Drawing.Pen]::new([System.Drawing.Color]::FromArgb(190, 255, 239, 194), 1)
     $edgePen.Alignment = [System.Drawing.Drawing2D.PenAlignment]::Inset
     $graphics.DrawPath($edgePen, $shapePath)
     $edgePen.Dispose()
+
+    $topLightPen = [System.Drawing.Pen]::new([System.Drawing.Color]::FromArgb(128, 255, 247, 220), 1)
+    $graphics.DrawLine($topLightPen, $rect.X + 8, $rect.Y + 3, $rect.Right - 8, $rect.Y + 3)
+    $topLightPen.Dispose()
 
     $shapePath.Dispose()
     $bitmap.Save($Path, [System.Drawing.Imaging.ImageFormat]::Png)
@@ -339,28 +346,49 @@ function New-MenuCursorBitmap {
     $graphics.SmoothingMode = [System.Drawing.Drawing2D.SmoothingMode]::AntiAlias
     $graphics.Clear([System.Drawing.Color]::Transparent)
 
-    $centerX = 512.0
-    $centerY = 512.0
-    $outerPen = [System.Drawing.Pen]::new([System.Drawing.Color]::FromArgb(90, 47, 201, 255), 10)
-    $innerPen = [System.Drawing.Pen]::new([System.Drawing.Color]::FromArgb(245, 205, 244, 255), 3)
-    $graphics.DrawEllipse($outerPen, $centerX - 20, $centerY - 20, 40, 40)
-    $graphics.DrawEllipse($innerPen, $centerX - 17, $centerY - 17, 34, 34)
+    # The particle position is the interaction hotspot. Keep the arrow tip at
+    # the texture center so visual hover and server-side hit testing agree.
+    $pointer = [System.Drawing.Drawing2D.GraphicsPath]::new()
+    $pointer.AddPolygon([System.Drawing.PointF[]]@(
+        [System.Drawing.PointF]::new(512, 512),
+        [System.Drawing.PointF]::new(512, 590),
+        [System.Drawing.PointF]::new(532, 570),
+        [System.Drawing.PointF]::new(550, 606),
+        [System.Drawing.PointF]::new(568, 597),
+        [System.Drawing.PointF]::new(550, 562),
+        [System.Drawing.PointF]::new(578, 562)
+    ))
+    $pointer.CloseFigure()
 
-    foreach ($line in @(
-        [pscustomobject]@{ X1 = $centerX; Y1 = $centerY - 32; X2 = $centerX; Y2 = $centerY - 20 },
-        [pscustomobject]@{ X1 = $centerX; Y1 = $centerY + 20; X2 = $centerX; Y2 = $centerY + 32 },
-        [pscustomobject]@{ X1 = $centerX - 32; Y1 = $centerY; X2 = $centerX - 20; Y2 = $centerY },
-        [pscustomobject]@{ X1 = $centerX + 20; Y1 = $centerY; X2 = $centerX + 32; Y2 = $centerY }
-    )) {
-        $graphics.DrawLine($innerPen, $line.X1, $line.Y1, $line.X2, $line.Y2)
-    }
+    $shadowMatrix = [System.Drawing.Drawing2D.Matrix]::new()
+    $shadowMatrix.Translate(5, 6)
+    $shadowPointer = $pointer.Clone()
+    $shadowPointer.Transform($shadowMatrix)
+    $shadowBrush = [System.Drawing.SolidBrush]::new([System.Drawing.Color]::FromArgb(118, 0, 0, 0))
+    $graphics.FillPath($shadowBrush, $shadowPointer)
 
-    $dotBrush = [System.Drawing.SolidBrush]::new([System.Drawing.Color]::FromArgb(255, 232, 177, 55))
-    $graphics.FillEllipse($dotBrush, $centerX - 4, $centerY - 4, 8, 8)
+    $outlinePen = [System.Drawing.Pen]::new([System.Drawing.Color]::FromArgb(250, 20, 20, 18), 7)
+    $outlinePen.LineJoin = [System.Drawing.Drawing2D.LineJoin]::Round
+    $graphics.DrawPath($outlinePen, $pointer)
 
-    $dotBrush.Dispose()
+    $pointerBrush = [System.Drawing.Drawing2D.LinearGradientBrush]::new(
+        [System.Drawing.RectangleF]::new(512, 512, 66, 94),
+        [System.Drawing.Color]::FromArgb(255, 250, 253, 255),
+        [System.Drawing.Color]::FromArgb(255, 216, 212, 204),
+        90)
+    $graphics.FillPath($pointerBrush, $pointer)
+
+    $innerPen = [System.Drawing.Pen]::new([System.Drawing.Color]::FromArgb(220, 228, 174, 57), 2)
+    $innerPen.LineJoin = [System.Drawing.Drawing2D.LineJoin]::Round
+    $graphics.DrawPath($innerPen, $pointer)
+
     $innerPen.Dispose()
-    $outerPen.Dispose()
+    $pointerBrush.Dispose()
+    $outlinePen.Dispose()
+    $shadowBrush.Dispose()
+    $shadowPointer.Dispose()
+    $shadowMatrix.Dispose()
+    $pointer.Dispose()
     $bitmap.Save($Path, [System.Drawing.Imaging.ImageFormat]::Png)
     $graphics.Dispose()
     $bitmap.Dispose()
@@ -390,13 +418,13 @@ function New-HeaderBitmap {
 
     $bgBrush = [System.Drawing.Drawing2D.LinearGradientBrush]::new(
         $rect,
-        [System.Drawing.Color]::FromArgb(236, 8, 14, 20),
-        [System.Drawing.Color]::FromArgb(232, 14, 22, 30),
-        24)
+        [System.Drawing.Color]::FromArgb(246, 58, 59, 57),
+        [System.Drawing.Color]::FromArgb(242, 40, 41, 39),
+        90)
     $graphics.FillPath($bgBrush, $shapePath)
     $bgBrush.Dispose()
 
-    $borderPen = [System.Drawing.Pen]::new([System.Drawing.Color]::FromArgb(42, 255, 255, 255), 2)
+    $borderPen = [System.Drawing.Pen]::new([System.Drawing.Color]::FromArgb(92, 216, 210, 198), 2)
     $borderPen.Alignment = [System.Drawing.Drawing2D.PenAlignment]::Inset
     $graphics.DrawPath($borderPen, $shapePath)
     $borderPen.Dispose()
@@ -409,9 +437,9 @@ function New-HeaderBitmap {
     $tabFont = [System.Drawing.Font]::new("Segoe UI Semibold", 13, [System.Drawing.FontStyle]::Bold, [System.Drawing.GraphicsUnit]::Pixel)
     $statusFont = [System.Drawing.Font]::new("Segoe UI", 14, [System.Drawing.FontStyle]::Regular, [System.Drawing.GraphicsUnit]::Pixel)
     $titleBrush = [System.Drawing.SolidBrush]::new([System.Drawing.Color]::FromArgb(255, 243, 246, 251))
-    $mutedBrush = [System.Drawing.SolidBrush]::new([System.Drawing.Color]::FromArgb(210, 136, 153, 170))
-    $tabBrush = [System.Drawing.SolidBrush]::new([System.Drawing.Color]::FromArgb(255, 130, 215, 255))
-    $dimTabBrush = [System.Drawing.SolidBrush]::new([System.Drawing.Color]::FromArgb(178, 255, 255, 255))
+    $mutedBrush = [System.Drawing.SolidBrush]::new([System.Drawing.Color]::FromArgb(220, 190, 186, 176))
+    $tabBrush = [System.Drawing.SolidBrush]::new([System.Drawing.Color]::FromArgb(255, 238, 187, 73))
+    $dimTabBrush = [System.Drawing.SolidBrush]::new([System.Drawing.Color]::FromArgb(186, 222, 218, 209))
 
     $graphics.DrawString("Swift Particle Menu", $titleFont, $titleBrush, 36, $panelY + 22)
     $graphics.DrawString("SERVER MENU", $subFont, $goldBrush, 38, $panelY + 59)
@@ -421,10 +449,10 @@ function New-HeaderBitmap {
     $dividerPen.Dispose()
 
     $activeTabRect = [System.Drawing.RectangleF]::new(36, $panelY + 94, 44, 26)
-    $activeTabBrush = [System.Drawing.SolidBrush]::new([System.Drawing.Color]::FromArgb(26, 130, 215, 255))
+    $activeTabBrush = [System.Drawing.SolidBrush]::new([System.Drawing.Color]::FromArgb(30, 228, 174, 57))
     $graphics.FillRectangle($activeTabBrush, $activeTabRect)
     $activeTabBrush.Dispose()
-    $activeTabPen = [System.Drawing.Pen]::new([System.Drawing.Color]::FromArgb(42, 130, 215, 255), 1)
+    $activeTabPen = [System.Drawing.Pen]::new([System.Drawing.Color]::FromArgb(102, 228, 174, 57), 1)
     $graphics.DrawRectangle($activeTabPen, $activeTabRect.X, $activeTabRect.Y, $activeTabRect.Width, $activeTabRect.Height)
     $activeTabPen.Dispose()
 
@@ -476,27 +504,19 @@ function New-MenuPanelBitmap {
 
     $panelBrush = [System.Drawing.Drawing2D.LinearGradientBrush]::new(
         $panel,
-        [System.Drawing.Color]::FromArgb(238, 8, 14, 20),
-        [System.Drawing.Color]::FromArgb(234, 15, 23, 30),
-        28)
+        [System.Drawing.Color]::FromArgb(248, 58, 59, 57),
+        [System.Drawing.Color]::FromArgb(245, 40, 41, 39),
+        90)
     $graphics.FillPath($panelBrush, $panelPath)
     $panelBrush.Dispose()
 
-    $dotBrush = [System.Drawing.SolidBrush]::new([System.Drawing.Color]::FromArgb(10, 132, 184, 220))
-    for ($dotY = 50; $dotY -lt 960; $dotY += 14) {
-        for ($dotX = 86; $dotX -lt 936; $dotX += 14) {
-            $graphics.FillRectangle($dotBrush, $dotX, $dotY, 1, 1)
-        }
-    }
-    $dotBrush.Dispose()
-
-    $borderPen = [System.Drawing.Pen]::new([System.Drawing.Color]::FromArgb(34, 255, 255, 255), 2)
+    $borderPen = [System.Drawing.Pen]::new([System.Drawing.Color]::FromArgb(92, 216, 210, 198), 2)
     $borderPen.Alignment = [System.Drawing.Drawing2D.PenAlignment]::Inset
     $graphics.DrawPath($borderPen, $panelPath)
     $borderPen.Dispose()
 
     $gold = [System.Drawing.Color]::FromArgb(255, 228, 174, 57)
-    $blue = [System.Drawing.Color]::FromArgb(255, 130, 215, 255)
+    $interactionGold = [System.Drawing.Color]::FromArgb(255, 238, 187, 73)
     $goldBrush = [System.Drawing.SolidBrush]::new($gold)
     $graphics.FillRectangle($goldBrush, 64, 36, 5, 940)
 
@@ -510,9 +530,9 @@ function New-MenuPanelBitmap {
     $footerFont = [System.Drawing.Font]::new("Segoe UI", 15, [System.Drawing.FontStyle]::Regular, [System.Drawing.GraphicsUnit]::Pixel)
 
     $titleBrush = [System.Drawing.SolidBrush]::new([System.Drawing.Color]::FromArgb(255, 243, 246, 251))
-    $mutedBrush = [System.Drawing.SolidBrush]::new([System.Drawing.Color]::FromArgb(210, 136, 153, 170))
-    $dimBrush = [System.Drawing.SolidBrush]::new([System.Drawing.Color]::FromArgb(160, 255, 255, 255))
-    $blueBrush = [System.Drawing.SolidBrush]::new($blue)
+    $mutedBrush = [System.Drawing.SolidBrush]::new([System.Drawing.Color]::FromArgb(220, 190, 186, 176))
+    $dimBrush = [System.Drawing.SolidBrush]::new([System.Drawing.Color]::FromArgb(176, 222, 218, 209))
+    $interactionBrush = [System.Drawing.SolidBrush]::new($interactionGold)
 
     $graphics.DrawString("Swift Particle Menu", $titleFont, $titleBrush, 112, 70)
     $graphics.DrawString("SERVER MENU", $subFont, $goldBrush, 114, 124)
@@ -523,14 +543,14 @@ function New-MenuPanelBitmap {
     $dividerPen.Dispose()
 
     $activeTabRect = [System.Drawing.RectangleF]::new(112, 188, 60, 32)
-    $activeTabBrush = [System.Drawing.SolidBrush]::new([System.Drawing.Color]::FromArgb(30, 130, 215, 255))
+    $activeTabBrush = [System.Drawing.SolidBrush]::new([System.Drawing.Color]::FromArgb(30, 228, 174, 57))
     $graphics.FillRectangle($activeTabBrush, $activeTabRect)
     $activeTabBrush.Dispose()
-    $activeTabPen = [System.Drawing.Pen]::new([System.Drawing.Color]::FromArgb(50, 130, 215, 255), 1)
+    $activeTabPen = [System.Drawing.Pen]::new([System.Drawing.Color]::FromArgb(102, 228, 174, 57), 1)
     $graphics.DrawRectangle($activeTabPen, $activeTabRect.X, $activeTabRect.Y, $activeTabRect.Width, $activeTabRect.Height)
     $activeTabPen.Dispose()
 
-    $graphics.DrawString("All", $tabFont, $blueBrush, 128, 194)
+    $graphics.DrawString("All", $tabFont, $interactionBrush, 128, 194)
     $graphics.DrawString("Player", $tabFont, $dimBrush, 196, 194)
     $graphics.DrawString("Weapons", $tabFont, $dimBrush, 294, 194)
     $graphics.DrawString("Maps", $tabFont, $dimBrush, 430, 194)
@@ -551,22 +571,19 @@ function New-MenuPanelBitmap {
         if ($i -eq $SelectedIndex) {
             $highlightBrush = [System.Drawing.Drawing2D.LinearGradientBrush]::new(
                 $rowRect,
-                [System.Drawing.Color]::FromArgb(52, 228, 174, 57),
-                [System.Drawing.Color]::FromArgb(42, 50, 129, 172),
-                0)
+                [System.Drawing.Color]::FromArgb(72, 228, 174, 57),
+                [System.Drawing.Color]::FromArgb(34, 228, 174, 57),
+                90)
             $graphics.FillRectangle($highlightBrush, $rowRect)
             $highlightBrush.Dispose()
-            $highlightPen = [System.Drawing.Pen]::new([System.Drawing.Color]::FromArgb(210, 130, 215, 255), 2)
+            $highlightPen = [System.Drawing.Pen]::new([System.Drawing.Color]::FromArgb(224, 238, 187, 73), 2)
             $highlightPen.Alignment = [System.Drawing.Drawing2D.PenAlignment]::Inset
             $graphics.DrawRectangle($highlightPen, $rowRect.X, $rowRect.Y, $rowRect.Width, $rowRect.Height)
             $highlightPen.Dispose()
         }
         else {
-            $rowBrush = [System.Drawing.Drawing2D.LinearGradientBrush]::new(
-                $rowRect,
-                [System.Drawing.Color]::FromArgb(20, 255, 255, 255),
-                [System.Drawing.Color]::FromArgb(46, 0, 0, 0),
-                0)
+            $rowBrush = [System.Drawing.SolidBrush]::new(
+                [System.Drawing.Color]::FromArgb(30, 241, 238, 231))
             $graphics.FillRectangle($rowBrush, $rowRect)
             $rowBrush.Dispose()
         }
@@ -605,7 +622,7 @@ function New-MenuPanelBitmap {
     $titleBrush.Dispose()
     $mutedBrush.Dispose()
     $dimBrush.Dispose()
-    $blueBrush.Dispose()
+    $interactionBrush.Dispose()
     $panelPath.Dispose()
 
     $bitmap.Save($Path, [System.Drawing.Imaging.ImageFormat]::Png)
@@ -638,10 +655,10 @@ function New-CompositeMenuLayerBitmap {
     $rowGap = 8
 
     $gold = [System.Drawing.Color]::FromArgb(255, 228, 174, 57)
-    $blue = [System.Drawing.Color]::FromArgb(255, 130, 215, 255)
+    $interactionGold = [System.Drawing.Color]::FromArgb(255, 238, 187, 73)
     $titleBrush = [System.Drawing.SolidBrush]::new([System.Drawing.Color]::FromArgb(255, 243, 246, 251))
-    $mutedBrush = [System.Drawing.SolidBrush]::new([System.Drawing.Color]::FromArgb(232, 136, 153, 170))
-    $dimBrush = [System.Drawing.SolidBrush]::new([System.Drawing.Color]::FromArgb(178, 255, 255, 255))
+    $mutedBrush = [System.Drawing.SolidBrush]::new([System.Drawing.Color]::FromArgb(220, 190, 186, 176))
+    $dimBrush = [System.Drawing.SolidBrush]::new([System.Drawing.Color]::FromArgb(176, 222, 218, 209))
 
     if ($Layer -eq "Shell") {
         $shadowRect = [System.Drawing.RectangleF]::new(52, 56, 920, 928)
@@ -667,23 +684,20 @@ function New-CompositeMenuLayerBitmap {
         $panelPath.AddArc($panel.X, $panel.Bottom - $panelRadius, $panelRadius, $panelRadius, 90, 90)
         $panelPath.CloseFigure()
 
-        $panelBrush = [System.Drawing.Drawing2D.LinearGradientBrush]::new(
-            $panel,
-            [System.Drawing.Color]::FromArgb($panelTopAlpha, $panelTopColor),
-            [System.Drawing.Color]::FromArgb($panelBottomAlpha, $panelBottomColor),
-            32)
+        # Match menu_panel's continuous gunmetal surface. Keep it flat so the
+        # modular shell remains clean after VTEX/DXT compression.
+        $panelBrush = [System.Drawing.SolidBrush]::new(
+            [System.Drawing.Color]::FromArgb($panelTopAlpha, $panelTopColor))
         $graphics.FillPath($panelBrush, $panelPath)
         $panelBrush.Dispose()
 
-        if (Test-Path -LiteralPath $NativeDotTexturePath) {
+        if ($dotOpacity -gt 0 -and (Test-Path -LiteralPath $NativeDotTexturePath)) {
             $dotTexture = [System.Drawing.Image]::FromFile($NativeDotTexturePath)
             $dotAttributes = [System.Drawing.Imaging.ImageAttributes]::new()
             $dotColorMatrix = [System.Drawing.Imaging.ColorMatrix]::new()
             $dotColorMatrix.Matrix00 = [single]($dotTint.R / 255.0)
             $dotColorMatrix.Matrix11 = [single]($dotTint.G / 255.0)
             $dotColorMatrix.Matrix22 = [single]($dotTint.B / 255.0)
-            # Slightly stronger than Panorama's 0.018 by default so the
-            # pattern survives DXT5 compression.
             $dotColorMatrix.Matrix33 = [single]$dotOpacity
             $dotAttributes.SetColorMatrix($dotColorMatrix)
 
@@ -708,28 +722,28 @@ function New-CompositeMenuLayerBitmap {
             $dotTexture.Dispose()
         }
 
-        $borderPen = [System.Drawing.Pen]::new([System.Drawing.Color]::FromArgb(42, 255, 255, 255), 2)
+        $borderPen = [System.Drawing.Pen]::new([System.Drawing.Color]::FromArgb(92, 216, 210, 198), 2)
         $borderPen.Alignment = [System.Drawing.Drawing2D.PenAlignment]::Inset
         $graphics.DrawPath($borderPen, $panelPath)
         $borderPen.Dispose()
 
         $goldBrush = [System.Drawing.SolidBrush]::new($gold)
-        $blueBrush = [System.Drawing.SolidBrush]::new($blue)
+        $interactionBrush = [System.Drawing.SolidBrush]::new($interactionGold)
         if ($panelLeftAccentWidth -gt 0) {
             $graphics.FillRectangle($goldBrush, $panel.X, $panel.Y, $panelLeftAccentWidth, $panel.Height)
         }
 
-        $titleFont = [System.Drawing.Font]::new("Bahnschrift SemiBold Condensed", 50, [System.Drawing.FontStyle]::Regular, [System.Drawing.GraphicsUnit]::Pixel)
-        $subFont = [System.Drawing.Font]::new("Bahnschrift SemiBold Condensed", 17, [System.Drawing.FontStyle]::Regular, [System.Drawing.GraphicsUnit]::Pixel)
-        $tabFont = [System.Drawing.Font]::new("Bahnschrift SemiBold Condensed", 18, [System.Drawing.FontStyle]::Regular, [System.Drawing.GraphicsUnit]::Pixel)
-        $statusFont = [System.Drawing.Font]::new("Bahnschrift SemiCondensed", 18, [System.Drawing.FontStyle]::Regular, [System.Drawing.GraphicsUnit]::Pixel)
-        $footerFont = [System.Drawing.Font]::new("Bahnschrift SemiCondensed", 14, [System.Drawing.FontStyle]::Regular, [System.Drawing.GraphicsUnit]::Pixel)
+        $titleFont = [System.Drawing.Font]::new("Segoe UI Semibold", 44, [System.Drawing.FontStyle]::Bold, [System.Drawing.GraphicsUnit]::Pixel)
+        $subFont = [System.Drawing.Font]::new("Segoe UI Semibold", 16, [System.Drawing.FontStyle]::Bold, [System.Drawing.GraphicsUnit]::Pixel)
+        $tabFont = [System.Drawing.Font]::new("Segoe UI Semibold", 18, [System.Drawing.FontStyle]::Bold, [System.Drawing.GraphicsUnit]::Pixel)
+        $statusFont = [System.Drawing.Font]::new("Segoe UI", 18, [System.Drawing.FontStyle]::Regular, [System.Drawing.GraphicsUnit]::Pixel)
+        $footerFont = [System.Drawing.Font]::new("Segoe UI", 15, [System.Drawing.FontStyle]::Regular, [System.Drawing.GraphicsUnit]::Pixel)
 
         $graphics.DrawString($menuTitle, $titleFont, $titleBrush, 118, 82)
         $graphics.DrawString($menuEyebrow, $subFont, $goldBrush, 120, 142)
         $graphics.DrawString($menuCloseGlyph, $titleFont, $mutedBrush, 872, 82)
 
-        $dividerPen = [System.Drawing.Pen]::new([System.Drawing.Color]::FromArgb(166, 228, 174, 57), 1)
+        $dividerPen = [System.Drawing.Pen]::new([System.Drawing.Color]::FromArgb(196, 228, 174, 57), 1)
         $graphics.DrawLine($dividerPen, 118, 184, 906, 184)
         $dividerPen.Dispose()
 
@@ -737,21 +751,21 @@ function New-CompositeMenuLayerBitmap {
             -Graphics $graphics `
             -Tabs $tabs `
             -Font $tabFont `
-            -ActiveTextBrush $blueBrush `
+            -ActiveTextBrush $interactionBrush `
             -InactiveTextBrush $dimBrush `
             -X 118 `
             -Y 207 `
             -Height 34
         $graphics.DrawString($menuHint, $statusFont, $mutedBrush, 120, 270)
 
-        $footerPen = [System.Drawing.Pen]::new([System.Drawing.Color]::FromArgb(62, 228, 174, 57), 1)
+        $footerPen = [System.Drawing.Pen]::new([System.Drawing.Color]::FromArgb(70, 228, 174, 57), 1)
         $graphics.DrawLine($footerPen, 118, 880, 906, 880)
         $footerPen.Dispose()
         $footerSize = $graphics.MeasureString($menuFooter, $footerFont)
         $graphics.DrawString($menuFooter, $footerFont, $dimBrush, 512 - ($footerSize.Width / 2), 916)
 
         $goldBrush.Dispose()
-        $blueBrush.Dispose()
+        $interactionBrush.Dispose()
         $titleFont.Dispose()
         $subFont.Dispose()
         $tabFont.Dispose()
@@ -775,25 +789,20 @@ function New-CompositeMenuLayerBitmap {
         $graphics.FillRectangle($rowBrush, $rowRect)
         $rowBrush.Dispose()
 
-        $rowBorderPen = [System.Drawing.Pen]::new([System.Drawing.Color]::FromArgb(28, 255, 255, 255), 1)
-        $rowBorderPen.Alignment = [System.Drawing.Drawing2D.PenAlignment]::Inset
-        $graphics.DrawRectangle($rowBorderPen, $rowRect.X, $rowRect.Y, $rowRect.Width, $rowRect.Height)
-        $rowBorderPen.Dispose()
+        $separatorPen = [System.Drawing.Pen]::new([System.Drawing.Color]::FromArgb(34, 255, 255, 255), 1)
+        $graphics.DrawLine($separatorPen, $rowRect.X, $rowRect.Bottom - 1, $rowRect.Right, $rowRect.Bottom - 1)
+        $separatorPen.Dispose()
 
-        $keyBackBrush = [System.Drawing.SolidBrush]::new([System.Drawing.Color]::FromArgb(58, 46, 45, 42))
+        $keyBackBrush = [System.Drawing.SolidBrush]::new([System.Drawing.Color]::FromArgb(50, 0, 0, 0))
         $graphics.FillRectangle($keyBackBrush, $rowX, $currentY, 72, $rowHeight)
         $keyBackBrush.Dispose()
-
-        $keyDividerPen = [System.Drawing.Pen]::new([System.Drawing.Color]::FromArgb(26, 255, 255, 255), 1)
-        $graphics.DrawLine($keyDividerPen, $rowX + 72, $currentY, $rowX + 72, $currentY + $rowHeight)
-        $keyDividerPen.Dispose()
 
         if ($Selected) {
             $highlightBrush = [System.Drawing.Drawing2D.LinearGradientBrush]::new(
                 $rowRect,
                 [System.Drawing.Color]::FromArgb(76, $item.Accent),
-                [System.Drawing.Color]::FromArgb(48, 50, 129, 172),
-                0)
+                [System.Drawing.Color]::FromArgb(34, $item.Accent),
+                90)
             $graphics.FillRectangle($highlightBrush, $rowRect)
             $highlightBrush.Dispose()
             $highlightPen = [System.Drawing.Pen]::new([System.Drawing.Color]::FromArgb(205, $item.Accent), 2)
@@ -802,16 +811,16 @@ function New-CompositeMenuLayerBitmap {
             $highlightPen.Dispose()
         }
 
-        $numFont = [System.Drawing.Font]::new("Bahnschrift SemiBold Condensed", 34, [System.Drawing.FontStyle]::Regular, [System.Drawing.GraphicsUnit]::Pixel)
-        $rowTitleFont = [System.Drawing.Font]::new("Bahnschrift SemiBold Condensed", 32, [System.Drawing.FontStyle]::Regular, [System.Drawing.GraphicsUnit]::Pixel)
-        $rowSubFont = [System.Drawing.Font]::new("Bahnschrift SemiCondensed", 18, [System.Drawing.FontStyle]::Regular, [System.Drawing.GraphicsUnit]::Pixel)
-        $accentAlpha = if ($Selected) { 255 } else { 178 }
+        $numFont = [System.Drawing.Font]::new("Consolas", 36, [System.Drawing.FontStyle]::Bold, [System.Drawing.GraphicsUnit]::Pixel)
+        $rowTitleFont = [System.Drawing.Font]::new("Segoe UI Semibold", 32, [System.Drawing.FontStyle]::Bold, [System.Drawing.GraphicsUnit]::Pixel)
+        $rowSubFont = [System.Drawing.Font]::new("Segoe UI", 18, [System.Drawing.FontStyle]::Regular, [System.Drawing.GraphicsUnit]::Pixel)
+        $accentAlpha = if ($Selected) { 255 } else { 218 }
         $accentBrush = [System.Drawing.SolidBrush]::new([System.Drawing.Color]::FromArgb($accentAlpha, $item.Accent))
 
         $graphics.FillRectangle($accentBrush, $rowX, $currentY + 10, 5, $rowHeight - 20)
-        $graphics.DrawString($item.Number, $numFont, $accentBrush, $rowX + 28, $currentY + 21)
-        $graphics.DrawString($item.Title, $rowTitleFont, $titleBrush, $rowX + 96, $currentY + 10)
-        $graphics.DrawString($item.Subtitle, $rowSubFont, $mutedBrush, $rowX + 98, $currentY + 49)
+        $graphics.DrawString($item.Number, $numFont, $accentBrush, $rowX + 27, $currentY + 19)
+        $graphics.DrawString($item.Title, $rowTitleFont, $titleBrush, $rowX + 96, $currentY + 7)
+        $graphics.DrawString($item.Subtitle, $rowSubFont, $mutedBrush, $rowX + 98, $currentY + 47)
 
         $accentBrush.Dispose()
         $numFont.Dispose()

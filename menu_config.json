@@ -12,17 +12,17 @@
     { "label": "DYNAMIC", "active": false }
   ],
   "style": {
-    "panelTopAlpha": 250,
-    "panelBottomAlpha": 246,
-    "panelTopColor": "#3D3935",
-    "panelBottomColor": "#2E2B28",
+    "panelTopAlpha": 248,
+    "panelBottomAlpha": 245,
+    "panelTopColor": "#343532",
+    "panelBottomColor": "#282927",
     "panelShadowAlpha": 0,
-    "panelLeftAccentWidth": 0,
-    "rowBackgroundAlpha": 34,
-    "rowBackgroundColor": "#363330",
-    "backgroundTextureOpacity": 0.07,
+    "panelLeftAccentWidth": 5,
+    "rowBackgroundAlpha": 30,
+    "rowBackgroundColor": "#F1EEE7",
+    "backgroundTextureOpacity": 0.0,
     "backgroundTextureTileSize": 576,
-    "backgroundTextureTint": "#B8B1A8"
+    "backgroundTextureTint": "#D6D0C4"
   },
   "items": [
     {

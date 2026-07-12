@@ -4,7 +4,7 @@ This is a SwiftlyS2 proof of concept for a screen-locked menu made from image ma
 
 The custom HUD renderer uses one root VPCF with an ordered child list: the root renders the outer shell and owns one reusable highlight, six item cards, and one reusable cursor. Source 2 creates and starts the whole collection from one network entity, eliminating cross-entity start ordering without duplicating focus assets per row.
 
-The shell styling mirrors the Panorama prototype under `swift_menu_poc`: charcoal chrome, CS2 gold and ice-blue accents, condensed UI typography, and the native `bluedots_large` background texture stored in `tools/assets/` for reproducible asset generation.
+The shell styling mirrors the proven `menu_panel` language: clean neutral gunmetal, restrained CS2 amber, warm off-white text, a full-height gold rail, and readable Segoe UI typography. The optional native `bluedots_large` texture remains in `tools/assets/` for reproducible variants, but the default theme disables it to keep the particle panel crisp over detailed maps.
 
 ## What It Does
 

@@ -9,7 +9,7 @@ For long-term maintenance, avoid treating hand-edited PNGs as the source of trut
 - JSON stores menu data: title, eyebrow, hint, footer, tabs, item numbers, item titles, subtitles, and colors.
 - PowerShell/System.Drawing draws the final 1024x1024 PNG layers.
 - The script writes `.mks`, `.vtex`, and `.vpcf` files that match the current composite-particle renderer.
-- The official Panorama `bluedots_large` PNG is reused as a background texture input, not edited by hand.
+- The official Panorama `bluedots_large` PNG remains available as an optional background texture input. The default theme disables it because fine dots become noisy after particle texture compression and over detailed game scenes.
 
 SVG is still useful as an intermediate design format for icons or complex vector decorations. If we add custom icons later, the best flow is `SVG source -> rasterized PNG layer -> VTEX`, with JSON still driving text and layout.
 
@@ -54,15 +54,17 @@ powershell -ExecutionPolicy Bypass -File .\build_and_deploy.ps1 -MenuConfigPath 
     { "label": "ALL", "active": true }
   ],
   "style": {
-    "panelTopAlpha": 232,
-    "panelBottomAlpha": 226,
-    "panelTopColor": "#30302E",
-    "panelBottomColor": "#252422",
+    "panelTopAlpha": 248,
+    "panelBottomAlpha": 245,
+    "panelTopColor": "#343532",
+    "panelBottomColor": "#282927",
     "panelShadowAlpha": 0,
-    "panelLeftAccentWidth": 0,
-    "backgroundTextureOpacity": 0.065,
+    "panelLeftAccentWidth": 5,
+    "rowBackgroundAlpha": 30,
+    "rowBackgroundColor": "#F1EEE7",
+    "backgroundTextureOpacity": 0.0,
     "backgroundTextureTileSize": 576,
-    "backgroundTextureTint": "#A8B4B8"
+    "backgroundTextureTint": "#D6D0C4"
   },
   "items": [
     {
@@ -77,9 +79,11 @@ powershell -ExecutionPolicy Bypass -File .\build_and_deploy.ps1 -MenuConfigPath 
 
 The current SwiftlyS2 plugin and VPCF paths are fixed to six menu rows. The generator validates this and fails fast if `items` does not contain exactly six entries. Supporting arbitrary item counts is the next runtime step: generate namespaced particle paths, make `ItemCount` dynamic, and precache resources from the same JSON.
 
-`panelTopColor`, `panelBottomColor`, `panelTopAlpha`, and `panelBottomAlpha` control the shell color. `panelShadowAlpha` controls the baked outer shadow; the default is `0` because the Panorama reference reads cleaner without a dark halo in particle rendering. `panelLeftAccentWidth` controls the shell's left gold accent strip; the default is `0`. `rowBackgroundColor` and `rowBackgroundAlpha` define a flat idle-item fill; it deliberately avoids long translucent gradients because DXT5 turns them into visible vertical bands.
+The modular `menu_shell` uses `panelTopColor`/`panelTopAlpha` as one continuous flat gunmetal surface, matching the legacy `menu_panel` look without introducing a large compression-sensitive gradient. `panelBottomColor`/`panelBottomAlpha` remain available to the legacy panel generator. `panelShadowAlpha` defaults to `0`, and `panelLeftAccentWidth` defaults to `5` for the full-height gold rail. `rowBackgroundColor` and `rowBackgroundAlpha` define the flat idle-item fill.
 
-`backgroundTextureOpacity`, `backgroundTextureTileSize`, and `backgroundTextureTint` control the Panorama-like `bluedots_large` texture baked into `menu_shell.png`. The dot material is not layered at runtime like CSS; it is rasterized into the shell child's sprite texture before `.vtex` compilation.
+The root-composite shell and item layers intentionally use the same Segoe UI/Segoe UI Semibold typography as `menu_panel`. Item layers use a flat row fill, darker number cell, gold leading rail, and a single bottom separator instead of independently outlined cards. The reusable highlight remains a separate text-free particle and uses a flat translucent gold fill.
+
+`backgroundTextureOpacity`, `backgroundTextureTileSize`, and `backgroundTextureTint` control the optional Panorama-like `bluedots_large` texture baked into `menu_shell.png`. Keep opacity at `0` for the clean default theme; raise it only for deliberate variants. The texture is not layered at runtime like CSS; it is rasterized into the shell child's sprite texture before `.vtex` compilation.
 
 ## Runtime VPCF Topology
 
