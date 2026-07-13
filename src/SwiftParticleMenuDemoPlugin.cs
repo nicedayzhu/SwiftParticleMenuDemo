@@ -58,7 +58,7 @@ public sealed partial class SwiftParticleMenuDemoPlugin(ISwiftlyCore core) : Bas
     private const string CustomHighlightParticle = "particles/swift_particle_menu/menu_highlight.vpcf";
     private const string CustomCursorParticle = "particles/swift_particle_menu/menu_cursor.vpcf";
     private const string PreviewParticle = "particles/swift_particle_menu/menu_item_1_preview.vpcf";
-    private const string OverlayTestParticle = "particles/swift_particle_menu/menu_item_1_overlay_lifetime_test.vpcf";
+    private const string OverlayTestParticle = "particles/swift_particle_menu/menu_item_1.vpcf";
 
     private static readonly MenuPage[] DefaultMenuPages =
     [
@@ -86,7 +86,6 @@ public sealed partial class SwiftParticleMenuDemoPlugin(ISwiftlyCore core) : Bas
     private static readonly string[] PrecacheResources =
     [
         PreviewParticle,
-        OverlayTestParticle,
         CustomRootParticle,
         CustomShellParticle,
         CustomPageTotalParticle,

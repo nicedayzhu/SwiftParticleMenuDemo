@@ -13,14 +13,14 @@ PowerShell owns configuration, PNG drawing, orchestration and validation. Static
 
 Placeholders use `{{UPPER_SNAKE_CASE}}`. `generate_menu_assets.ps1` fails when a template is missing, an unknown renderer override is supplied, or a placeholder remains unresolved.
 
-## Why the VPCF skeleton is long
+## Minimal VPCF source
 
-`sprite.vpcf.tmpl` is intentionally the one large file in this directory. Source 2's particle editor serializes the renderer and its nested dynamic parameters with many default fields, so the verified source is roughly 1,600 lines. Splitting that serialization into arbitrary line-count fragments would make it harder to compare with Particle Editor output and would not create a useful extension point.
+Particle Editor exports every nested schema default, which inflated the old sprite source to roughly 1,600 lines. Source 2's resource compiler accepts omitted optional fields and the runtime supplies their class defaults, so `sprite.vpcf.tmpl` now keeps only the operators and values used by this menu. Generated sprites are normally 149–169 lines; the dynamic root is slightly longer because it contains child resource references.
 
-Specialized particles must not copy this file. `Expand-MenuSpriteParticle` supplies normal renderer defaults, highlight/cursor variants override only their differing values, and visibility behavior lives in short fragments. Adding pages or items does not require any VPCF template changes; edit `menu_config.json` instead.
+Do not paste a full Particle Editor export back into this template. Copy only behavior-changing fields from it, compile with Valve's `resourcecompiler`, and inspect the resulting operator/feature list with `resourceinfo`. `Expand-MenuSpriteParticle` supplies the shared values, highlight/cursor variants override only their differences, and visibility behavior lives in short fragments. Adding pages or items does not require VPCF template changes; edit `menu_config.json` instead.
 
 When adding a genuinely new particle behavior:
 
 1. Add the smallest operator/child fragment that expresses the behavior.
 2. Add only the differing renderer values to the call in `New-MenuParticleDefinition`.
-3. Re-run the generator and confirm existing generated resources remain byte-identical unless the behavior change is intentional.
+3. Re-run the generator and compile all generated VPCFs with Valve's `resourcecompiler`.

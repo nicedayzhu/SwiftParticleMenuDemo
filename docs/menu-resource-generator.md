@@ -115,7 +115,7 @@ The reusable surface has three levels:
 2. **Particle behavior variants**: add a small `*.vpcf.fragment` and the minimal renderer overrides in `New-MenuParticleDefinition`.
 3. **Source 2 renderer topology**: edit the single `sprite.vpcf.tmpl` skeleton only when the underlying particle renderer itself changes.
 
-The roughly 1,600-line sprite skeleton is a complete Particle Editor serialization, not an API that every developer should copy. The generator deliberately keeps one verified copy. Item, page-status, shell, highlight, and cursor particles compose that skeleton with small visibility fragments and renderer overrides. The MKS templates remain 3–4 lines and the VTEX template remains about 46 lines.
+Particle Editor exports roughly 1,600 lines because it writes every nested schema default. Those defaults are optional source fields: Valve's resource compiler and particle runtime provide them from the reflected class schema. The shared sprite template therefore keeps only the operators and values this menu actually uses. Normal generated VPCFs are about 149–169 lines, while the root is slightly longer because it lists its children. Item, page-status, shell, highlight, and cursor particles compose that minimal skeleton with small visibility fragments and renderer overrides. The MKS templates remain 3–4 lines and the VTEX template remains about 46 lines.
 
 ### Add or change an item
 
@@ -149,7 +149,7 @@ This replaces the content of the current `swift_particle_menu` resource namespac
 
 ### Add a particle behavior variant
 
-Keep the full VPCF skeleton shared. Add a focused operator fragment under `tools/templates/particles`, expand it in `New-MenuParticleDefinition`, and pass only fields that differ through `RendererOverrides`. The highlight and cursor branches are the reference examples. Generated files must contain the full Source 2 serialization; source templates do not need to duplicate it per variant.
+Keep the minimal VPCF skeleton shared. Add a focused operator fragment under `tools/templates/particles`, expand it in `New-MenuParticleDefinition`, and pass only fields that differ through `RendererOverrides`. The highlight and cursor branches are the reference examples. Do not copy Particle Editor's default-filled serialization into generated files.
 
 Keep source control on:
 
@@ -158,4 +158,4 @@ Keep source control on:
 - `tools/templates` VPCF, VTEX, MKS, and fragment templates
 - optional source SVG/icon assets
 
-Treat generated PNG/MKS/VTEX/VPCF outputs as reproducible build outputs unless a resource compiler quirk requires keeping a checked-in template. Legacy `menu_panel_x`, `menu_panel`, and `menu_header` assets are retained as historical references; the current generator does not rewrite them and the root HUD path does not precache or render them.
+Treat generated PNG/MKS/VTEX/VPCF outputs as reproducible build outputs unless a resource compiler quirk requires keeping a checked-in template. Legacy `menu_panel_x`, `menu_panel`, and `menu_header` artwork/material sources remain as visual references, but their unused standalone VPCFs were removed from the active particle directory.

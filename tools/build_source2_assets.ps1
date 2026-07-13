@@ -186,19 +186,27 @@ Write-Host (
     ($materialSync.Removed + $particleSync.Removed),
     ($materialSync.Unchanged + $particleSync.Unchanged))
 
-# These exact files belonged to the abandoned multi-frame page selector. They
-# are not compiler sidecars and no active resource references them. Remove only
-# these known outputs so a freshly packed VPK cannot retain the broken path.
+# These exact files belong to retired pagination, diagnostic, or legacy
+# particle sources. They are not compiler sidecars and no active resource
+# references them. Remove only these known outputs so a freshly packed VPK
+# cannot retain stale particles.
 $obsoleteCompiledOutputs = @(
     (Join-Path $gameMaterialDir "menu_page_status.vtex_c"),
     (Join-Path $gameParticleDir "menu_page_status.vpcf_c"),
     (Join-Path $gameMaterialDir "menu_navigation_highlight.vtex_c"),
-    (Join-Path $gameParticleDir "menu_navigation_highlight.vpcf_c")
+    (Join-Path $gameParticleDir "menu_navigation_highlight.vpcf_c"),
+    (Join-Path $gameParticleDir "menu_header.vpcf_c"),
+    (Join-Path $gameParticleDir "menu_panel.vpcf_c"),
+    (Join-Path $gameParticleDir "menu_item_1_overlay_test.vpcf_c"),
+    (Join-Path $gameParticleDir "menu_item_1_overlay_lifetime_test.vpcf_c")
 )
+for ($legacyPanelIndex = 1; $legacyPanelIndex -le 6; $legacyPanelIndex++) {
+    $obsoleteCompiledOutputs += Join-Path $gameParticleDir ("menu_panel_{0}.vpcf_c" -f $legacyPanelIndex)
+}
 foreach ($obsoletePath in $obsoleteCompiledOutputs) {
     if (Test-Path -LiteralPath $obsoletePath) {
         Remove-Item -LiteralPath $obsoletePath -Force
-        Write-Host "Removed obsolete multi-frame output: $obsoletePath"
+        Write-Host "Removed obsolete compiled output: $obsoletePath"
     }
 }
 
