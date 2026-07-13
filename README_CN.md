@@ -1,0 +1,186 @@
+# SwiftParticleMenuDemo
+
+[English](README.md)
+
+SwiftParticleMenuDemo 是一个基于 SwiftlyS2 的 CS2 粒子菜单示例。项目不加载自定义 Panorama XML，而是用 Source 2 粒子、图片材质和服务端输入事件实现贴近 HUD 的菜单。
+
+当前推荐入口是玩家在聊天框输入：
+
+```text
+!pmenu
+```
+
+玩家必须存活。菜单打开后，移动鼠标控制光标，按 `E` 或 `Mouse1` 确认，按 `R` 或 `Esc` 关闭；底部的 Previous、Next 和 Close 也可以直接点击。
+
+> 当前仓库是菜单框架和资源流水线示例。默认 item 被选中后只会在聊天中回显页码、序号和标题，然后关闭菜单。开发者需要把自己的业务逻辑接入 `SelectItem`。完整步骤见 [菜单客制化教程](docs/menu-customization-guide_CN.md)。
+
+## 当前功能
+
+- `!pmenu` 打开跟随玩家视角的 ScreenLocked 粒子 HUD；聊天命令会被插件消费，不会发送给其他玩家。
+- 每页固定 6 个 item，支持 Previous、Next、Close 三个底部操作；当前生成器支持 1–64 页。
+- 鼠标/视角移动驱动连续光标，`E` 或 `Mouse1` 激活当前目标，`R` 或 `Esc` 关闭。
+- 可选 W/S 导航；默认关闭，因此菜单打开时不会冻结玩家移动。
+- 提供 Fixed、FollowPosition 和内置粒子回退模式，便于调试输入、实体和资源问题。
+- 菜单粒子只向打开菜单的玩家传输。
+- 自定义粒子和材质通过 `OnPrecacheResource` 注册；客户端和服务端都必须安装相同资源。
+- 菜单内容、图片、VTEX、MKS、VPCF 都可由配置和模板重复生成。
+
+ScreenLocked 模式只创建一个网络根粒子。根粒子直接挂载静态外框、每页状态、所有 item、总页数、高亮、底部高亮和光标子粒子。CP17.z 表示页码，CP34.y 表示 hover 目标，CP33.z/CP34.z 表示连续光标位置。详细资源结构见 [菜单资源生成器](docs/menu-resource-generator_CN.md)。
+
+## 玩家使用
+
+1. 加入服务器并保持存活。
+2. 在聊天框输入 `!pmenu`。
+3. 移动鼠标，将光标移到 item 或底部操作上。
+4. 按 `E` 或 `Mouse1` 确认。
+5. 按 `R` 或 `Esc` 随时关闭。
+
+聊天入口兼容 `!pmenu`、`.pmenu`、`pmenu`、`!swift_particle_menu` 和 `.swift_particle_menu`，但文档、服务器提示和后续开发统一推荐 `!pmenu`。
+
+## 命令
+
+| 命令 | 用途 |
+| --- | --- |
+| `!pmenu` | 推荐的玩家聊天入口，打开自定义 ScreenLocked 菜单 |
+| `pmenu` / `swift_particle_menu` / `swift_particle_menu_hud` | 控制台/raw command 入口，打开相同的自定义 ScreenLocked 菜单 |
+| `swift_particle_menu_fixed` | 打开固定在世界中的旧式面板 |
+| `swift_particle_menu_follow` | 跟随玩家位置，但保留打开时的朝向 |
+| `swift_particle_menu_builtin` / `swift_particle_menu_builtin_hud` | 用内置粒子测试 ScreenLocked 输入链路，不依赖自定义材质 |
+| `swift_particle_menu_builtin_fixed` / `swift_particle_menu_builtin_follow` | 用内置粒子测试其他跟随模式 |
+| `swift_particle_menu_prev` / `swift_particle_menu_next` | 调试：切换当前 item |
+| `swift_particle_menu_confirm` | 调试：确认当前目标 |
+| `swift_particle_menu_close` | 关闭当前菜单 |
+| `swift_particle_menu_test` / `swift_particle_menu_overlay_test` | 粒子和 overlay 定位测试 |
+
+## 配置分层
+
+不要把三类配置混在一起：
+
+| 修改目标 | 修改位置 | 是否需要重新生成/部署 |
+| --- | --- | --- |
+| 标题、提示、配色、页、item 文案 | `menu_config.json` | 需要生成资源并部署；同一配置还需随插件发布，供运行时读取 item title |
+| 菜单位置、尺寸、光标灵敏度、W/S、网络阈值 | SwiftlyS2 插件目录中的 `config.jsonc` | 自动热重载；部分布局值需关闭并重开菜单 |
+| item 被选中后执行的功能 | `src/SwiftParticleMenuDemoPlugin.cs` 的 `SelectItem` | 需要重新构建并部署插件 |
+| 新的粒子行为或渲染器结构 | `tools/templates` 和生成脚本 | 需要生成、编译并部署资源 |
+
+日常增加 item、换文案或增加页面时，不要手改 `resources_src` 下的 MKS、VTEX、VPCF；这些都是可再生输出。也不需要修改粒子模板。
+
+## 运行时配置
+
+插件首次加载时会通过 SwiftlyS2 配置服务创建 `config.jsonc`，并监听文件变化。日志中的 `Particle menu config loaded from ...` 会显示实际路径。
+
+```jsonc
+{
+  "ParticleMenu": {
+    "Hud": {
+      "ItemScale": 0.18,
+      "HighlightScale": 0.18,
+      "ItemX": 0.0,
+      "TopY": 1.35,
+      "PanelY": 0.10,
+      "PanelScale": 0.44,
+      "ItemSpacing": 0.54,
+      "HighlightYOffset": 0.0,
+      "CursorSensitivityX": 0.042,
+      "CursorRowsPerPitchDegree": 0.20,
+      "CursorXLimit": 0.66
+    },
+    "World": {
+      "ScreenDistance": 72.0,
+      "WorldDistance": 115.0,
+      "ItemHalfWidth": 32.0,
+      "ItemHalfHeight": 4.2,
+      "ItemSpacing": 8.2,
+      "HighlightDepthOffset": 0.65,
+      "MaxInteractDistance": 260.0
+    },
+    "Input": {
+      "EnableWsNavigation": false
+    },
+    "Network": {
+      "CursorXStep": 0.004,
+      "CursorRowStep": 0.02,
+      "CursorSyncIntervalMs": 15,
+      "TransmitRefreshIntervalMs": 1000
+    }
+  }
+}
+```
+
+光标灵敏度主要由两个值控制：
+
+- `CursorSensitivityX`：水平灵敏度，值越大移动越快；有效范围 `0.001–0.25`。
+- `CursorRowsPerPitchDegree`：垂直灵敏度，值越大跨行越快；有效范围 `0.01–1.0`。
+- `CursorXLimit`：水平活动范围，不是灵敏度。
+
+灵敏度、活动范围、输入和网络阈值会在下一次 tick 应用于已经打开的菜单。HUD 布局和 World 参数在打开菜单时保存为会话快照，修改后需要关闭并重新输入 `!pmenu`。
+
+## 客制化菜单
+
+开发者从这里开始：
+
+- [菜单客制化教程](docs/menu-customization-guide_CN.md)：改文案/样式、增加页面、接入 item 动作、调光标、生成和部署。
+- [菜单资源生成器](docs/menu-resource-generator_CN.md)：PNG、MKS、VTEX、VPCF 的生成规则和运行时拓扑。
+- [Source 2 模板说明](tools/templates/README_CN.md)：只有增加粒子行为时才需要阅读。
+
+最常见的开发流程是：
+
+```powershell
+# 1. 修改 menu_config.json
+# 2. 修改 SelectItem，接入实际功能
+# 3. 生成并部署插件和资源
+pwsh -NoProfile -ExecutionPolicy Bypass -File .\build_and_deploy.ps1
+# 4. 重启需要重启的客户端/服务端后，在聊天框输入 !pmenu 验证
+```
+
+## 只生成或编译资源
+
+生成仓库内的 PNG、MKS、VTEX 和 VPCF 源文件：
+
+```powershell
+pwsh -NoProfile -ExecutionPolicy Bypass -File .\tools\generate_menu_assets.ps1
+```
+
+同步到 CS2 addon content 并用 Valve `resourcecompiler.exe` 编译：
+
+```powershell
+pwsh -NoProfile -ExecutionPolicy Bypass -File .\tools\build_source2_assets.ps1
+```
+
+资源构建默认是增量的：内容未变化的源文件和编译输出会保留；没有变化时跳过 resource compiler。需要完整重编译时使用 `-ForceAssetRebuild`，排查编译问题时加 `-VerboseAssetCompiler`。
+
+## 构建插件
+
+```powershell
+dotnet build .\SwiftParticleMenuDemo.csproj
+```
+
+输出目录为 `build/`。
+
+## 构建和部署
+
+```powershell
+pwsh -NoProfile -ExecutionPolicy Bypass -File .\build_and_deploy.ps1
+```
+
+默认流程会：发布 SwiftlyS2 插件、增量生成和编译 Source 2 资源、重打本机 override VPK、复制 VPK 到专用服务器，并确保客户端和服务端的 `gameinfo.gi` 都挂载该 VPK。
+
+常用参数：
+
+```powershell
+pwsh -NoProfile -ExecutionPolicy Bypass -File .\build_and_deploy.ps1 -SkipAssetBuild -SkipLocalVpk -SkipGameInfo
+pwsh -NoProfile -ExecutionPolicy Bypass -File .\build_and_deploy.ps1 -SkipServerVpk -SkipServerGameInfo
+pwsh -NoProfile -ExecutionPolicy Bypass -File .\build_and_deploy.ps1 -ServerRoot F:\csgoserver_win\cs2 -Cs2Root "F:\Program Files (x86)\Steam\steamapps\common\Counter-Strike Global Offensive"
+pwsh -NoProfile -ExecutionPolicy Bypass -File .\build_and_deploy.ps1 -ForceAssetRebuild -VerboseAssetCompiler
+pwsh -NoProfile -ExecutionPolicy Bypass -File .\build_and_deploy.ps1 -IncludeLegacyAssets
+```
+
+修改 VPK 或 `gameinfo.gi` 后应重启专用服务器；客户端运行期间更换 VPK 或挂载配置后也应重启客户端。服务端负责解析并序列化材质句柄，客户端负责渲染，因此两端资源必须一致。否则可能出现菜单有声音和输入但不可见，或 `Serialized nonresident asset`。
+
+## 当前边界
+
+- 这不是真正的 Panorama UI，没有 DOM 和客户端布局引擎；光标是由服务端虚拟坐标驱动的粒子。
+- 每页固定 6 个 item。第 7 个 item 应放到新页面；改变 `itemsPerPage` 需要同时修改粒子拓扑、布局和命中测试。
+- `menu_config.json` 当前没有业务 action/id；运行时只读取每个 item 的 `title` 用于选择反馈。生产项目建议扩展稳定 ID，再按 ID 分发业务动作。
+- 当前资源命名空间只代表一个自定义菜单。命名配置可以替换这套菜单，但多个可同时寻址的独立菜单需要新的资源命名空间、粒子常量、预缓存项和命令路由。
+- `resources_src` 是生成结果，`tools/templates` 才是 Source 2 文本资源结构的源模板。

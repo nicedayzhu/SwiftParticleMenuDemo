@@ -1,0 +1,185 @@
+# 菜单资源生成器
+
+[English](menu-resource-generator.md)
+
+本文说明 `menu_config.json` 如何生成 PNG、MKS、VTEX 和 VPCF，以及 ScreenLocked 菜单的粒子拓扑。只想修改文案、样式、页面和 item 的开发者，应先阅读 [菜单客制化教程](menu-customization-guide_CN.md)。玩家运行时仍统一通过聊天命令 `!pmenu` 打开菜单。
+
+## 为什么最终使用 PNG
+
+Source 2 的 VTEX 流水线读取光栅图片帧，VPCF 看到的是编译后的纹理帧。因此即使设计稿使用 SVG，也需要在编译前光栅化。当前推荐流程是：
+
+```text
+JSON 菜单数据/样式 -> PowerShell + System.Drawing 绘制 PNG -> VTEX -> 编译纹理
+```
+
+SVG 适合保留图标或矢量装饰的源稿，但最终仍应转换为 PNG layer。不要把手工修改后的 PNG 当成唯一源文件。
+
+## 生成入口
+
+默认配置是仓库根目录的 `menu_config.json`。
+
+```powershell
+pwsh -NoProfile -ExecutionPolicy Bypass -File .\tools\generate_menu_assets.ps1
+```
+
+指定另一份配置：
+
+```powershell
+pwsh -NoProfile -ExecutionPolicy Bypass -File .\tools\generate_menu_assets.ps1 -ConfigPath .\menu_config.inventory.json
+```
+
+脚本要求 PowerShell 7。若从 Windows PowerShell 5.1 启动，会自动转交给 `pwsh`，从而避免不同 System.Drawing 运行时导致的字体抗锯齿差异。
+
+图片继续由 PowerShell/System.Drawing 绘制；模板抽离只针对 Source 2 文本资源。生成器会在比较内容前统一换行符，因此仅 LF/CRLF 不同不会重写文件或制造无效 Git 变更。
+
+## 配置结构
+
+```json
+{
+  "title": "Swift Particle Menu",
+  "eyebrow": "SERVER MENU",
+  "closeGlyph": "X",
+  "hint": "MOUSE AIM   E SELECT   R / ESC CLOSE",
+  "footer": "SWIFT MENU",
+  "itemsPerPage": 6,
+  "style": {
+    "panelTopAlpha": 248,
+    "panelBottomAlpha": 245,
+    "panelTopColor": "#343532",
+    "panelBottomColor": "#282927",
+    "panelShadowAlpha": 0,
+    "panelLeftAccentWidth": 5,
+    "rowBackgroundAlpha": 30,
+    "rowBackgroundColor": "#F1EEE7",
+    "backgroundTextureOpacity": 0.0,
+    "backgroundTextureTileSize": 576,
+    "backgroundTextureTint": "#D6D0C4"
+  },
+  "pages": [
+    {
+      "items": [
+        { "number": "1", "title": "Inventory", "subtitle": "Browse player items", "accent": "#E4AE39" },
+        { "number": "2", "title": "Loadout", "subtitle": "Equip saved presets", "accent": "#E4AE39" },
+        { "number": "3", "title": "Market", "subtitle": "Open trade actions", "accent": "#E4AE39" },
+        { "number": "4", "title": "Craft", "subtitle": "Combine materials", "accent": "#E4AE39" },
+        { "number": "5", "title": "Settings", "subtitle": "Tune menu options", "accent": "#E4AE39" },
+        { "number": "6", "title": "Help", "subtitle": "View menu guidance", "accent": "#E4AE39" }
+      ]
+    }
+  ]
+}
+```
+
+字段职责：
+
+- `title`、`eyebrow`、`hint`、`footer`、`closeGlyph`：菜单公共文字。
+- `style`：外框、行背景、强调色和可选背景纹理。
+- `pages`：页面数组；总页数始终由 `pages.length` 推导。
+- `number`、`title`、`subtitle`、`accent`：一个 item 的显示内容。
+
+当前插件和粒子拓扑要求 `itemsPerPage` 必须为 `6`，每页也必须正好包含 6 个 item。生成器支持 1–64 页并会快速拒绝无效配置。Previous、Next 和 Close 是独立的底部操作，不占 item 行。为兼容早期配置，顶层 `items` 数组仍可作为单页输入。
+
+`menu_config.json` 负责生成画面，并随默认项目发布供插件读取 item `title`。菜单位置、光标、World 命中和网络阈值属于 SwiftlyS2 的运行时 `config.jsonc`。业务动作不在 JSON 中，当前需要在插件 `SelectItem` 中实现。
+
+## 样式字段说明
+
+`menu_shell` 使用 `panelTopColor`/`panelTopAlpha` 生成连续的 gunmetal 表面。`panelBottomColor`/`panelBottomAlpha` 保留给 legacy panel 生成器。`panelShadowAlpha` 默认是 `0`，`panelLeftAccentWidth` 默认是 `5`；`rowBackgroundColor` 和 `rowBackgroundAlpha` 控制 item 的空闲背景。
+
+`backgroundTextureOpacity`、`backgroundTextureTileSize` 和 `backgroundTextureTint` 控制烘焙进 `menu_shell.png` 的可选 `bluedots_large` 背景。默认透明度为 `0`，因为细点纹理经过粒子压缩并叠加复杂地图后容易显脏。它不是运行时 CSS layer。
+
+当前字体使用 Segoe UI/Segoe UI Semibold。item layer 包含完整的一行背景、编号、强调条、标题和副标题；shell 只包含与页面无关的结构和底部空按钮。
+
+## 生成输出和增量行为
+
+生成器会为每页产生：
+
+- 6 套单帧 item PNG/MKS/VTEX/VPCF。
+- 1 套单帧 page-status PNG/MKS/VTEX/VPCF。
+- root 中对应的 7 个直接子粒子引用。
+
+与页面无关的 shell、总页数、高亮和 cursor 会按内容更新。追加页面时，现有 item 资源不会因为编号未变而被无意义重写；只会新增该页资源，并更新 root、总页数层和前一末页的 Next 状态。
+
+`resources_src` 是可重复生成的输出。正常客制化不要直接编辑其中的 MKS、VTEX 或 VPCF；下一次生成会覆盖这些修改。
+
+## 运行时 VPCF 拓扑
+
+`menu_hud_root.vpcf` 是 `!pmenu` 所用 ScreenLocked HUD 的入口。它自身绘制静态 shell，并直接拥有：
+
+- 每页的 `menu_page_N_status.vpcf`。
+- 每页 6 个 `menu_page_N_item_M.vpcf`。
+- 总页数粒子。
+- 一个行高亮。
+- Previous、Next、Close 三个单帧底部高亮。
+- 一个连续光标。
+
+拓扑刻意保持扁平。Source 2 能可靠地将 root 的 CP16/17 和 CP33/34 传给直接子粒子；中间 page container 对孙级粒子的转发并不可靠。
+
+控制点约定：
+
+| 控制点 | 含义 |
+| --- | --- |
+| CP17.z | 从 1 开始的当前页码 |
+| CP34.y | hover：`0` 无目标，`1..6` item，`7..9` Previous/Next/Close |
+| CP33.z | 连续光标 X |
+| CP34.z | 连续光标 Y |
+
+页 item 和 page-status 都只有一个真实纹理帧。页可见性通过比较 CP17.z 得到 0/1 alpha mask，不通过切换纹理帧或重启粒子实现。切页只更新 root 控制点，不创建额外网络实体。
+
+overlay renderer 必须保留 `m_bOnlyRenderInEffecsGameOverlay`、`m_flMinSize` 和 `m_flMaxSize`。生成器会验证它们；缺少尺寸字段时，粒子虽然已联网且输入正常，sprite 仍可能以零尺寸不可见。
+
+`menu_item_1..6` 不在 ScreenLocked root 中，但 Fixed 和 FollowPosition 模式仍直接使用它们。它们还与第一页共享图片，因此 legacy MKS/VTEX/VPCF 兼容集仍然是活动资源，不应误删。
+
+## 模板策略
+
+维护入口分为三层：
+
+1. 菜单数据和样式：修改 JSON。换文案、换 item、加页面都在这一层。
+2. 粒子行为变体：增加小型 `*.vpcf.fragment`，并在 `New-MenuParticleDefinition` 中组合。
+3. 渲染器拓扑：只有底层 sprite renderer 结构变化时才修改 `sprite.vpcf.tmpl`。
+
+Particle Editor 导出的 VPCF 通常约 1,600 行，因为会序列化大量 schema 默认值。Valve resource compiler 和运行时会补充可省略的默认值，所以本项目模板只保留实际使用的 operator 和字段。普通生成 VPCF 约 149–172 行，root 因为列出子粒子会稍长；MKS 模板为 3–4 行，VTEX 模板约 46 行。
+
+不要把 Particle Editor 的完整默认值导出重新粘回模板。需要新增行为时：
+
+1. 从导出中找出真正改变行为的 operator/字段。
+2. 添加最小 fragment，或只增加必要的 renderer override。
+3. 重新生成全部资源。
+4. 使用 Valve `resourcecompiler` 编译，并用 `resourceinfo` 检查结果。
+
+模板文件的逐项说明见 [tools/templates/README_CN.md](../tools/templates/README_CN.md)。
+
+## 编译与部署
+
+只编译 Source 2 资源：
+
+```powershell
+pwsh -NoProfile -ExecutionPolicy Bypass -File .\tools\build_source2_assets.ps1
+```
+
+完整部署：
+
+```powershell
+pwsh -NoProfile -ExecutionPolicy Bypass -File .\build_and_deploy.ps1
+```
+
+`build_source2_assets.ps1` 将源文件同步到：
+
+```text
+<CS2>\content\csgo_addons\swift_particle_menu_demo
+```
+
+Valve 编译输出位于：
+
+```text
+<CS2>\game\csgo_addons\swift_particle_menu_demo
+```
+
+override VPK 必须同时挂载到客户端和专用服务器。VPK/SearchPath 让文件可发现，插件 precache 让 Source 2 在网络序列化材质句柄前将资源视为 resident，两者缺一不可。
+
+### 使用命名配置的限制
+
+`-MenuConfigPath` 会把指定配置传给资源生成/编译，但当前 `dotnet publish` 仍只会把仓库根目录的 `menu_config.json` 发布为插件运行时配置。因此：
+
+- 推荐做法是把要上线的菜单保存为仓库根目录 `menu_config.json`，再执行完整部署。
+- 如果使用 `menu_config.inventory.json` 生成资源，还必须把同一份文件以文件名 `menu_config.json` 放入插件发布/服务器插件目录，确保运行时标题与画面一致；替换后需要重载插件或重启服务器。
+- 同一资源命名空间一次只代表一个菜单版本。多个可独立打开的菜单需要不同资源命名空间和插件路由，不能只复制 JSON。

@@ -1,51 +1,73 @@
 # SwiftParticleMenuDemo
 
-This is a SwiftlyS2 proof of concept for a screen-locked menu made from image materials and particle feedback. It deliberately avoids Panorama XML/custom layout loading.
+[Chinese](README_CN.md)
 
-The custom HUD renderer uses one root VPCF with an ordered, flat child tree: the root renders the static outer shell and directly starts every page status layer, page item layer, the total-page layer, one reusable row highlight, three single-frame navigation highlights, and one reusable cursor. Source 2 creates and starts the whole collection from one network entity, eliminating cross-entity start ordering while keeping page artwork isolated. Keeping every layer directly below the root also guarantees that the networked CP17/CP33/CP34 values reach every layer.
+SwiftParticleMenuDemo is a SwiftlyS2 example that implements a CS2 particle menu without loading custom Panorama XML. It combines Source 2 particles, image materials, and server-side input events to create a HUD-like menu.
 
-The shell styling mirrors the proven `menu_panel` language: clean neutral gunmetal, restrained CS2 amber, warm off-white text, a full-height gold rail, and readable Segoe UI typography. The optional native `bluedots_large` texture remains in `tools/assets/` for reproducible variants, but the default theme disables it to keep the particle panel crisp over detailed maps.
+The recommended player entry point is the chat command:
 
-## What It Does
+```text
+!pmenu
+```
 
-- Spawns one networked root particle. For the current two-page config it has 20 direct children: two page-status layers, twelve page-item layers, total-page information, one row highlight, three navigation highlights, and one cursor.
-- Every page status and item layer is an independent direct child; every page/item VTEX contains exactly one frame.
-- Sends the current page through CP17.z. Page-specific particles multiply their alpha by a page-visibility mask without changing texture frames or restarting any particle; the shell remains page-independent.
-- Sends the hover target through CP34.y: `1..6` select item rows and `7..9` select Previous, Next, and Close.
-- Sends continuous cursor X/Y through CP33.z and CP34.z, so view movement moves one pointer instead of switching row-specific particles.
-- Uses one `menu_highlight`, three single-frame `menu_navigation_highlight_N` particles, and one `menu_cursor`; selected item PNG frames are not duplicated per row.
-- Default mode is a game-overlay particle HUD: move the mouse to select an item or a footer action, then press E or Mouse1 to activate it.
-- Previous/Next switch pages in place; Close is a footer action rather than consuming one of the six item rows.
-- Optional W/S item navigation can be enabled through the runtime plugin configuration.
-- Optional fixed/follow-position modes still use player view ray vs. a menu plane for hover.
-- Uses `R`/`Esc` as close when those buttons are visible to the server.
-- Sends particle effects on open, hover, and selection.
-- Sends local UI sounds to the player on open, select, and close through the client `play` command.
-- Sets transmit state so spawned menu sprites are visible only to the opening player.
-- Adds custom materials and particles to the server precache manifest through `OnPrecacheResource`.
+The player must be alive. After the menu opens, move the mouse to control the cursor, press `E` or `Mouse1` to activate the current target, and press `R` or `Esc` to close. Previous, Next, and Close are also selectable footer actions.
+
+> This repository is a menu framework and resource-pipeline example. Selecting an item currently reports its page, index, and title in chat and then closes the menu. Developers must connect their own application logic in `SelectItem`. See the [Menu Customization Guide](docs/menu-customization-guide.md) for the complete workflow.
+
+## Current Features
+
+- `!pmenu` opens a ScreenLocked particle HUD that follows the player's view. The plugin consumes the chat command, so it is not broadcast to other players.
+- Every page contains exactly six items. Previous, Next, and Close are separate footer actions. The generator supports 1–64 pages.
+- Mouse/view movement drives a continuous cursor. `E` or `Mouse1` activates the target; `R` or `Esc` closes the menu.
+- Optional W/S navigation is disabled by default, so opening the menu does not freeze player movement.
+- Fixed, FollowPosition, and built-in-particle fallback modes are available for debugging input, entities, and resource installation.
+- Menu particles are transmitted only to the player who opened the menu.
+- Custom particles and materials are registered through `OnPrecacheResource`; the client and dedicated server must install identical resources.
+- Menu content, PNGs, VTEX, MKS, and VPCF resources can all be regenerated from configuration and templates.
+
+ScreenLocked mode creates one networked root particle. The root directly owns the static shell, every page status and item layer, the total-page layer, highlights, footer highlights, and cursor. CP17.z carries the page, CP34.y carries the hover target, and CP33.z/CP34.z carry the continuous cursor position. See [Menu Resource Generator](docs/menu-resource-generator.md) for the detailed topology.
+
+## Player Quick Start
+
+1. Join the server and remain alive.
+2. Enter `!pmenu` in chat.
+3. Move the mouse over an item or footer action.
+4. Press `E` or `Mouse1` to activate it.
+5. Press `R` or `Esc` to close at any time.
+
+The chat hook also accepts `!pmenu`, `.pmenu`, `pmenu`, `!swift_particle_menu`, and `.swift_particle_menu`. Documentation, server hints, and future development should consistently use `!pmenu`.
 
 ## Commands
 
-```text
-swift_particle_menu
-pmenu
-swift_particle_menu_hud
-swift_particle_menu_fixed
-swift_particle_menu_follow
-swift_particle_menu_builtin
-swift_particle_menu_builtin_hud
-swift_particle_menu_builtin_fixed
-swift_particle_menu_builtin_follow
-swift_particle_menu_close
-```
+| Command | Purpose |
+| --- | --- |
+| `!pmenu` | Recommended player chat command; opens the custom ScreenLocked menu |
+| `pmenu` / `swift_particle_menu` / `swift_particle_menu_hud` | Console/raw-command entry points for the same custom ScreenLocked menu |
+| `swift_particle_menu_fixed` | Opens the legacy fixed world panel |
+| `swift_particle_menu_follow` | Follows player position while preserving the opening view angle |
+| `swift_particle_menu_builtin` / `swift_particle_menu_builtin_hud` | Tests the ScreenLocked entity/input chain with built-in particles |
+| `swift_particle_menu_builtin_fixed` / `swift_particle_menu_builtin_follow` | Tests the other follow modes with built-in particles |
+| `swift_particle_menu_prev` / `swift_particle_menu_next` | Debug commands that move the current item selection |
+| `swift_particle_menu_confirm` | Debug command that activates the current target |
+| `swift_particle_menu_close` | Closes the active menu |
+| `swift_particle_menu_test` / `swift_particle_menu_overlay_test` | Particle and overlay-position tests |
 
-`swift_particle_menu`, `pmenu`, and `swift_particle_menu_hud` open the screen-locked pseudo HUD. They expect the custom materials to exist on the client. Use `swift_particle_menu_builtin` or `swift_particle_menu_builtin_hud` to test the entity/input chain without installing custom assets.
+## Configuration Layers
 
-`swift_particle_menu_fixed` opens the old fixed world panel. `swift_particle_menu_follow` follows player position but keeps the opening view angle, which preserves aim-hover behavior while moving.
+Keep these responsibilities separate:
+
+| What to change | Where | Regeneration/deployment |
+| --- | --- | --- |
+| Titles, hints, colors, pages, and item text | `menu_config.json` | Regenerate and deploy resources; publish the same config for runtime item titles |
+| Menu position/scale, cursor sensitivity, W/S, and network thresholds | SwiftlyS2 plugin `config.jsonc` | Hot-reloaded; some layout values require closing and reopening the menu |
+| What an item actually does | `SelectItem` in `src/SwiftParticleMenuDemoPlugin.cs` | Rebuild and redeploy the plugin |
+| New particle behavior or renderer structure | `tools/templates` and the generator | Regenerate, compile, and deploy resources |
+
+Do not manually edit generated MKS, VTEX, or VPCF files under `resources_src` for ordinary item, page, text, or style changes. They are reproducible outputs, and no particle-template edit is required for those changes.
 
 ## Runtime Plugin Configuration
 
-Runtime tuning uses SwiftlyS2's plugin configuration service rather than compile-time constants. On first load the plugin creates `config.jsonc` under its SwiftlyS2 plugin configuration directory and watches it with `reloadOnChange`.
+On first load, the plugin creates `config.jsonc` through the SwiftlyS2 configuration service and watches it for changes. The `Particle menu config loaded from ...` log entry reports the exact path.
 
 ```jsonc
 {
@@ -85,86 +107,80 @@ Runtime tuning uses SwiftlyS2's plugin configuration service rather than compile
 }
 ```
 
-Reloaded values are validated and clamped before use. Cursor sensitivity/range, input behavior, and network timing changes apply to open menus on the next server tick. `Input.EnableWsNavigation` defaults to `false`, making mouse-pointer navigation the standard behavior and leaving player movement unrestricted while the menu is open. Set it to `true` only when W/S row navigation is desired; in that mode player movement is frozen so navigation input cannot also move the player. Toggling the option at runtime immediately synchronizes movement state for open menus. HUD layout and world-interaction values are captured as a validated session snapshot; close and reopen an existing menu to apply those changes without creating a display/hitbox mismatch. Resource paths, the fixed six-row-per-page topology, and texture-grid coordinates are asset-generated because they must match the VPCF/PNG resources.
+Cursor feel is primarily controlled by:
 
-This runtime `config.jsonc` is separate from repository `menu_config.json`: the latter drives generated menu artwork and item labels.
+- `CursorSensitivityX`: horizontal sensitivity. Larger values move faster. Valid range: `0.001–0.25`.
+- `CursorRowsPerPitchDegree`: vertical sensitivity. Larger values cross rows faster. Valid range: `0.01–1.0`.
+- `CursorXLimit`: horizontal travel range, not sensitivity.
 
-## Generate And Compile Assets
+Sensitivity, range, input, and network values apply to open menus on the next tick. HUD layout and World values are captured as a session snapshot; close the menu and enter `!pmenu` again after changing them.
 
-Generate PNGs in this repo:
+## Customizing the Menu
 
-```powershell
-powershell -ExecutionPolicy Bypass -File .\tools\generate_menu_assets.ps1
-```
+Start with these documents:
 
-Menu text, pages, and style inputs live in `menu_config.json`. `itemsPerPage` is fixed at six, while total pages are derived from `pages.length` rather than duplicated in a second setting. Every page therefore contains six real menu options; Previous, Next, and Close are generated footer controls. The static shell contains no page number. Every page receives six newly named single-frame item resources plus one single-frame status/container resource. Adding a page therefore adds new page files and updates only the generated root child list, total-page layer, and former last page's Next state; existing page item MKS/VTEX/VPCFs are not rewritten. Up to 64 pages are supported. The same file is copied with the plugin publish output so server-side selection feedback uses the same page and item titles as the generated particle art. To generate with another menu definition:
+- [Menu Customization Guide](docs/menu-customization-guide.md): change content/style, add pages, implement actions, tune the cursor, and deploy.
+- [Menu Resource Generator](docs/menu-resource-generator.md): PNG, MKS, VTEX, and VPCF generation rules and runtime topology.
+- [Source 2 Template Reference](tools/templates/README.md): needed only when adding particle behavior.
 
-PNG artwork continues to use the original PowerShell/System.Drawing renderer. Static MKS, VTEX, and VPCF syntax is maintained separately under `tools/templates`; the PowerShell generator loads those templates, fills the page/resource parameters, validates required overlay fields, and writes only content changes. See [Menu Resource Generator](docs/menu-resource-generator.md#template-strategy) for item, page, menu-variant, and particle-extension examples.
-
-```powershell
-powershell -ExecutionPolicy Bypass -File .\tools\generate_menu_assets.ps1 -ConfigPath .\menu_config.json
-```
-
-More details are in `docs/menu-resource-generator.md`.
-
-Compile them into a CS2 addon with Valve's resource compiler:
+The typical development flow is:
 
 ```powershell
-powershell -ExecutionPolicy Bypass -File .\tools\build_source2_assets.ps1
+# 1. Edit menu_config.json
+# 2. Connect real functionality in SelectItem
+# 3. Generate and deploy the plugin and resources
+pwsh -NoProfile -ExecutionPolicy Bypass -File .\build_and_deploy.ps1
+# 4. Restart the required client/server processes and validate with !pmenu
 ```
 
-The asset build is incremental by default. Generated source files are synchronized by content, unchanged compiled outputs are preserved, and all required inputs are submitted to one `resourcecompiler` process. If nothing changed, the compiler process is skipped completely. Known obsolete particle outputs are removed explicitly so they cannot leak into a packed VPK. Legacy `menu_header`/`menu_panel_x` artwork and texture sources remain as visual references and are excluded from normal compile inputs unless `-IncludeLegacyAssets` is supplied; their unused standalone VPCFs and the old unreferenced VMAT path are not part of the pipeline. Use `-ForceAssetRebuild` after a CS2 toolchain update or when intentionally rebuilding every active asset; `-VerboseAssetCompiler` restores Valve's verbose compiler output for diagnostics.
+## Generate or Compile Resources Only
 
-The build script copies the material source files to:
+Generate PNG, MKS, VTEX, and VPCF source files in the repository:
 
-```text
-<CS2>\content\csgo_addons\swift_particle_menu_demo\materials\swift_particle_menu
+```powershell
+pwsh -NoProfile -ExecutionPolicy Bypass -File .\tools\generate_menu_assets.ps1
 ```
 
-and asks `resourcecompiler.exe` to output compiled assets under:
+Synchronize the addon content and compile it with Valve's `resourcecompiler.exe`:
 
-```text
-<CS2>\game\csgo_addons\swift_particle_menu_demo
+```powershell
+pwsh -NoProfile -ExecutionPolicy Bypass -File .\tools\build_source2_assets.ps1
 ```
 
-For this demo, the override VPK must be mounted by both the dedicated server and the local client. The server needs the material resources to be resident before it can serialize sprite material handles, and the client needs the same resources to render them. For a public server, ship the compiled `.vmat_c` and `.vtex_c` resources through your normal addon/VPK/workshop distribution path. The plugin cannot make a stock client render arbitrary new images by itself.
+Resource builds are incremental. Unchanged sources and compiled outputs are preserved, and the compiler is skipped when nothing changed. Use `-ForceAssetRebuild` for a full rebuild and `-VerboseAssetCompiler` for compiler diagnostics.
 
-The plugin also registers the custom materials and particles in `OnPrecacheResource`. Both pieces matter: the VPK/SearchPath makes the files findable, while the precache manifest makes Source 2 treat the referenced material handles as resident for network serialization. UI sounds are not added to the server manifest; they are played locally through the client `play` command with stock `sounds/ui/...` paths.
-
-The custom menu materials intentionally mirror CS2's stock sprite materials such as `materials/sprites/640hud1.vmat_c`: they use `csgo_unlitgeneric.vfx`, alpha blending, and disabled Z buffering so the menu reads like a screen overlay instead of a lit world surface.
-
-## Build Plugin
+## Build the Plugin
 
 ```powershell
 dotnet build .\SwiftParticleMenuDemo.csproj
 ```
 
-The output goes to `build/`.
+Output is written under `build/`.
 
-## Build And Deploy
-
-```powershell
-powershell -ExecutionPolicy Bypass -File .\build_and_deploy.ps1
-```
-
-By default this publishes the SwiftlyS2 plugin to `F:\csgoserver_win\cs2`, incrementally checks/builds the Source 2 menu materials, repacks the local override VPK, copies that VPK to the dedicated server, and ensures both `gameinfo.gi` files mount it.
-
-Restart the dedicated server after changing `gameinfo.gi` or replacing the override VPK. Restart the local client too if it was already running while the local `gameinfo.gi` was changed.
-
-Useful switches:
+## Build and Deploy
 
 ```powershell
-powershell -ExecutionPolicy Bypass -File .\build_and_deploy.ps1 -SkipAssetBuild -SkipLocalVpk -SkipGameInfo
-powershell -ExecutionPolicy Bypass -File .\build_and_deploy.ps1 -SkipServerVpk -SkipServerGameInfo
-powershell -ExecutionPolicy Bypass -File .\build_and_deploy.ps1 -ServerRoot F:\csgoserver_win\cs2 -Cs2Root "F:\Program Files (x86)\Steam\steamapps\common\Counter-Strike Global Offensive"
-powershell -ExecutionPolicy Bypass -File .\build_and_deploy.ps1 -MenuConfigPath .\menu_config.json
-powershell -ExecutionPolicy Bypass -File .\build_and_deploy.ps1 -ForceAssetRebuild -VerboseAssetCompiler
-powershell -ExecutionPolicy Bypass -File .\build_and_deploy.ps1 -IncludeLegacyAssets
+pwsh -NoProfile -ExecutionPolicy Bypass -File .\build_and_deploy.ps1
 ```
 
-## Practical Limits
+By default, this publishes the SwiftlyS2 plugin, incrementally generates and compiles Source 2 resources, repacks the local override VPK, copies the VPK to the dedicated server, and ensures that both client and server `gameinfo.gi` files mount it.
 
-- This is not real Panorama UI. There is no DOM or client-side layout engine; the visible pointer is a particle driven by a server-side virtual cursor.
-- HUD mode uses mouse-pointer navigation and E/Mouse1 confirmation without freezing player movement. Optional W/S row navigation is disabled by default; enabling it also freezes movement while the menu is open.
-- Fixed/follow-position modes still have hover based on aim direction.
-- Asset paths must be preinstalled or distributed on both sides. If the dedicated server cannot resolve a custom material, CS2 can assert with `Serialized nonresident asset`.
+Common options:
+
+```powershell
+pwsh -NoProfile -ExecutionPolicy Bypass -File .\build_and_deploy.ps1 -SkipAssetBuild -SkipLocalVpk -SkipGameInfo
+pwsh -NoProfile -ExecutionPolicy Bypass -File .\build_and_deploy.ps1 -SkipServerVpk -SkipServerGameInfo
+pwsh -NoProfile -ExecutionPolicy Bypass -File .\build_and_deploy.ps1 -ServerRoot F:\csgoserver_win\cs2 -Cs2Root "F:\Program Files (x86)\Steam\steamapps\common\Counter-Strike Global Offensive"
+pwsh -NoProfile -ExecutionPolicy Bypass -File .\build_and_deploy.ps1 -ForceAssetRebuild -VerboseAssetCompiler
+pwsh -NoProfile -ExecutionPolicy Bypass -File .\build_and_deploy.ps1 -IncludeLegacyAssets
+```
+
+Restart the dedicated server after replacing the VPK or changing `gameinfo.gi`. Restart the client if its VPK or mount configuration changed while it was running. The server must resolve and serialize material handles, and the client must render the same resources. Mismatched resources can produce an invisible menu with working input/sounds or a `Serialized nonresident asset` error.
+
+## Current Boundaries
+
+- This is not real Panorama UI. There is no DOM or client-side layout engine; a server-side virtual cursor drives a particle.
+- Every page is fixed at six items. Put a seventh item on another page. Changing `itemsPerPage` requires coordinated particle-topology, layout, and hit-test changes.
+- `menu_config.json` currently has no business action/id. Runtime code reads only each item's `title` for selection feedback. Production projects should extend the model with stable IDs and dispatch actions by ID.
+- The current resource namespace represents one custom menu. A named config can replace that menu, but multiple independently addressable menus require separate resource namespaces, particle constants, precache entries, and command routing.
+- `resources_src` contains generated output; `tools/templates` is the source of truth for Source 2 text-resource structure.

@@ -1,49 +1,38 @@
 # Menu Resource Generator
 
-## PNG vs SVG
+[Chinese](menu-resource-generator_CN.md)
 
-For this CS2 particle menu, PNG is the right final asset format because Source 2's `vtex` pipeline consumes raster image frames for the sprite material. The VPCF layer only sees compiled texture frames, so SVG would still need to be rasterized before resource compilation.
+This document explains how `menu_config.json` generates PNG, MKS, VTEX, and VPCF resources and describes the ScreenLocked particle topology. Developers who only need to change text, style, pages, or items should begin with the [Menu Customization Guide](menu-customization-guide.md). Players still open the runtime menu with the `!pmenu` chat command.
 
-For long-term maintenance, avoid treating hand-edited PNGs as the source of truth. Use a template/config generator:
+## Why the Final Asset Is PNG
 
-- JSON stores menu data: title, eyebrow, hint, footer, pages, item numbers, item titles, subtitles, and colors.
-- PowerShell/System.Drawing draws the final 1024x1024 PNG layers.
-- Templates under `tools/templates` define `.mks`, `.vtex`, and `.vpcf` structure; PowerShell supplies resource names, page/hover values, and the dynamic root-child list.
-- The official Panorama `bluedots_large` PNG remains available as an optional background texture input. The default theme disables it because fine dots become noisy after particle texture compression and over detailed game scenes.
-
-SVG is still useful as an intermediate design format for icons or complex vector decorations. If we add custom icons later, the best flow is `SVG source -> rasterized PNG layer -> VTEX`, with JSON still driving text and layout.
-
-## Current Generator
-
-Default config:
+Source 2's VTEX pipeline consumes raster image frames, and VPCF resources see compiled texture frames. Even when an SVG is used as the design source, it must be rasterized before compilation. The current recommended flow is:
 
 ```text
-F:\cs2dev\SkinTools\res\SwiftParticleMenuDemo\menu_config.json
+JSON menu data/style -> PowerShell + System.Drawing PNG rendering -> VTEX -> compiled texture
 ```
 
-Generate source assets and previews:
+SVG remains useful for source icons or vector decoration, but the final layer should be converted to PNG. Do not treat manually edited PNG files as the only source of truth.
+
+## Generator Entry Point
+
+The default configuration is `menu_config.json` at the repository root.
 
 ```powershell
-powershell -ExecutionPolicy Bypass -File .\tools\generate_menu_assets.ps1
+pwsh -NoProfile -ExecutionPolicy Bypass -File .\tools\generate_menu_assets.ps1
 ```
 
-The build scripts standardize on PowerShell 7/`pwsh`. If they are launched from Windows PowerShell 5.1, they re-exec themselves with `pwsh` before generating PNG assets. This keeps `System.Drawing` output consistent with the tracked resources and prevents tiny cross-runtime antialiasing differences from making generated images look dirty after deploy builds.
-
-The generator intentionally keeps image rendering in PowerShell/System.Drawing. Template extraction applies only to Source 2 text resources, avoiding a second rasterizer with different font metrics or alpha-compositing behavior. Template output is compared after line-ending normalization so an LF/CRLF-only difference does not rewrite files or produce phantom Git modifications.
-
-Use another config:
+Use another configuration:
 
 ```powershell
-powershell -ExecutionPolicy Bypass -File .\tools\generate_menu_assets.ps1 -ConfigPath .\menu_config.json
+pwsh -NoProfile -ExecutionPolicy Bypass -File .\tools\generate_menu_assets.ps1 -ConfigPath .\menu_config.inventory.json
 ```
 
-Build and deploy with another config:
+The script requires PowerShell 7. When started from Windows PowerShell 5.1, it relaunches itself with `pwsh` to avoid font-antialiasing differences between System.Drawing runtimes.
 
-```powershell
-powershell -ExecutionPolicy Bypass -File .\build_and_deploy.ps1 -MenuConfigPath .\menu_config.json
-```
+PowerShell/System.Drawing continues to render images; template extraction applies only to Source 2 text resources. The generator normalizes line endings before comparing output, so LF/CRLF-only differences do not rewrite files or create meaningless Git changes.
 
-## Config Fields
+## Configuration Structure
 
 ```json
 {
@@ -81,81 +70,116 @@ powershell -ExecutionPolicy Bypass -File .\build_and_deploy.ps1 -MenuConfigPath 
 }
 ```
 
-The current SwiftlyS2 plugin and VPCF paths use `itemsPerPage: 6`. The generator accepts 1–64 pages and fails fast if that value changes or a page does not contain exactly six entries. Total pages are derived from `pages.length`; there is deliberately no second `totalPages` field that could drift out of sync. PNG output is content-compared before writing, so unchanged shell and existing item frames keep their files and timestamps when a page is appended. Previous, Next, and Close are generated footer controls and do not consume item rows. A legacy top-level `items` array is still accepted as a single page.
+Field responsibilities:
 
-`menu_config.json` is the source for generated artwork and item labels. Runtime positions, cursor behavior, world hit testing, and network update thresholds are configured separately through SwiftlyS2's generated plugin `config.jsonc`; see the runtime configuration section in the project README.
+- `title`, `eyebrow`, `hint`, `footer`, and `closeGlyph`: shared menu text.
+- `style`: shell, row background, accents, and the optional background texture.
+- `pages`: the page array; total pages are always derived from `pages.length`.
+- `number`, `title`, `subtitle`, and `accent`: display data for one item.
 
-The modular `menu_shell` uses `panelTopColor`/`panelTopAlpha` as one continuous flat gunmetal surface, matching the legacy `menu_panel` look without introducing a large compression-sensitive gradient. `panelBottomColor`/`panelBottomAlpha` remain available to the legacy panel generator. `panelShadowAlpha` defaults to `0`, and `panelLeftAccentWidth` defaults to `5` for the full-height gold rail. `rowBackgroundColor` and `rowBackgroundAlpha` define the flat idle-item fill.
+The current plugin and particle topology require `itemsPerPage` to equal `6`, and every page must contain exactly six items. The generator supports 1–64 pages and rejects invalid configurations immediately. Previous, Next, and Close are separate footer actions and do not consume item rows. A legacy top-level `items` array is still accepted as a single page.
 
-The root-composite shell and item layers intentionally use the same Segoe UI/Segoe UI Semibold typography as `menu_panel`. The old Panorama-style tabs are omitted because particle pages have a fixed six-row capacity. Item layers use a flat row fill, darker number cell, gold leading rail, and a single bottom separator instead of independently outlined cards. The reusable row highlight and three single-frame navigation highlights remain separate text-free particles.
+`menu_config.json` generates the artwork and is published with the default project so the plugin can read each item `title`. Menu position, cursor behavior, World hit testing, and network thresholds belong to the SwiftlyS2 runtime `config.jsonc`. Business actions are not defined in JSON; the current implementation connects them in `SelectItem`.
 
-`backgroundTextureOpacity`, `backgroundTextureTileSize`, and `backgroundTextureTint` control the optional Panorama-like `bluedots_large` texture baked into `menu_shell.png`. Keep opacity at `0` for the clean default theme; raise it only for deliberate variants. The texture is not layered at runtime like CSS; it is rasterized into the shell child's sprite texture before `.vtex` compilation.
+## Style Fields
+
+`menu_shell` uses `panelTopColor`/`panelTopAlpha` as a continuous gunmetal surface. `panelBottomColor`/`panelBottomAlpha` remain available to the legacy panel generator. `panelShadowAlpha` defaults to `0`, and `panelLeftAccentWidth` defaults to `5`. `rowBackgroundColor` and `rowBackgroundAlpha` control the idle item background.
+
+`backgroundTextureOpacity`, `backgroundTextureTileSize`, and `backgroundTextureTint` control the optional `bluedots_large` texture baked into `menu_shell.png`. The default opacity is `0`, because fine dots can become noisy after particle compression and over detailed maps. This texture is not a runtime CSS layer.
+
+The current typography uses Segoe UI/Segoe UI Semibold. Each item layer contains a complete row background, number, accent, title, and subtitle. The shell contains only page-independent structure and empty footer-button surfaces.
+
+## Generated Output and Incremental Behavior
+
+For each page, the generator creates:
+
+- Six single-frame item PNG/MKS/VTEX/VPCF resource sets.
+- One single-frame page-status PNG/MKS/VTEX/VPCF resource set.
+- Seven corresponding direct child references in the root.
+
+The page-independent shell, total-page layer, highlights, and cursor are updated by content. Appending a page does not needlessly rewrite existing item resources whose content did not change; it adds the new page resources and updates the root, total-page layer, and the previous final page's Next state.
+
+`resources_src` is reproducible output. Do not directly edit its MKS, VTEX, or VPCF files for normal customization; the next generator run will replace those edits.
 
 ## Runtime VPCF Topology
 
-The generator writes `menu_hud_root.vpcf` as the HUD entry point. It renders the static shell itself and directly owns every `menu_page_N_status.vpcf` and `menu_page_N_item_M.vpcf`, followed by the total-page particle, one row highlight, three navigation-highlight particles, and the cursor. The topology is intentionally flat: Source 2 reliably inherits the root's CP16/17 and CP33/34 values to direct children, while an intermediate page container does not reliably forward them to grandchildren.
+`menu_hud_root.vpcf` is the entry point for the ScreenLocked HUD opened by `!pmenu`. It draws the static shell itself and directly owns:
 
-CP17.z is the one-based page parameter. Every runtime page item and page status MKS contains exactly one frame. Page-specific VPCFs compare CP17.z with their fixed page number and multiply particle alpha by either zero or one; there is no page-to-texture-frame remap. `menu_shell` and `menu_page_total` are page-independent. Self illumination is constant, leaving CP17.x/y responsible for lifetime and lifecycle alpha.
+- Every `menu_page_N_status.vpcf`.
+- Six `menu_page_N_item_M.vpcf` particles per page.
+- The total-page particle.
+- One row highlight.
+- Three single-frame Previous, Next, and Close highlights.
+- One continuous cursor.
 
-Generated overlay renderers must retain `m_bOnlyRenderInEffecsGameOverlay`, `m_flMinSize`, and `m_flMaxSize`. The generator validates all three fields after each transformation; losing the size blocks makes a valid, networked particle emit a zero-sized invisible sprite even though menu input and sounds continue to work.
+The topology is intentionally flat. Source 2 reliably propagates the root CP16/17 and CP33/34 values to direct children; an intermediate page container does not reliably propagate them to grandchildren.
 
-The pre-pagination `menu_item_1..6` family is not part of the ScreenLocked root tree, but it is not purely historical: custom Fixed and FollowPosition modes still spawn those VPCFs directly. Their `menu_item_N_idle.png` images are also shared by page 1's `menu_page_1_item_N.mks` files. The generator therefore keeps the legacy VPCF/VTEX/MKS compatibility set valid, including the duplicate terminal MKS frame required by the Source 2 sequence compiler. Page 2 and later use separate `menu_item_N_page_P_idle.png` images and page-specific resource names.
+Control-point contract:
 
-CP34.y is the public hover parameter: `0` means no hover, `1..6` identifies an item row, and `7..9` identifies Previous, Next, and Close. The row highlight remaps `1..6` to the shared 1024px row grid. Three independent single-frame navigation particles each compare CP34.y with one footer target. All visibility masks use `PARTICLE_SET_SCALE_CURRENT_VALUE`, so lifecycle alpha still wins during teardown.
+| Control point | Meaning |
+| --- | --- |
+| CP17.z | One-based current page |
+| CP34.y | Hover: `0` none, `1..6` items, `7..9` Previous/Next/Close |
+| CP33.z | Continuous cursor X |
+| CP34.z | Continuous cursor Y |
 
-Each page-specific item layer owns one complete row card (background, number cell, accent, and text). The shell owns only page-independent chrome and empty footer-button surfaces. `menu_page_N_status` owns `PAGE N`, navigation labels, and that page's disabled states; `menu_page_total` separately owns `/ n`. Adding a page creates six new item resource sets and one new page-status resource, changes the small total layer, updates only the former last page's Next state, and appends the seven new direct children to the generated root. It does not change previous page item MKS/VTEX/VPCFs. Switching pages updates only the root control point; no child restart or extra network entity is required.
+Page items and page-status resources each contain one real texture frame. Page visibility comes from comparing CP17.z and producing a 0/1 alpha mask, not from changing texture frames or restarting particles. Changing pages updates only the root control point and creates no additional network entity.
 
-The HUD cursor uses CP33.z for horizontal movement and CP34.z for vertical movement. Vertical input remains server-side as a logical row position and is converted once using the same canvas constants as the generator. No `ShowMenu`, `menuselect`, numeric bind, extra network particle entity, or child restart is required.
+Overlay renderers must retain `m_bOnlyRenderInEffecsGameOverlay`, `m_flMinSize`, and `m_flMaxSize`. The generator validates these fields. Without the size fields, a valid networked particle can still render as an invisible zero-sized sprite while input and sounds continue to work.
+
+The `menu_item_1..6` family is not part of the ScreenLocked root, but Fixed and FollowPosition modes still spawn it directly. It also shares images with page one, so the legacy MKS/VTEX/VPCF compatibility set remains active and must not be deleted.
 
 ## Template Strategy
 
-The reusable surface has three levels:
+Maintenance is divided into three levels:
 
-1. **Menu data and styling**: edit a JSON config. This is the normal path for changing labels, adding a page, or replacing an item.
-2. **Particle behavior variants**: add a small `*.vpcf.fragment` and the minimal renderer overrides in `New-MenuParticleDefinition`.
-3. **Source 2 renderer topology**: edit the single `sprite.vpcf.tmpl` skeleton only when the underlying particle renderer itself changes.
+1. Menu data and style: edit JSON. Text, item, and page changes belong here.
+2. Particle behavior variants: add a small `*.vpcf.fragment` and compose it in `New-MenuParticleDefinition`.
+3. Renderer topology: edit `sprite.vpcf.tmpl` only when the underlying sprite renderer changes.
 
-Particle Editor exports roughly 1,600 lines because it writes every nested schema default. Those defaults are optional source fields: Valve's resource compiler and particle runtime provide them from the reflected class schema. The shared sprite template therefore keeps only the operators and values this menu actually uses. Normal generated VPCFs are about 149–169 lines, while the root is slightly longer because it lists its children. Item, page-status, shell, highlight, and cursor particles compose that minimal skeleton with small visibility fragments and renderer overrides. The MKS templates remain 3–4 lines and the VTEX template remains about 46 lines.
+Particle Editor exports are commonly about 1,600 lines because they serialize many schema defaults. Valve's resource compiler and runtime supply omitted defaults, so this project's templates retain only the operators and fields that affect the menu. Normal generated VPCFs are about 149–172 lines; the root is slightly longer because it lists child particles. MKS templates are 3–4 lines, and the VTEX template is about 46 lines.
 
-### Add or change an item
+Do not paste a complete default-filled Particle Editor export back into the template. To add behavior:
 
-Change one entry under `pages[n].items`. Each page currently has exactly six slots because the runtime hit testing and CP34 hover mapping use indices `1..6`:
+1. Identify the smallest operator or field set that changes the behavior.
+2. Add a minimal fragment or only the required renderer overrides.
+3. Regenerate all resources.
+4. Compile them with Valve's `resourcecompiler` and inspect the result with `resourceinfo`.
 
-```json
-{
-  "number": "3",
-  "title": "New action",
-  "subtitle": "Explain what this action does",
-  "accent": "#E4AE39"
-}
-```
+See [tools/templates/README.md](../tools/templates/README.md) for the template-by-template reference.
 
-A seventh item belongs on another page; changing `itemsPerPage` is a topology change that also requires coordinated plugin layout and hit-testing changes.
+## Compilation and Deployment
 
-### Add a page
-
-Append another object to `pages` with six items, then regenerate. `pages.length` becomes the total automatically. The generator creates the six item resource sets, page-status resources and root child references for the new page; no VPCF template editing is needed.
-
-### Create another menu variant
-
-Copy `menu_config.json` to a named config such as `menu_config.inventory.json`, change its data, then pass it to both generation and deployment:
+Compile Source 2 resources only:
 
 ```powershell
-pwsh -NoProfile -File .\tools\generate_menu_assets.ps1 -ConfigPath .\menu_config.inventory.json
-pwsh -NoProfile -File .\build_and_deploy.ps1 -MenuConfigPath .\menu_config.inventory.json
+pwsh -NoProfile -ExecutionPolicy Bypass -File .\tools\build_source2_assets.ps1
 ```
 
-This replaces the content of the current `swift_particle_menu` resource namespace. Multiple independently addressable menus in the same addon require distinct resource namespaces plus corresponding plugin particle names; cloning only the JSON config is not enough.
+Run the complete deployment:
 
-### Add a particle behavior variant
+```powershell
+pwsh -NoProfile -ExecutionPolicy Bypass -File .\build_and_deploy.ps1
+```
 
-Keep the minimal VPCF skeleton shared. Add a focused operator fragment under `tools/templates/particles`, expand it in `New-MenuParticleDefinition`, and pass only fields that differ through `RendererOverrides`. The highlight and cursor branches are the reference examples. Do not copy Particle Editor's default-filled serialization into generated files.
+`build_source2_assets.ps1` synchronizes source files to:
 
-Keep source control on:
+```text
+<CS2>\content\csgo_addons\swift_particle_menu_demo
+```
 
-- JSON configs
-- generator script
-- `tools/templates` VPCF, VTEX, MKS, and fragment templates
-- optional source SVG/icon assets
+Valve's compiled output is written under:
 
-Treat generated PNG/MKS/VTEX/VPCF outputs as reproducible build outputs unless a resource compiler quirk requires keeping a checked-in template. Legacy `menu_panel_x`, `menu_panel`, and `menu_header` artwork/material sources remain as visual references, but their unused standalone VPCFs were removed from the active particle directory.
+```text
+<CS2>\game\csgo_addons\swift_particle_menu_demo
+```
+
+The override VPK must be mounted by both the client and dedicated server. VPK/SearchPath makes the files discoverable, while plugin precache makes Source 2 treat the referenced material handles as resident before network serialization. Both are required.
+
+### Named Configuration Limitation
+
+`-MenuConfigPath` passes a named configuration to resource generation/compilation, but the current `dotnet publish` still publishes only the repository-root `menu_config.json` as the runtime plugin configuration. Therefore:
+
+- The recommended release workflow is to save the menu being shipped as the root `menu_config.json` before running the complete deployment.
+- If resources are generated from `menu_config.inventory.json`, the same file must also be installed as `menu_config.json` in the plugin publish/server directory. Reload the plugin or restart the server afterward.
+- One resource namespace represents one menu version at a time. Multiple independently addressable menus need separate resource namespaces and plugin routing; copying JSON alone is not sufficient.
