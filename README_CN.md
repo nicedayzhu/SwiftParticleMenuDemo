@@ -12,12 +12,12 @@ SwiftParticleMenuDemo 是一个基于 SwiftlyS2 的 CS2 粒子菜单示例。项
 
 玩家必须存活。菜单打开后，移动鼠标控制光标，按 `E` 或 `Mouse1` 确认，按 `R` 或 `Esc` 关闭；底部的 Previous、Next 和 Close 也可以直接点击。
 
-> 当前仓库是菜单框架和资源流水线示例。默认 item 被选中后只会在聊天中回显页码、序号和标题，然后关闭菜单。开发者需要把自己的业务逻辑接入 `SelectItem`。完整步骤见 [菜单客制化教程](docs/menu-customization-guide_CN.md)。
+> 当前仓库是菜单框架和资源流水线示例。大多数开发者只需修改 `menu_definition.json`，并在 `src/MenuActions.cs` 中实现业务 case；分页和 Source 2 资源由工具自动生成。完整步骤见 [菜单客制化教程](docs/menu-customization-guide_CN.md)。
 
 ## 当前功能
 
 - `!pmenu` 打开跟随玩家视角的 ScreenLocked 粒子 HUD；聊天命令会被插件消费，不会发送给其他玩家。
-- 每页固定 6 个 item，支持 Previous、Next、Close 三个底部操作；当前生成器支持 1–64 页。
+- 开发者提供扁平选项列表；authoring 工具自动生成每页 6 行，并为最后一页补充不可见、禁用的空槽。支持 Previous、Next、Close，最多 64 页。
 - 鼠标/视角移动驱动连续光标，`E` 或 `Mouse1` 激活当前目标，`R` 或 `Esc` 关闭。
 - 可选 W/S 导航；默认关闭，因此菜单打开时不会冻结玩家移动。
 - 提供 Fixed、FollowPosition 和内置粒子回退模式，便于调试输入、实体和资源问题。
@@ -58,9 +58,10 @@ ScreenLocked 模式只创建一个网络根粒子。根粒子直接挂载静态�
 
 | 修改目标 | 修改位置 | 是否需要重新生成/部署 |
 | --- | --- | --- |
-| 标题、提示、配色、页、item 文案 | `menu_config.json` | 需要生成资源并部署；同一配置还需随插件发布，供运行时读取 item title |
+| 菜单标题和扁平选项列表 | `menu_definition.json` | 执行 `tools/build_menu.ps1`；自动生成分页、补位、配置、资源和预览 |
+| 高级烘焙样式和生成页面 | `menu_config.json` | 高级路径；需要重新生成并部署资源 |
 | 菜单位置、尺寸、光标灵敏度、W/S、网络阈值 | SwiftlyS2 插件目录中的 `config.jsonc` | 自动热重载；部分布局值需关闭并重开菜单 |
-| item 被选中后执行的功能 | `src/SwiftParticleMenuDemoPlugin.cs` 的 `SelectItem` | 需要重新构建并部署插件 |
+| item 被选中后执行的功能 | `src/MenuActions.cs` 的 `HandleMenuAction` | 需要重新构建并部署插件 |
 | 新的粒子行为或渲染器结构 | `tools/templates` 和生成脚本 | 需要生成、编译并部署资源 |
 
 日常增加 item、换文案或增加页面时，不要手改 `resources_src` 下的 MKS、VTEX、VPCF；这些都是可再生输出。也不需要修改粒子模板。
@@ -124,14 +125,16 @@ ScreenLocked 模式只创建一个网络根粒子。根粒子直接挂载静态�
 - [菜单资源生成器](docs/menu-resource-generator_CN.md)：PNG、MKS、VTEX、VPCF 的生成规则和运行时拓扑。
 - [Source 2 模板说明](tools/templates/README_CN.md)：只有增加粒子行为时才需要阅读。
 
-最常见的开发流程是：
+最快的开发流程是：
 
 ```powershell
-# 1. 修改 menu_config.json
-# 2. 修改 SelectItem，接入实际功能
-# 3. 生成并部署插件和资源
+# 1. 修改 menu_definition.json，通常只填 title 和 options
+# 2. 自动生成分页/资源/action case，并打开预览
+pwsh -NoProfile -ExecutionPolicy Bypass -File .\tools\build_menu.ps1
+# 3. 在 src/MenuActions.cs 中实现 case
+# 4. 生成并部署插件和资源
 pwsh -NoProfile -ExecutionPolicy Bypass -File .\build_and_deploy.ps1
-# 4. 重启需要重启的客户端/服务端后，在聊天框输入 !pmenu 验证
+# 5. 重启需要重启的客户端/服务端后，在聊天框输入 !pmenu 验证
 ```
 
 ## 离线预览
@@ -191,7 +194,7 @@ pwsh -NoProfile -ExecutionPolicy Bypass -File .\build_and_deploy.ps1 -IncludeLeg
 ## 当前边界
 
 - 这不是真正的 Panorama UI，没有 DOM 和客户端布局引擎；光标是由服务端虚拟坐标驱动的粒子。
-- 每页固定 6 个 item。第 7 个 item 应放到新页面；改变 `itemsPerPage` 需要同时修改粒子拓扑、布局和命中测试。
-- `menu_config.json` 当前没有业务 action/id；运行时只读取每个 item 的 `title` 用于选择反馈。生产项目建议扩展稳定 ID，再按 ID 分发业务动作。
+- 运行时粒子拓扑仍固定每页 6 个槽位，但 `build_menu.ps1` 会自动分页并添加透明禁用补位，普通开发者无需处理该约束。
+- 运行时使用稳定 item ID，并统一从 `src/MenuActions.cs` 分发。字符串选项会自动派生 ID；显示标题可能改名时应使用显式对象 `id`。
 - 当前资源命名空间只代表一个自定义菜单。命名配置可以替换这套菜单，但多个可同时寻址的独立菜单需要新的资源命名空间、粒子常量、预缓存项和命令路由。
 - `resources_src` 是生成结果，`tools/templates` 才是 Source 2 文本资源结构的源模板。

@@ -4,7 +4,7 @@
 
 PowerShell owns configuration loading, PNG rendering, orchestration, and validation. Static Source 2 text-resource syntax lives here so MKS, VTEX, and VPCF structure can be reviewed without embedding hundreds of lines in the generator.
 
-Normal title, style, item, and page changes do not require edits in this directory. Edit `menu_config.json` and follow the [Menu Customization Guide](../../docs/menu-customization-guide.md). Modify templates only when adding particle behavior or changing the underlying renderer topology.
+Normal title, option, style, and page changes do not require edits in this directory. Edit `menu_definition.json`, run `tools/build_menu.ps1`, and follow the [Menu Customization Guide](../../docs/menu-customization-guide.md). Modify templates only when adding particle behavior or changing the underlying renderer topology.
 
 ## Files
 

@@ -16,6 +16,11 @@ assert.equal(model.hitTest(constants.canvasHalf, footerY, 0, 2), 7, "Next is ena
 assert.equal(model.hitTest(constants.canvasHalf, footerY, 1, 2), -1, "Next is disabled on the final page");
 assert.equal(model.hitTest(800, footerY, 0, 2), 8, "Close is available on every page");
 assert.equal(model.hitTest(50, constants.firstRowCenterY, 0, 2), -1, "X outside CursorXLimit has no target");
+assert.equal(
+  model.hitTest(constants.canvasHalf, constants.firstRowCenterY, 0, 2, [false, true, true, true, true, true]),
+  -1,
+  "Disabled padding rows have no target"
+);
 assert.equal(model.itemFileName(0, 0), "menu_item_1_idle.png");
 assert.equal(model.itemFileName(2, 5), "menu_item_6_page_3_idle.png");
 

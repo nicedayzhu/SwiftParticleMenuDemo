@@ -67,6 +67,20 @@ for ($pageIndex = 0; $pageIndex -lt $pages.Count; $pageIndex++) {
     if ($items.Count -ne 6) {
         throw "Page $($pageIndex + 1) must contain exactly 6 items; found $($items.Count)."
     }
+
+    for ($itemIndex = 0; $itemIndex -lt $items.Count; $itemIndex++) {
+        $enabledProperty = $items[$itemIndex].PSObject.Properties["enabled"]
+        $enabled = if ($null -eq $enabledProperty) { $true } else { $enabledProperty.Value }
+        if ($enabled -isnot [bool]) {
+            throw "Item $($itemIndex + 1) on page $($pageIndex + 1) must use a Boolean enabled value."
+        }
+
+        $titleProperty = $items[$itemIndex].PSObject.Properties["title"]
+        $title = if ($null -eq $titleProperty) { "" } else { [string]$titleProperty.Value }
+        if ($enabled -and [string]::IsNullOrWhiteSpace($title)) {
+            throw "Enabled item $($itemIndex + 1) on page $($pageIndex + 1) must have a title."
+        }
+    }
 }
 
 if (!$SkipAssetGeneration) {

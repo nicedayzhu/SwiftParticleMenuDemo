@@ -2,321 +2,219 @@
 
 [English](menu-customization-guide.md)
 
-本文以项目当前的 `!pmenu` ScreenLocked 菜单为基础，介绍如何修改外观和文案、增加页面、替换 item、接入业务动作、调节光标以及生成和部署资源。
+本教程介绍如何用最短路径把当前 `!pmenu` 示例变成实际业务菜单。日常开发时，开发者只需提供菜单标题和选项、实现选项 handler；分页和 Source 2 资源交给工具处理。
 
-## 先理解四层职责
+## 大多数开发者只需接触三个文件
 
-| 层 | 负责什么 | 主要文件 |
-| --- | --- | --- |
-| 菜单内容 | 标题、提示、页、item 文案、颜色 | `menu_config.json` |
-| 运行时交互 | 菜单尺寸/位置、光标灵敏度、W/S、网络阈值 | SwiftlyS2 插件 `config.jsonc` |
-| 业务动作 | 点击某个 item 后真正执行什么 | `src/SwiftParticleMenuDemoPlugin.cs` |
-| Source 2 资源 | PNG 绘制和 MKS/VTEX/VPCF 结构 | `tools/generate_menu_assets.ps1`、`tools/templates` |
+| 文件 | 用途 |
+| --- | --- |
+| `menu_definition.json` | 面向开发者的标题和扁平选项列表 |
+| `src/MenuActions.cs` | 选中选项后执行的业务代码 |
+| SwiftlyS2 `config.jsonc` | 可选的运行时布局和光标调节 |
 
-最重要的原则是：日常客制化只改 JSON 和业务 C#。`resources_src` 是生成结果，不应手改；换文字、增加 item 或页面也不需要编辑 VPCF。
+`menu_config.json`、PNG、MKS、VTEX、VPCF 属于生成结果或高级实现细节。普通客制化不要编辑 `resources_src` 下的文件。
 
-## 1. 修改菜单公共内容和样式
+## 1. 定义菜单
 
-打开仓库根目录 `menu_config.json`：
+最小定义如下：
+
+```json
+{
+  "title": "My Server Menu",
+  "options": [
+    "Inventory",
+    "Loadout",
+    "Market",
+    "Settings",
+    "Help",
+    "About"
+  ]
+}
+```
+
+选项是扁平列表，可提供 1–384 个；开发者不需要自己分页，也不需要写占位项。
+
+项目附带 `menu_definition.schema.json`，支持 JSON Schema 的编辑器可以直接提供校验和自动补全。
+
+对于字符串选项，工具会自动生成 action ID，例如 `Inventory` → `inventory`、`Trade Offers` → `trade_offers`。如果显示标题改名后仍要保持 ID 不变，可以使用可选的对象形式：
+
+```json
+{
+  "id": "inventory.open",
+  "title": "Player Inventory",
+  "subtitle": "Browse player items",
+  "accent": "#65B8FF"
+}
+```
+
+对象中只有 `title` 必填，`id`、`subtitle`、`accent` 都可省略。显式 ID 必须以字母开头，只能包含字母、数字、`.`、`_`、`-`，并且不能重复。
+
+还可以使用以下菜单级字段：
 
 ```json
 {
   "title": "My Server Menu",
   "eyebrow": "MY SERVER",
-  "closeGlyph": "X",
   "hint": "MOUSE AIM   E SELECT   R / ESC CLOSE",
   "footer": "MY COMMUNITY",
-  "itemsPerPage": 6,
-  "style": {
-    "panelTopAlpha": 248,
-    "panelBottomAlpha": 245,
-    "panelTopColor": "#343532",
-    "panelBottomColor": "#282927",
-    "panelShadowAlpha": 0,
-    "panelLeftAccentWidth": 5,
-    "rowBackgroundAlpha": 30,
-    "rowBackgroundColor": "#F1EEE7",
-    "backgroundTextureOpacity": 0.0,
-    "backgroundTextureTileSize": 576,
-    "backgroundTextureTint": "#D6D0C4"
-  }
+  "closeGlyph": "X",
+  "accent": "#E4AE39",
+  "options": ["Inventory", "Settings"]
 }
 ```
 
-常用修改：
+## 2. 一键生成并预览
 
-- `title`：主标题。
-- `eyebrow`：标题上方的小字。
-- `hint`：操作提示。若服务器按键约定不同，应同步修改。
-- `footer`：底部品牌文字。
-- `panelTopColor`、`rowBackgroundColor`：主体和 item 背景色。
-- `panelLeftAccentWidth`：左侧强调线宽度。
-- `backgroundTextureOpacity`：点状背景透明度；默认 `0` 最清晰。
+在仓库根目录执行：
 
-颜色使用 `#RRGGBB`，alpha 使用 `0–255`。修改后必须重新生成 PNG 和 Source 2 资源，仅重载插件不会改变已经编译进纹理的文字或颜色。
-
-## 2. 修改或增加 item
-
-每个 item 结构如下：
-
-```json
-{
-  "number": "1",
-  "title": "Inventory",
-  "subtitle": "Browse player items",
-  "accent": "#E4AE39"
-}
+```powershell
+pwsh -NoProfile -ExecutionPolicy Bypass -File .\tools\build_menu.ps1
 ```
 
-- `number`：显示编号，不承担业务路由。
-- `title`：显示标题；当前插件运行时也只读取这个字段作为选择反馈标签。
-- `subtitle`：说明文字，只用于生成图片。
-- `accent`：该行强调色。
+工具会自动完成：
 
-当前每页必须正好有 6 个 item。要增加第 7 个功能，请新增页面；不要把 `itemsPerPage` 改成 7，否则生成器会拒绝配置，插件也会回退到内置页面。
+1. 校验 `menu_definition.json`。
+2. 把扁平选项按每页 6 行自动分页。
+3. 给不满 6 项的最后一页添加不可见、不可用的补位槽。
+4. 生成运行时和资源生成器使用的 `menu_config.json`。
+5. 在 `build/menu-authoring/MenuActions.generated.cs.txt` 生成可直接复制的 action cases。
+6. 重新生成 PNG layer，并打开交互式离线预览。
 
-如果某页暂时只需要 4 个功能，仍然要保留 6 个槽位。可以用 `Coming Soon` 等占位项，并在业务分发中返回“尚未开放”；不要删除两行。
+自动化环境可使用 `-NoOpen`，生成预览但不启动浏览器；如果只需要 `menu_config.json` 和 action stub，则使用 `-NoPreview`。还可以通过 `-DefinitionPath`、`-OutputPath`、`-ActionStubPath` 指定路径。
 
-## 3. 增加页面
+每页 6 行只是内部粒子布局约束。补位槽不会绘制，鼠标不能 hover/选择，W/S 导航也会跳过它们。
 
-在 `pages` 数组末尾追加一个包含 6 个 item 的对象：
+## 3. 实现选项 Handler
 
-```json
-{
-  "pages": [
-    {
-      "items": [
-        { "number": "1", "title": "Inventory", "subtitle": "Browse items", "accent": "#E4AE39" },
-        { "number": "2", "title": "Loadout", "subtitle": "Equip presets", "accent": "#E4AE39" },
-        { "number": "3", "title": "Market", "subtitle": "Open market", "accent": "#E4AE39" },
-        { "number": "4", "title": "Craft", "subtitle": "Combine materials", "accent": "#E4AE39" },
-        { "number": "5", "title": "Settings", "subtitle": "Tune options", "accent": "#E4AE39" },
-        { "number": "6", "title": "Help", "subtitle": "View guidance", "accent": "#E4AE39" }
-      ]
-    },
-    {
-      "items": [
-        { "number": "1", "title": "Profile", "subtitle": "View profile", "accent": "#65B8FF" },
-        { "number": "2", "title": "Collection", "subtitle": "Saved collection", "accent": "#65B8FF" },
-        { "number": "3", "title": "Favorites", "subtitle": "Favorite items", "accent": "#65B8FF" },
-        { "number": "4", "title": "Offers", "subtitle": "Active offers", "accent": "#65B8FF" },
-        { "number": "5", "title": "History", "subtitle": "Recent activity", "accent": "#65B8FF" },
-        { "number": "6", "title": "About", "subtitle": "Plugin information", "accent": "#65B8FF" }
-      ]
-    }
-  ]
-}
-```
-
-不需要填写 `totalPages`。生成器从 `pages.length` 自动计算总页数，并生成 Previous/Next 的启用状态。当前最多支持 64 页。
-
-## 4. 给 item 接入真正功能
-
-只修改 JSON 不会自动执行背包、商城或设置功能。当前 `SelectItem` 的默认行为是：
-
-1. 读取 `(PageIndex, item index)` 和 `title`。
-2. 播放选择声音。
-3. 向玩家聊天框回显选择结果。
-4. 关闭菜单。
-
-在 `src/SwiftParticleMenuDemoPlugin.cs` 中找到 `SelectItem`，用页码和 item 索引分发业务。索引从 `0` 开始：
+只需编辑 `src/MenuActions.cs` 中的 `HandleMenuAction`：
 
 ```csharp
-private void ExecuteMenuAction(IPlayer player, int pageIndex, int itemIndex)
+private void HandleMenuAction(IPlayer player, MenuActionContext action)
 {
-    switch ((pageIndex, itemIndex))
+    switch (action.Id)
     {
-        case (0, 0):
+        case "inventory.open":
             player.SendChat("[Menu] Opening inventory...");
-            // 调用你的背包服务
+            OpenInventory(player);
             break;
-        case (0, 1):
-            player.SendChat("[Menu] Opening loadout...");
-            // 调用你的装备服务
+
+        case "settings":
+            OpenSettings(player);
             break;
-        case (1, 0):
-            player.SendChat("[Menu] Opening profile...");
-            // 调用你的玩家资料服务
-            break;
+
         default:
-            player.SendChat("[Menu] This action is not implemented yet.");
+            player.SendChat($"[Menu] No handler for '{action.Id}'.");
             break;
     }
 }
 ```
 
-然后在 `SelectItem` 已取得有效 `player` 后，调用：
+可把生成的 action-case 文件内容复制到这个方法，再填写具体业务。`MenuActionContext` 提供：
 
-```csharp
-ExecuteMenuAction(player, session.PageIndex, index);
-```
+| 属性 | 含义 |
+| --- | --- |
+| `Id` | 稳定的业务路由键 |
+| `Label` | 当前显示标题 |
+| `PageIndex` | 自动生成的页索引，从 0 开始 |
+| `ItemIndex` | 当前页槽位索引，从 0 开始 |
+| `Source` | 鼠标/按钮等输入来源 |
 
-如果动作完成后应关闭菜单，保留末尾的 `session.Closing = true` 和 `CloseSession(...)`。如果动作要留在菜单中、切到自定义子流程或异步等待，就要按业务生命周期调整关闭逻辑，避免先销毁 session。
+业务应按 `Id` 分发，不要按页码和位置分发，这样调整选项顺序不会改变行为。handler 返回后菜单会关闭；handler 抛出的异常会被记录并提示玩家，不会直接逃出选择事件。
 
-### 生产项目建议使用稳定 action ID
+## 4. 可选样式
 
-按 `(pageIndex, itemIndex)` 分发能直接兼容当前代码，但重新排序 item 会改变业务含义。长期维护建议给 JSON item 增加稳定字段，例如：
+建议先使用默认样式。如需调整，可在 `menu_definition.json` 中增加 `style`：
 
 ```json
-{
-  "id": "inventory.open",
-  "number": "1",
-  "title": "Inventory",
-  "subtitle": "Browse player items",
-  "accent": "#E4AE39"
+"style": {
+  "panelTopAlpha": 248,
+  "panelTopColor": "#343532",
+  "panelLeftAccentWidth": 5,
+  "rowBackgroundAlpha": 30,
+  "rowBackgroundColor": "#F1EEE7",
+  "backgroundTextureOpacity": 0.0,
+  "backgroundTextureTileSize": 576,
+  "backgroundTextureTint": "#D6D0C4"
 }
 ```
 
-当前 loader 尚未读取 `id`。要采用该方案，需要同时扩展 `MenuPage`/item model、`TryReadMenuPage` 和 `SelectItem`，再按 ID 分发。不要只在 JSON 中增加 `id` 后误以为它会自动生效。
+颜色使用 `#RRGGBB`，alpha 使用 `0–255`。修改烘焙文字或样式后，重新执行 `build_menu.ps1`。
 
-## 5. 调整菜单位置、尺寸和光标
+高级开发者仍可直接修改生成的 `menu_config.json`，再运行 `tools/preview_menu.ps1` 或 `tools/generate_menu_assets.ps1`。不要在高级路径和 `build_menu.ps1` 之间交替编辑，因为后者会根据简化定义覆盖 `menu_config.json`。
 
-运行一次插件后，SwiftlyS2 会创建 `config.jsonc`。服务端日志 `Particle menu config loaded from ...` 会打印确切路径。
+## 5. 光标和布局调节
 
-### 光标灵敏度
+插件首次加载后，SwiftlyS2 会创建 `config.jsonc`；服务端日志会显示确切路径。
 
 ```jsonc
 {
   "ParticleMenu": {
     "Hud": {
+      "PanelScale": 0.44,
+      "PanelY": 0.10,
       "CursorSensitivityX": 0.042,
       "CursorRowsPerPitchDegree": 0.20,
       "CursorXLimit": 0.66
+    },
+    "Input": {
+      "EnableWsNavigation": false
     }
   }
 }
 ```
 
-- 水平太慢：增大 `CursorSensitivityX`，例如从 `0.042` 调到 `0.055`。
-- 水平太快：减小 `CursorSensitivityX`。
-- 垂直跨行太慢：增大 `CursorRowsPerPitchDegree`，例如从 `0.20` 调到 `0.24`。
-- 垂直太敏感：减小 `CursorRowsPerPitchDegree`。
-- 到不了左右按钮：检查 `CursorXLimit`；它只控制范围，不控制速度。
+- 增大 `CursorSensitivityX` 可加快水平移动，减小则变慢。
+- 增大 `CursorRowsPerPitchDegree` 可更快地纵向跨行。
+- `CursorXLimit` 控制水平活动范围，不是灵敏度。
+- `PanelScale`、`PanelY` 控制菜单尺寸和垂直位置。
 
-有效范围分别为：`CursorSensitivityX 0.001–0.25`、`CursorRowsPerPitchDegree 0.01–1.0`、`CursorXLimit 0.05–2.0`。配置会被自动 clamp。
+灵敏度和范围会热重载。修改布局字段后请关闭菜单，再输入 `!pmenu` 重开，让 session 使用新的布局快照。
 
-建议每次只调整 10%–25%，保存后直接用已打开菜单试手感。灵敏度和范围会在下一 tick 热更新。
+## 6. 构建和部署
 
-### HUD 布局
-
-| 字段 | 作用 |
-| --- | --- |
-| `PanelScale` | 整体菜单缩放 |
-| `PanelY` | 整体菜单垂直位置 |
-| `ItemX` | 菜单/光标初始水平位置 |
-| `ItemScale` | legacy/回退 item 缩放 |
-| `HighlightScale` | legacy/回退高亮缩放 |
-| `ItemSpacing` | legacy/回退 item 间距 |
-| `HighlightYOffset` | legacy/回退高亮 Y 偏移 |
-
-HUD 布局和 World 参数在打开菜单时保存为 session 快照。保存配置后，需要关闭菜单并再次输入 `!pmenu` 才能完整应用。
-
-### W/S 导航
-
-```jsonc
-"Input": {
-  "EnableWsNavigation": true
-}
-```
-
-默认是 `false`。启用后 W/S 切换 item，并在菜单打开期间冻结玩家移动，避免导航同时移动角色。项目推荐保留鼠标光标为主交互。
-
-## 6. 生成、构建和部署
-
-### 推荐：修改默认菜单
-
-把要上线的内容直接保存在仓库根目录 `menu_config.json`，然后执行：
+预览并完成 handler 后执行：
 
 ```powershell
 pwsh -NoProfile -ExecutionPolicy Bypass -File .\build_and_deploy.ps1
 ```
 
-该流程发布插件、生成/编译资源、制作本机 VPK、复制到专用服务器并安装两端 SearchPath。
+该脚本会发布插件、生成和编译 Source 2 资源、制作本机 VPK、复制到专用服务器，并安装配置的 SearchPath。
 
-只想先检查生成结果：
+VPK 或 `gameinfo.gi` 改变后需要重启对应的客户端和专用服务器，两端必须使用相同资源。随后让玩家存活进入服务器，用 `!pmenu` 验证。
 
-```powershell
-pwsh -NoProfile -ExecutionPolicy Bypass -File .\tools\generate_menu_assets.ps1
-```
+插件只在加载时读取部署后的 `menu_config.json`，不会热重载。替换后需要重载插件或重启服务器。
 
-生成相同资源并在交互式离线预览器中检查：
+## 高级边界：多个独立菜单
 
-```powershell
-pwsh -NoProfile -ExecutionPolicy Bypass -File .\tools\preview_menu.ps1
-```
+当前工具生成的是 `particles/swift_particle_menu` 命名空间中的一套可分页菜单，可直接替换 `!pmenu` 背后的菜单。
 
-命名配置、操作和精度边界见 [离线菜单预览](menu-preview_CN.md)。
+同一插件同时运行多套独立菜单时，需要独立资源命名空间、root particle 常量、precache 项和命令路由。仅复制 `menu_definition.json` 不够，否则生成资源会互相覆盖。
 
-只编译 Source 2 资源：
+## 验证清单
 
-```powershell
-pwsh -NoProfile -ExecutionPolicy Bypass -File .\tools\build_source2_assets.ps1
-```
-
-### 使用命名菜单配置
-
-可以保留多个设计文件：
-
-```powershell
-pwsh -NoProfile -ExecutionPolicy Bypass -File .\tools\generate_menu_assets.ps1 -ConfigPath .\menu_config.inventory.json
-```
-
-但当前 `-MenuConfigPath` 只控制资源生成/编译，`dotnet publish` 仍从项目根目录发布默认 `menu_config.json`。上线命名配置时，必须确保同一份配置最终以 `menu_config.json` 的名字存在于插件发布/服务器插件目录，否则图片文案与服务端选择反馈可能不一致。插件只在加载时读取这份菜单配置，替换后还要重载插件或重启服务器；它不像运行时 `config.jsonc` 那样热重载。
-
-最稳妥的发布方式是：设计阶段使用命名配置，确定上线版本后复制为仓库根目录 `menu_config.json`，再执行完整部署。
-
-## 7. 新增“另一个菜单”时如何选择方案
-
-需求可能是两种不同情况：
-
-### 替换现有 `!pmenu`
-
-只需要替换 `menu_config.json`、更新 `SelectItem` 动作并重新部署。资源仍使用 `particles/swift_particle_menu` 命名空间。
-
-### 同一插件中同时提供多个独立菜单
-
-仅复制 JSON 不够，因为生成输出会覆盖同一资源命名空间。需要进一步扩展：
-
-1. 为新菜单使用独立的 material/particle 资源前缀。
-2. 让生成器可接收输出命名空间或菜单 ID。
-3. 在插件中增加对应 root particle 常量和 precache 项。
-4. 增加聊天命令/业务入口，并将它路由到正确的页面和资源集合。
-5. 为每套菜单保存自己的 action ID 或分发器。
-
-当前仓库提供的是一套可替换、可分页的 `!pmenu` 示例，不是多命名空间菜单注册系统。
-
-## 8. 验证清单
-
-部署后逐项检查：
-
-- 玩家存活时输入 `!pmenu` 能打开菜单。
-- `!pmenu` 不会出现在公共聊天中。
-- 所有页面都正好有 6 个 item，Previous/Next 状态正确。
-- 鼠标能覆盖 6 行以及 Previous、Next、Close。
-- `E` 和 `Mouse1` 能确认，`R` 和 `Esc` 能关闭。
-- item 显示标题与服务端反馈标题一致。
-- 每个已实现 item 执行正确业务动作，未实现项有明确反馈。
-- 只有打开菜单的玩家能看到粒子。
-- 客户端和服务端使用相同 VPK，重启后没有旧资源缓存。
+- `tools/build_menu.ps1` 输出的选项数、页数、隐藏补位数符合预期。
+- 离线预览文案正确，补位行不可见。
+- 所有正式选项在 `src/MenuActions.cs` 中都有 case。
+- `dotnet build` 无错误。
+- 玩家存活时可以用 `!pmenu` 打开菜单。
+- 调整选项顺序后，显式 ID 仍执行同一个业务动作。
+- Previous、Next、Close、`E`、`Mouse1`、`R`、`Esc` 均正常。
+- 客户端和服务端挂载相同 VPK。
 
 ## 常见问题
 
-### 有声音和输入，但菜单不可见
+### 修改选项标题后，生成的 handler ID 也变了
 
-优先检查客户端和服务端是否都安装并挂载相同 override VPK、插件是否 precache 到对应粒子、VPCF overlay renderer 是否保留尺寸字段。服务器日志若出现 `Serialized nonresident asset`，通常是服务端无法解析材质。
+字符串选项的 ID 来自标题。要绑定长期业务行为，应把该选项改成对象并填写显式 `id`。
 
-### 改了文字，但游戏里还是旧版本
+### JSON 文字已修改，但游戏仍显示旧文字
 
-文字已经烘焙进 PNG/VTEX。确认重新生成、重新编译、重新打包 VPK并重启客户端。只重载 C# 插件不会更新纹理。
+文字会烘焙进 PNG/VTEX。重新执行 `build_menu.ps1`、部署，并在替换 VPK 后重启客户端。
 
-### 选择反馈和图片标题不一致
+### 有输入和声音，但菜单不可见
 
-插件运行时读取部署目录中的 `menu_config.json`，图片来自生成时传入的配置。确认两边使用的是同一份文件，尤其是在使用 `-MenuConfigPath` 时。
+确认客户端和服务端挂载同一 VPK，且服务端能解析所有 precache 材质。`Serialized nonresident asset` 通常表示服务端资源缺失。
 
-### 配置写错后仍出现菜单
+### 配置无效却仍然能打开菜单
 
-插件对缺失/无效的 `menu_config.json` 会回退到内置页面。检查日志中的 warning；每页必须正好 6 个含 `title` 的 item。
-
-### 光标抖动或网络更新太频繁
-
-先调灵敏度，再考虑 `Network.CursorXStep`、`CursorRowStep` 和 `CursorSyncIntervalMs`。这些网络字段是同步阈值，不是手感灵敏度；阈值太小会增加更新，太大则可能让光标显得阶梯化。
+部署目录中的 `menu_config.json` 缺失或无效时，插件会回退到内置页面。检查服务端 warning。生成页面固定包含 6 个槽位；启用槽位必须有标题，禁用的补位槽可为空。

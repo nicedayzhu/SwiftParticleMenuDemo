@@ -2,7 +2,7 @@
 
 [Chinese](menu-resource-generator_CN.md)
 
-This document explains how `menu_config.json` generates PNG, MKS, VTEX, and VPCF resources and describes the ScreenLocked particle topology. Developers who only need to change text, style, pages, or items should begin with the [Menu Customization Guide](menu-customization-guide.md). Use the [Offline Menu Preview](menu-preview.md) to inspect the generated layers without CS2. Players still open the runtime menu with the `!pmenu` chat command.
+This document explains how generated `menu_config.json` produces PNG, MKS, VTEX, and VPCF resources and describes the ScreenLocked particle topology. Ordinary developers should start from `menu_definition.json` and the [Menu Customization Guide](menu-customization-guide.md); this document is for advanced resource work. Players still open the runtime menu with `!pmenu`.
 
 ## Why the Final Asset Is PNG
 
@@ -14,7 +14,15 @@ JSON menu data/style -> PowerShell + System.Drawing PNG rendering -> VTEX -> com
 
 SVG remains useful for source icons or vector decoration, but the final layer should be converted to PNG. Do not treat manually edited PNG files as the only source of truth.
 
-## Generator Entry Point
+## Authoring and Generator Entry Points
+
+The normal authoring command converts a flat menu definition into pages, hidden disabled padding, stable action IDs, `menu_config.json`, an action-case stub, resources, and an offline preview:
+
+```powershell
+pwsh -NoProfile -ExecutionPolicy Bypass -File .\tools\build_menu.ps1
+```
+
+The lower-level resource generator accepts the complete `menu_config.json` format.
 
 The default configuration is `menu_config.json` at the repository root.
 
@@ -58,7 +66,7 @@ PowerShell/System.Drawing continues to render images; template extraction applie
   "pages": [
     {
       "items": [
-        { "number": "1", "title": "Inventory", "subtitle": "Browse player items", "accent": "#E4AE39" },
+        { "id": "inventory", "number": "1", "title": "Inventory", "subtitle": "Browse player items", "accent": "#E4AE39", "enabled": true },
         { "number": "2", "title": "Loadout", "subtitle": "Equip saved presets", "accent": "#E4AE39" },
         { "number": "3", "title": "Market", "subtitle": "Open trade actions", "accent": "#E4AE39" },
         { "number": "4", "title": "Craft", "subtitle": "Combine materials", "accent": "#E4AE39" },
@@ -75,11 +83,13 @@ Field responsibilities:
 - `title`, `eyebrow`, `hint`, `footer`, and `closeGlyph`: shared menu text.
 - `style`: shell, row background, accents, and the optional background texture.
 - `pages`: the page array; total pages are always derived from `pages.length`.
+- `id`: runtime business routing key.
 - `number`, `title`, `subtitle`, and `accent`: display data for one item.
+- `enabled`: disabled slots render as transparent layers and cannot be targeted; normally generated only as final-page padding.
 
-The current plugin and particle topology require `itemsPerPage` to equal `6`, and every page must contain exactly six items. The generator supports 1–64 pages and rejects invalid configurations immediately. Previous, Next, and Close are separate footer actions and do not consume item rows. A legacy top-level `items` array is still accepted as a single page.
+The particle topology requires `itemsPerPage` to equal `6`, and the lower-level configuration must contain exactly six slots per page. `build_menu.ps1` hides this constraint by paginating a flat list and adding disabled transparent slots automatically. The generator supports 1–64 pages. Previous, Next, and Close do not consume item rows. A legacy top-level `items` array is still accepted as a single page.
 
-`menu_config.json` generates the artwork and is published with the default project so the plugin can read each item `title`. Menu position, cursor behavior, World hit testing, and network thresholds belong to the SwiftlyS2 runtime `config.jsonc`. Business actions are not defined in JSON; the current implementation connects them in `SelectItem`.
+`menu_config.json` generates the artwork and is published so the plugin reads each item's `id`, `title`, and `enabled` state. Menu position, cursor behavior, World hit testing, and network thresholds belong to SwiftlyS2 runtime `config.jsonc`. Business behavior is implemented in `src/MenuActions.cs`.
 
 ## Style Fields
 
@@ -133,7 +143,7 @@ The `menu_item_1..6` family is not part of the ScreenLocked root, but Fixed and 
 
 Maintenance is divided into three levels:
 
-1. Menu data and style: edit JSON. Text, item, and page changes belong here.
+1. Menu data and style: normally edit `menu_definition.json` and run `build_menu.ps1`; edit full `menu_config.json` only for advanced control.
 2. Particle behavior variants: add a small `*.vpcf.fragment` and compose it in `New-MenuParticleDefinition`.
 3. Renderer topology: edit `sprite.vpcf.tmpl` only when the underlying sprite renderer changes.
 

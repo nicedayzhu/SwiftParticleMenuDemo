@@ -327,9 +327,21 @@ $pages = @(
         $pageItems = @(
             for ($itemIndex = 0; $itemIndex -lt $rawItems.Count; $itemIndex++) {
                 $rawItem = $rawItems[$itemIndex]
+                $enabled = Get-JsonValue $rawItem "enabled" $true
+                if ($enabled -isnot [bool]) {
+                    throw "Item $($itemIndex + 1) on page $($pageIndex + 1) must use a Boolean enabled value."
+                }
+
+                $title = [string](Get-JsonValue $rawItem "title" "")
+                if ($enabled -and [string]::IsNullOrWhiteSpace($title)) {
+                    throw "Enabled item $($itemIndex + 1) on page $($pageIndex + 1) must have a title."
+                }
+
                 [pscustomobject]@{
+                    Id = [string](Get-JsonValue $rawItem "id" ("page_{0}_item_{1}" -f ($pageIndex + 1), ($itemIndex + 1)))
+                    Enabled = $enabled
                     Number = [string](Get-JsonValue $rawItem "number" (($itemIndex + 1).ToString()))
-                    Title = [string](Get-JsonValue $rawItem "title" ("Item {0}" -f ($itemIndex + 1)))
+                    Title = $title
                     Subtitle = [string](Get-JsonValue $rawItem "subtitle" "")
                     Accent = ConvertTo-MenuColor (Get-JsonValue $rawItem "accent" "#E4AE39") $defaultAccent
                 }
@@ -978,7 +990,7 @@ function New-CompositeMenuLayerBitmap {
         $interactionBrush.Dispose()
         $pageFont.Dispose()
     }
-    elseif ($ItemIndex -ge 0 -and $ItemIndex -lt $pageItems.Count) {
+    elseif ($ItemIndex -ge 0 -and $ItemIndex -lt $pageItems.Count -and $pageItems[$ItemIndex].Enabled) {
         $item = $pageItems[$ItemIndex]
         $currentY = $rowY + ($ItemIndex * ($rowHeight + $rowGap))
         $rowRect = [System.Drawing.RectangleF]::new($rowX, $currentY, $rowWidth, $rowHeight)
@@ -1066,7 +1078,9 @@ function New-CompositeMenuPreview {
     $graphics.DrawImageUnscaled($pageTotal, 0, 0)
     $pageTotal.Dispose()
 
-    if ($SelectedIndex -ge 0 -and $SelectedIndex -lt $items.Count) {
+    if ($SelectedIndex -ge 0 -and
+        $SelectedIndex -lt $items.Count -and
+        $pages[$PageIndex].Items[$SelectedIndex].Enabled) {
         $highlight = [System.Drawing.Image]::FromFile(
             (Join-Path $OutputDir "menu_highlight.png"))
         $destination = [System.Drawing.Rectangle]::new(118, 260 + ($SelectedIndex * 90), 788, 82)

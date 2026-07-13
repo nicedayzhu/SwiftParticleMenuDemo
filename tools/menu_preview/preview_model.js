@@ -31,7 +31,7 @@
       : `menu_item_${itemIndex + 1}_page_${pageIndex + 1}_idle.png`;
   }
 
-  function hitTest(canvasX, canvasY, pageIndex, pageCount) {
+  function hitTest(canvasX, canvasY, pageIndex, pageCount, enabledItems) {
     const normalizedX = (canvasX - constants.canvasHalf) / constants.canvasHalf;
     if (Math.abs(normalizedX) > constants.cursorXLimit) {
       return -1;
@@ -44,7 +44,7 @@
 
     const row = Math.floor(rowPosition + 0.5);
     if (row >= 0 && row < 6) {
-      return row;
+      return !enabledItems || enabledItems[row] !== false ? row : -1;
     }
     if (row !== 6) {
       return -1;

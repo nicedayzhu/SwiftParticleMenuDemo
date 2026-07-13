@@ -8,7 +8,13 @@ It composes the same generated PNG layers used by the Source 2 resources, includ
 
 ## Start the Preview
 
-From the repository root:
+For the normal title-and-options workflow, run the authoring tool. It generates `menu_config.json`, resources, and the preview in one step:
+
+```powershell
+pwsh -NoProfile -ExecutionPolicy Bypass -File .\tools\build_menu.ps1
+```
+
+To preview an already-generated or manually maintained full configuration, run:
 
 ```powershell
 pwsh -NoProfile -ExecutionPolicy Bypass -File .\tools\preview_menu.ps1
@@ -16,7 +22,7 @@ pwsh -NoProfile -ExecutionPolicy Bypass -File .\tools\preview_menu.ps1
 
 The script performs three steps:
 
-1. Validates the menu configuration and requires exactly six items per page.
+1. Validates the low-level menu configuration and requires exactly six slots per page.
 2. Runs `generate_menu_assets.ps1` so the PNG layers match the selected config.
 3. Writes and opens `build/menu-preview/index.html` in the default browser.
 
@@ -52,7 +58,7 @@ pwsh -NoProfile -ExecutionPolicy Bypass -File .\tools\preview_menu.ps1 -NoOpen
 - Change the simulated map brightness or load a local screenshot to check contrast against a real scene.
 - Change the preview scale and toggle the generated cursor.
 
-The hit test uses the same logical values as the plugin: six item rows, one footer row, `CursorXLimit = 0.66`, and the current Previous/Next/Close horizontal ranges.
+The hit test uses the same logical values as the plugin: six physical item slots, disabled-slot filtering, one footer row, `CursorXLimit = 0.66`, and the current Previous/Next/Close horizontal ranges. Automatic final-page padding is invisible and has no hover or activation target.
 
 ## What Is Exact and What Is Simulated
 
@@ -83,7 +89,7 @@ The final resource and input-chain check should still be performed in game, but 
 
 ### The Preview Reports Missing Layers
 
-Run the script without `-SkipAssetGeneration`. If a named config is used, verify that every page has exactly six items and that generation completes successfully.
+Run the script without `-SkipAssetGeneration`. If a named low-level config is used, verify that every page has exactly six slots. With `menu_definition.json`, run `build_menu.ps1` and let it create the slots automatically.
 
 ### The Page Opens but Shows an Old Menu
 

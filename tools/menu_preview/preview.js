@@ -143,6 +143,10 @@
     return pages[state.pageIndex].items[itemIndex] || {};
   }
 
+  function enabledItems() {
+    return pages[state.pageIndex].items.map((item) => item.enabled !== false);
+  }
+
   function describeTarget() {
     if (!state.open) {
       return { kind: "CLOSED", title: "Menu closed", detail: "Use Reopen menu to continue" };
@@ -239,14 +243,26 @@
       constants.firstRowCenterY + (constants.cursorRowMin * constants.rowSpacing),
       constants.firstRowCenterY + (constants.cursorRowMax * constants.rowSpacing)
     );
-    state.hoverTarget = model.hitTest(state.cursorX, state.cursorY, state.pageIndex, pages.length);
+    state.hoverTarget = model.hitTest(
+      state.cursorX,
+      state.cursorY,
+      state.pageIndex,
+      pages.length,
+      enabledItems()
+    );
     activateButton.disabled = state.hoverTarget < 0;
     renderCursor();
     renderHover();
   }
 
   function recomputeHover() {
-    state.hoverTarget = model.hitTest(state.cursorX, state.cursorY, state.pageIndex, pages.length);
+    state.hoverTarget = model.hitTest(
+      state.cursorX,
+      state.cursorY,
+      state.pageIndex,
+      pages.length,
+      enabledItems()
+    );
     activateButton.disabled = !state.open || state.hoverTarget < 0;
     renderHover();
   }
@@ -256,11 +272,9 @@
     if (resetCursor) {
       state.cursorX = constants.canvasHalf;
       state.cursorY = constants.firstRowCenterY;
-      state.hoverTarget = 0;
       renderCursor();
-    } else {
-      recomputeHover();
     }
+    recomputeHover();
     renderPage();
   }
 

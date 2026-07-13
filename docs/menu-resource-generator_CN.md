@@ -2,7 +2,7 @@
 
 [English](menu-resource-generator.md)
 
-本文说明 `menu_config.json` 如何生成 PNG、MKS、VTEX 和 VPCF，以及 ScreenLocked 菜单的粒子拓扑。只想修改文案、样式、页面和 item 的开发者，应先阅读 [菜单客制化教程](menu-customization-guide_CN.md)。使用 [离线菜单预览](menu-preview_CN.md) 可以不启动 CS2 直接检查生成 layer。玩家运行时仍统一通过聊天命令 `!pmenu` 打开菜单。
+本文说明生成后的 `menu_config.json` 如何产生 PNG、MKS、VTEX、VPCF，并介绍 ScreenLocked 粒子拓扑。普通开发者应从 `menu_definition.json` 和[菜单客制化教程](menu-customization-guide_CN.md)开始；本文面向高级资源开发。玩家仍统一使用 `!pmenu` 打开运行时菜单。
 
 ## 为什么最终使用 PNG
 
@@ -14,7 +14,15 @@ JSON 菜单数据/样式 -> PowerShell + System.Drawing 绘制 PNG -> VTEX -> �
 
 SVG 适合保留图标或矢量装饰的源稿，但最终仍应转换为 PNG layer。不要把手工修改后的 PNG 当成唯一源文件。
 
-## 生成入口
+## Authoring 与生成入口
+
+普通开发使用以下命令，把扁平菜单定义转换为分页、隐藏禁用补位、稳定 action ID、`menu_config.json`、action-case stub、资源和离线预览：
+
+```powershell
+pwsh -NoProfile -ExecutionPolicy Bypass -File .\tools\build_menu.ps1
+```
+
+底层资源生成器接收完整的 `menu_config.json` 格式。
 
 默认配置是仓库根目录的 `menu_config.json`。
 
@@ -58,7 +66,7 @@ pwsh -NoProfile -ExecutionPolicy Bypass -File .\tools\generate_menu_assets.ps1 -
   "pages": [
     {
       "items": [
-        { "number": "1", "title": "Inventory", "subtitle": "Browse player items", "accent": "#E4AE39" },
+        { "id": "inventory", "number": "1", "title": "Inventory", "subtitle": "Browse player items", "accent": "#E4AE39", "enabled": true },
         { "number": "2", "title": "Loadout", "subtitle": "Equip saved presets", "accent": "#E4AE39" },
         { "number": "3", "title": "Market", "subtitle": "Open trade actions", "accent": "#E4AE39" },
         { "number": "4", "title": "Craft", "subtitle": "Combine materials", "accent": "#E4AE39" },
@@ -75,11 +83,13 @@ pwsh -NoProfile -ExecutionPolicy Bypass -File .\tools\generate_menu_assets.ps1 -
 - `title`、`eyebrow`、`hint`、`footer`、`closeGlyph`：菜单公共文字。
 - `style`：外框、行背景、强调色和可选背景纹理。
 - `pages`：页面数组；总页数始终由 `pages.length` 推导。
+- `id`：运行时业务路由键。
 - `number`、`title`、`subtitle`、`accent`：一个 item 的显示内容。
+- `enabled`：禁用槽位生成透明 layer，且不能被命中；通常只由工具作为最后一页补位生成。
 
-当前插件和粒子拓扑要求 `itemsPerPage` 必须为 `6`，每页也必须正好包含 6 个 item。生成器支持 1–64 页并会快速拒绝无效配置。Previous、Next 和 Close 是独立的底部操作，不占 item 行。为兼容早期配置，顶层 `items` 数组仍可作为单页输入。
+粒子拓扑要求 `itemsPerPage` 必须为 `6`，底层配置每页必须正好有 6 个槽位。`build_menu.ps1` 会对扁平列表自动分页并添加透明禁用槽，因此普通开发者无需处理该限制。生成器支持 1–64 页。Previous、Next、Close 不占 item 行；顶层 legacy `items` 数组仍可作为单页输入。
 
-`menu_config.json` 负责生成画面，并随默认项目发布供插件读取 item `title`。菜单位置、光标、World 命中和网络阈值属于 SwiftlyS2 的运行时 `config.jsonc`。业务动作不在 JSON 中，当前需要在插件 `SelectItem` 中实现。
+`menu_config.json` 负责生成画面并随插件发布，运行时读取 item 的 `id`、`title` 和 `enabled` 状态。菜单位置、光标、World 命中和网络阈值属于 SwiftlyS2 的运行时 `config.jsonc`；业务行为在 `src/MenuActions.cs` 中实现。
 
 ## 样式字段说明
 
@@ -133,7 +143,7 @@ overlay renderer 必须保留 `m_bOnlyRenderInEffecsGameOverlay`、`m_flMinSize`
 
 维护入口分为三层：
 
-1. 菜单数据和样式：修改 JSON。换文案、换 item、加页面都在这一层。
+1. 菜单数据和样式：通常修改 `menu_definition.json` 并运行 `build_menu.ps1`；只有高级控制才直接编辑完整 `menu_config.json`。
 2. 粒子行为变体：增加小型 `*.vpcf.fragment`，并在 `New-MenuParticleDefinition` 中组合。
 3. 渲染器拓扑：只有底层 sprite renderer 结构变化时才修改 `sprite.vpcf.tmpl`。
 

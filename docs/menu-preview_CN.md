@@ -8,7 +8,13 @@
 
 ## 启动预览
 
-在仓库根目录执行：
+使用普通“标题 + 选项”流程时，直接运行 authoring 工具，它会一次生成 `menu_config.json`、资源和预览：
+
+```powershell
+pwsh -NoProfile -ExecutionPolicy Bypass -File .\tools\build_menu.ps1
+```
+
+如果要预览已经生成或手工维护的完整配置，则执行：
 
 ```powershell
 pwsh -NoProfile -ExecutionPolicy Bypass -File .\tools\preview_menu.ps1
@@ -16,7 +22,7 @@ pwsh -NoProfile -ExecutionPolicy Bypass -File .\tools\preview_menu.ps1
 
 脚本会完成三件事：
 
-1. 校验菜单配置，并要求每页正好有六个 item。
+1. 校验底层菜单配置，并要求每页正好有六个槽位。
 2. 执行 `generate_menu_assets.ps1`，确保 PNG layer 与所选配置一致。
 3. 生成 `build/menu-preview/index.html`，并使用默认浏览器打开。
 
@@ -52,7 +58,7 @@ pwsh -NoProfile -ExecutionPolicy Bypass -File .\tools\preview_menu.ps1 -NoOpen
 - 切换模拟地图的明暗背景，或载入本地截图检查真实场景对比度。
 - 调节预览缩放，并显示或隐藏生成 cursor。
 
-命中测试使用与插件相同的逻辑值：六个 item 行、一个 footer 行、`CursorXLimit = 0.66`，以及当前 Previous/Next/Close 水平范围。
+命中测试使用与插件相同的逻辑值：六个物理 item 槽、禁用槽过滤、一个 footer 行、`CursorXLimit = 0.66`，以及当前 Previous/Next/Close 水平范围。自动补充的最后一页空槽不可见，也没有 hover/激活目标。
 
 ## 哪些效果完全一致，哪些属于模拟
 
@@ -83,7 +89,7 @@ pwsh -NoProfile -ExecutionPolicy Bypass -File .\tools\preview_menu.ps1 -NoOpen
 
 ### 提示缺少 layer
 
-不要使用 `-SkipAssetGeneration`，重新运行脚本。如果使用命名配置，确认每页正好有六个 item，并检查生成过程是否成功。
+不要使用 `-SkipAssetGeneration`，重新运行脚本。如果使用底层命名配置，确认每页正好有六个槽位；如果使用 `menu_definition.json`，运行 `build_menu.ps1` 让工具自动补齐。
 
 ### 页面打开后仍显示旧菜单
 

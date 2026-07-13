@@ -2,321 +2,219 @@
 
 [Chinese](menu-customization-guide_CN.md)
 
-This guide uses the current `!pmenu` ScreenLocked menu to explain how to change content and appearance, add pages, replace items, connect business actions, tune the cursor, and generate and deploy resources.
+This guide covers the shortest path for turning the current `!pmenu` example into an application menu. For ordinary work, a developer provides the menu title and options, implements the option handlers, and leaves pagination and Source 2 resources to the tools.
 
-## Understand the Four Responsibility Layers
+## The Three Files Most Developers Need
 
-| Layer | Responsibility | Main files |
-| --- | --- | --- |
-| Menu content | Titles, hints, pages, item text, and colors | `menu_config.json` |
-| Runtime interaction | Menu position/scale, cursor sensitivity, W/S, and network thresholds | SwiftlyS2 plugin `config.jsonc` |
-| Business actions | What happens after an item is selected | `src/SwiftParticleMenuDemoPlugin.cs` |
-| Source 2 resources | PNG rendering and MKS/VTEX/VPCF structure | `tools/generate_menu_assets.ps1`, `tools/templates` |
+| File | Purpose |
+| --- | --- |
+| `menu_definition.json` | Author-friendly title and flat option list |
+| `src/MenuActions.cs` | Application behavior after an option is selected |
+| SwiftlyS2 `config.jsonc` | Optional runtime layout and cursor tuning |
 
-For ordinary customization, edit JSON and application C# only. `resources_src` contains generated output and should not be edited manually. Changing text, items, or pages does not require VPCF edits.
+`menu_config.json`, PNG, MKS, VTEX, and VPCF files are generated or advanced implementation details. Do not edit files under `resources_src` for normal menu customization.
 
-## 1. Change Shared Content and Style
+## 1. Define the Menu
 
-Open `menu_config.json` at the repository root:
+The minimum definition is:
+
+```json
+{
+  "title": "My Server Menu",
+  "options": [
+    "Inventory",
+    "Loadout",
+    "Market",
+    "Settings",
+    "Help",
+    "About"
+  ]
+}
+```
+
+The list is flat. It may contain any number from 1 to 384; the author does not create pages or placeholders.
+
+The included `menu_definition.schema.json` provides validation and autocomplete in editors that support JSON Schema.
+
+For each string option, the tool derives an action ID such as `Inventory` → `inventory` and `Trade Offers` → `trade_offers`. When an ID must remain unchanged after renaming the visible title, use the optional object form:
+
+```json
+{
+  "id": "inventory.open",
+  "title": "Player Inventory",
+  "subtitle": "Browse player items",
+  "accent": "#65B8FF"
+}
+```
+
+Only `title` is required in an object. `id`, `subtitle`, and `accent` are optional. Explicit IDs must start with a letter, may contain letters, digits, `.`, `_`, or `-`, and must be unique.
+
+Optional menu-wide fields include:
 
 ```json
 {
   "title": "My Server Menu",
   "eyebrow": "MY SERVER",
-  "closeGlyph": "X",
   "hint": "MOUSE AIM   E SELECT   R / ESC CLOSE",
   "footer": "MY COMMUNITY",
-  "itemsPerPage": 6,
-  "style": {
-    "panelTopAlpha": 248,
-    "panelBottomAlpha": 245,
-    "panelTopColor": "#343532",
-    "panelBottomColor": "#282927",
-    "panelShadowAlpha": 0,
-    "panelLeftAccentWidth": 5,
-    "rowBackgroundAlpha": 30,
-    "rowBackgroundColor": "#F1EEE7",
-    "backgroundTextureOpacity": 0.0,
-    "backgroundTextureTileSize": 576,
-    "backgroundTextureTint": "#D6D0C4"
-  }
+  "closeGlyph": "X",
+  "accent": "#E4AE39",
+  "options": ["Inventory", "Settings"]
 }
 ```
 
-Common fields:
+## 2. Generate and Preview
 
-- `title`: main heading.
-- `eyebrow`: small text above the heading.
-- `hint`: input instructions. Keep this synchronized with any server-specific key convention.
-- `footer`: footer branding.
-- `panelTopColor` and `rowBackgroundColor`: shell and item background colors.
-- `panelLeftAccentWidth`: width of the left accent rail.
-- `backgroundTextureOpacity`: opacity of the optional dot texture; `0` is the clearest default.
+Run one command from the repository root:
 
-Colors use `#RRGGBB`, and alpha values use `0–255`. Text and colors are baked into PNG/VTEX resources, so changing them requires resource regeneration and deployment. Reloading only the plugin does not update compiled textures.
-
-## 2. Change or Add an Item
-
-Each item has this shape:
-
-```json
-{
-  "number": "1",
-  "title": "Inventory",
-  "subtitle": "Browse player items",
-  "accent": "#E4AE39"
-}
+```powershell
+pwsh -NoProfile -ExecutionPolicy Bypass -File .\tools\build_menu.ps1
 ```
 
-- `number`: display text only; it is not a business route.
-- `title`: visible title. The current runtime also reads this field as the selection-feedback label.
-- `subtitle`: supporting text used only when generating the image.
-- `accent`: row accent color.
+It performs all authoring boilerplate:
 
-Every page must currently contain exactly six items. Put a seventh feature on a new page. Do not change `itemsPerPage` to seven: the generator rejects it, and the plugin falls back to built-in pages when the runtime menu configuration is invalid.
+1. Validates `menu_definition.json`.
+2. Splits the flat options into six-row pages.
+3. Adds invisible disabled slots to an incomplete final page.
+4. Writes the runtime/resource input `menu_config.json`.
+5. Writes ready-to-paste action cases to `build/menu-authoring/MenuActions.generated.cs.txt`.
+6. Regenerates the PNG layers and opens the offline interactive preview.
 
-If a page currently needs only four features, retain all six slots. Use placeholders such as `Coming Soon` and return an explicit unavailable message from the action dispatcher instead of deleting two rows.
+Use `-NoOpen` in automation to generate the preview without launching a browser, or `-NoPreview` when only `menu_config.json` and the action stub are needed. Custom paths are available through `-DefinitionPath`, `-OutputPath`, and `-ActionStubPath`.
 
-## 3. Add a Page
+The six-row shape remains an internal particle-layout constraint. Disabled padding is not drawn and cannot be hovered, selected, or reached with W/S navigation.
 
-Append another object containing exactly six items to the `pages` array:
+## 3. Implement Option Handlers
 
-```json
-{
-  "pages": [
-    {
-      "items": [
-        { "number": "1", "title": "Inventory", "subtitle": "Browse items", "accent": "#E4AE39" },
-        { "number": "2", "title": "Loadout", "subtitle": "Equip presets", "accent": "#E4AE39" },
-        { "number": "3", "title": "Market", "subtitle": "Open market", "accent": "#E4AE39" },
-        { "number": "4", "title": "Craft", "subtitle": "Combine materials", "accent": "#E4AE39" },
-        { "number": "5", "title": "Settings", "subtitle": "Tune options", "accent": "#E4AE39" },
-        { "number": "6", "title": "Help", "subtitle": "View guidance", "accent": "#E4AE39" }
-      ]
-    },
-    {
-      "items": [
-        { "number": "1", "title": "Profile", "subtitle": "View profile", "accent": "#65B8FF" },
-        { "number": "2", "title": "Collection", "subtitle": "Saved collection", "accent": "#65B8FF" },
-        { "number": "3", "title": "Favorites", "subtitle": "Favorite items", "accent": "#65B8FF" },
-        { "number": "4", "title": "Offers", "subtitle": "Active offers", "accent": "#65B8FF" },
-        { "number": "5", "title": "History", "subtitle": "Recent activity", "accent": "#65B8FF" },
-        { "number": "6", "title": "About", "subtitle": "Plugin information", "accent": "#65B8FF" }
-      ]
-    }
-  ]
-}
-```
-
-Do not add a `totalPages` field. The generator derives it from `pages.length` and generates the correct Previous/Next enabled state. The current maximum is 64 pages.
-
-## 4. Connect Real Functionality to an Item
-
-Changing JSON does not automatically open an inventory, market, or settings service. The default `SelectItem` behavior is:
-
-1. Read `(PageIndex, item index)` and `title`.
-2. Play the selection sound.
-3. Report the selection in player chat.
-4. Close the menu.
-
-Find `SelectItem` in `src/SwiftParticleMenuDemoPlugin.cs` and dispatch application logic by page and item index. Indices are zero-based:
+Edit only `HandleMenuAction` in `src/MenuActions.cs`:
 
 ```csharp
-private void ExecuteMenuAction(IPlayer player, int pageIndex, int itemIndex)
+private void HandleMenuAction(IPlayer player, MenuActionContext action)
 {
-    switch ((pageIndex, itemIndex))
+    switch (action.Id)
     {
-        case (0, 0):
+        case "inventory.open":
             player.SendChat("[Menu] Opening inventory...");
-            // Call the inventory service.
+            OpenInventory(player);
             break;
-        case (0, 1):
-            player.SendChat("[Menu] Opening loadout...");
-            // Call the loadout service.
+
+        case "settings":
+            OpenSettings(player);
             break;
-        case (1, 0):
-            player.SendChat("[Menu] Opening profile...");
-            // Call the player-profile service.
-            break;
+
         default:
-            player.SendChat("[Menu] This action is not implemented yet.");
+            player.SendChat($"[Menu] No handler for '{action.Id}'.");
             break;
     }
 }
 ```
 
-After `SelectItem` obtains a valid `player`, call:
+The generated action-case file can be pasted into this method and then filled in. `MenuActionContext` supplies:
 
-```csharp
-ExecuteMenuAction(player, session.PageIndex, index);
-```
+| Property | Meaning |
+| --- | --- |
+| `Id` | Stable business routing key |
+| `Label` | Current visible title |
+| `PageIndex` | Zero-based generated page index |
+| `ItemIndex` | Zero-based slot index on that page |
+| `Source` | Input source such as mouse/button |
 
-If the action should close the menu, retain the final `session.Closing = true` and `CloseSession(...)` calls. If it should keep the menu open, enter a custom subflow, or wait asynchronously, adjust the session lifecycle so the menu is not destroyed first.
+Route by `Id`, not page and index. Reordering options then does not change behavior. The menu closes after the handler returns. Handler exceptions are logged and reported to the player instead of escaping the selection event.
 
-### Recommended Production Extension: Stable Action IDs
+## 4. Optional Styling
 
-Dispatching by `(pageIndex, itemIndex)` works with the current code, but reordering items changes business meaning. For long-term maintenance, add a stable field to each JSON item:
+Most projects should begin with the defaults. If needed, add a `style` object to `menu_definition.json`:
 
 ```json
-{
-  "id": "inventory.open",
-  "number": "1",
-  "title": "Inventory",
-  "subtitle": "Browse player items",
-  "accent": "#E4AE39"
+"style": {
+  "panelTopAlpha": 248,
+  "panelTopColor": "#343532",
+  "panelLeftAccentWidth": 5,
+  "rowBackgroundAlpha": 30,
+  "rowBackgroundColor": "#F1EEE7",
+  "backgroundTextureOpacity": 0.0,
+  "backgroundTextureTileSize": 576,
+  "backgroundTextureTint": "#D6D0C4"
 }
 ```
 
-The current loader does not read `id`. Adopting this design requires extending the `MenuPage`/item model, `TryReadMenuPage`, and `SelectItem`, then dispatching by ID. Adding the JSON field alone has no runtime effect.
+Colors use `#RRGGBB`; alpha values use `0–255`. Re-run `build_menu.ps1` after changing baked text or style.
 
-## 5. Tune Menu Position, Scale, and Cursor
+Advanced authors may edit the generated `menu_config.json` directly and run `tools/preview_menu.ps1` or `tools/generate_menu_assets.ps1`. Do not alternate between that advanced path and `build_menu.ps1`, because the authoring tool intentionally replaces `menu_config.json` from the simpler definition.
 
-After the plugin has run once, SwiftlyS2 creates `config.jsonc`. The server log entry `Particle menu config loaded from ...` reports its exact path.
+## 5. Cursor and Layout Tuning
 
-### Cursor Sensitivity
+SwiftlyS2 creates the plugin `config.jsonc` on first load. The server log reports its exact path.
 
 ```jsonc
 {
   "ParticleMenu": {
     "Hud": {
+      "PanelScale": 0.44,
+      "PanelY": 0.10,
       "CursorSensitivityX": 0.042,
       "CursorRowsPerPitchDegree": 0.20,
       "CursorXLimit": 0.66
+    },
+    "Input": {
+      "EnableWsNavigation": false
     }
   }
 }
 ```
 
-- Horizontal movement too slow: increase `CursorSensitivityX`, for example from `0.042` to `0.055`.
-- Horizontal movement too fast: decrease `CursorSensitivityX`.
-- Vertical row movement too slow: increase `CursorRowsPerPitchDegree`, for example from `0.20` to `0.24`.
-- Vertical movement too sensitive: decrease `CursorRowsPerPitchDegree`.
-- Cannot reach the side buttons: check `CursorXLimit`; it controls travel range, not speed.
+- Increase `CursorSensitivityX` for faster horizontal movement; decrease it for slower movement.
+- Increase `CursorRowsPerPitchDegree` to cross rows faster vertically.
+- `CursorXLimit` changes horizontal travel range, not sensitivity.
+- `PanelScale` and `PanelY` change size and vertical position.
 
-Valid ranges are `CursorSensitivityX 0.001–0.25`, `CursorRowsPerPitchDegree 0.01–1.0`, and `CursorXLimit 0.05–2.0`. Values are automatically clamped.
+Sensitivity and range hot-reload. Close and reopen `!pmenu` after changing layout values so the session uses a fresh layout snapshot.
 
-Adjust one value at a time by roughly 10%–25%. Sensitivity and range hot-reload and apply to an already open menu on the next tick.
+## 6. Build and Deploy
 
-### HUD Layout
-
-| Field | Purpose |
-| --- | --- |
-| `PanelScale` | Overall composite-menu scale |
-| `PanelY` | Overall composite-menu vertical position |
-| `ItemX` | Menu/cursor initial horizontal position |
-| `ItemScale` | Legacy/fallback item scale |
-| `HighlightScale` | Legacy/fallback highlight scale |
-| `ItemSpacing` | Legacy/fallback item spacing |
-| `HighlightYOffset` | Legacy/fallback highlight Y offset |
-
-HUD layout and World settings are captured as a session snapshot when the menu opens. After saving these settings, close the menu and enter `!pmenu` again to apply them completely.
-
-### W/S Navigation
-
-```jsonc
-"Input": {
-  "EnableWsNavigation": true
-}
-```
-
-The default is `false`. When enabled, W/S moves between item rows and player movement is frozen while the menu is open so navigation input does not also move the character. Mouse cursor navigation remains the recommended primary interaction.
-
-## 6. Generate, Build, and Deploy
-
-### Recommended: Modify the Default Menu
-
-Save the version being shipped as the root `menu_config.json`, then run:
+After previewing and implementing handlers:
 
 ```powershell
 pwsh -NoProfile -ExecutionPolicy Bypass -File .\build_and_deploy.ps1
 ```
 
-This publishes the plugin, generates and compiles resources, creates the local VPK, copies it to the dedicated server, and installs both SearchPaths.
+This publishes the plugin, generates and compiles Source 2 resources, builds the local VPK, copies it to the dedicated server, and installs the configured SearchPaths.
 
-Generate files only for inspection:
+Restart the client and dedicated server when their VPK or `gameinfo.gi` changed. Both sides must use the same resources. Then join alive and validate with `!pmenu`.
 
-```powershell
-pwsh -NoProfile -ExecutionPolicy Bypass -File .\tools\generate_menu_assets.ps1
-```
+The plugin reads deployed `menu_config.json` on load, not by hot reload. Reload the plugin or restart the server after replacing it.
 
-Generate the same resources and inspect them in the interactive offline preview:
+## Advanced Boundary: Multiple Independent Menus
 
-```powershell
-pwsh -NoProfile -ExecutionPolicy Bypass -File .\tools\preview_menu.ps1
-```
+The authoring tool creates one pageable menu in the existing `particles/swift_particle_menu` namespace. Replacing the menu behind `!pmenu` is supported directly.
 
-See [Offline Menu Preview](menu-preview.md) for named configurations, controls, and accuracy limits.
+Running several independent menus at the same time requires separate resource namespaces, root-particle constants, precache entries, and command routing. Copying `menu_definition.json` alone is not sufficient because the generated resources would otherwise overwrite each other.
 
-Compile Source 2 resources only:
+## Validation Checklist
 
-```powershell
-pwsh -NoProfile -ExecutionPolicy Bypass -File .\tools\build_source2_assets.ps1
-```
-
-### Named Menu Configurations
-
-Multiple design files can be retained:
-
-```powershell
-pwsh -NoProfile -ExecutionPolicy Bypass -File .\tools\generate_menu_assets.ps1 -ConfigPath .\menu_config.inventory.json
-```
-
-However, `-MenuConfigPath` currently controls only resource generation/compilation. `dotnet publish` still publishes the root `menu_config.json`. When releasing a named configuration, ensure the same file is installed as `menu_config.json` in the plugin publish/server directory, or the image text and runtime selection feedback can differ. The plugin reads this menu configuration only during load, so reload the plugin or restart the server after replacing it; unlike runtime `config.jsonc`, it is not hot-reloaded.
-
-The safest release workflow is to use named configurations during design, copy the chosen version to the root `menu_config.json`, and then run the complete deployment.
-
-## 7. Decide What “Another Menu” Means
-
-There are two distinct requirements:
-
-### Replace the Existing `!pmenu`
-
-Replace `menu_config.json`, update the `SelectItem` actions, and redeploy. Resources continue to use the `particles/swift_particle_menu` namespace.
-
-### Provide Multiple Independent Menus in One Plugin
-
-Copying JSON is not sufficient because generation would overwrite the same resource namespace. This requires further work:
-
-1. Give the new menu an independent material/particle resource prefix.
-2. Let the generator accept an output namespace or menu ID.
-3. Add the corresponding root-particle constant and precache entries to the plugin.
-4. Add a chat/application entry point and route it to the correct page and resource set.
-5. Give each menu its own action IDs or dispatcher.
-
-The current repository demonstrates one replaceable, pageable `!pmenu`; it is not a multi-namespace menu registry.
-
-## 8. Validation Checklist
-
-After deployment, verify that:
-
+- `tools/build_menu.ps1` reports the expected option, page, and hidden-padding counts.
+- The offline preview shows the correct text and no visible padding rows.
+- Every production option has a case in `src/MenuActions.cs`.
+- `dotnet build` completes without errors.
 - An alive player can open the menu with `!pmenu`.
-- `!pmenu` is not broadcast in public chat.
-- Every page contains exactly six items and Previous/Next states are correct.
-- The cursor can reach all six rows and Previous, Next, and Close.
-- `E` and `Mouse1` activate targets; `R` and `Esc` close the menu.
-- Visible item titles match server-side feedback labels.
-- Every implemented item executes the correct business action, and unimplemented items provide explicit feedback.
-- Only the player who opened the menu sees its particles.
-- Client and server use the same VPK and no stale resources remain after restart.
+- Reordering options does not change the action reached by an explicit ID.
+- Previous, Next, Close, `E`, `Mouse1`, `R`, and `Esc` behave correctly.
+- Client and server mount the same VPK.
 
 ## Troubleshooting
 
-### Input and Sounds Work, but the Menu Is Invisible
+### The generated handler ID changed after renaming an option
 
-Confirm that the client and server both install and mount the same override VPK, that the plugin precaches the referenced particles, and that VPCF overlay renderers retain their size fields. A server-side `Serialized nonresident asset` error usually means the server cannot resolve the material.
+String options derive IDs from their title. Convert that option to the object form and assign an explicit `id` before wiring long-lived behavior.
 
-### Text Changed, but the Game Still Shows the Old Version
+### Text changed in JSON but the game still shows old text
 
-Text is baked into PNG/VTEX resources. Regenerate, recompile, repack the VPK, and restart the client. Reloading only the C# plugin does not update textures.
+Text is baked into PNG/VTEX resources. Run `build_menu.ps1`, deploy again, and restart the client after replacing the VPK.
 
-### Selection Feedback Does Not Match the Image
+### Input and sounds work, but the menu is invisible
 
-The plugin reads `menu_config.json` from its deployment directory, while the image comes from the configuration passed to the generator. Ensure both are the same file, especially when using `-MenuConfigPath`.
+Confirm that client and server mount the same VPK and that the server can resolve all precached materials. `Serialized nonresident asset` usually indicates a missing server-side resource.
 
-### An Invalid Configuration Still Produces a Menu
+### Invalid configuration still opens a menu
 
-The plugin falls back to built-in pages when `menu_config.json` is missing or invalid. Check server warnings. Every page must contain exactly six items with non-empty `title` values.
-
-### Cursor Motion Is Noisy or Produces Too Many Network Updates
-
-Tune sensitivity first, then consider `Network.CursorXStep`, `CursorRowStep`, and `CursorSyncIntervalMs`. These are synchronization thresholds, not feel/sensitivity controls. Values that are too small increase updates; values that are too large make cursor motion appear stepped.
+The plugin falls back to built-in pages when deployed `menu_config.json` is missing or invalid. Check server warnings. Generated pages contain exactly six slots; enabled slots require a title, while disabled padding slots may be blank.

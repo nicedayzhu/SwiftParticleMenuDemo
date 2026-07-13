@@ -12,12 +12,12 @@ The recommended player entry point is the chat command:
 
 The player must be alive. After the menu opens, move the mouse to control the cursor, press `E` or `Mouse1` to activate the current target, and press `R` or `Esc` to close. Previous, Next, and Close are also selectable footer actions.
 
-> This repository is a menu framework and resource-pipeline example. Selecting an item currently reports its page, index, and title in chat and then closes the menu. Developers must connect their own application logic in `SelectItem`. See the [Menu Customization Guide](docs/menu-customization-guide.md) for the complete workflow.
+> This repository is a menu framework and resource-pipeline example. Most developers only need to edit `menu_definition.json` and implement business cases in `src/MenuActions.cs`; pagination and Source 2 resources are generated automatically. See the [Menu Customization Guide](docs/menu-customization-guide.md).
 
 ## Current Features
 
 - `!pmenu` opens a ScreenLocked particle HUD that follows the player's view. The plugin consumes the chat command, so it is not broadcast to other players.
-- Every page contains exactly six items. Previous, Next, and Close are separate footer actions. The generator supports 1–64 pages.
+- Developers provide a flat option list. The authoring tool automatically creates six-row pages and invisible disabled padding for the final page. Previous, Next, and Close are separate footer actions; up to 64 pages are supported.
 - Mouse/view movement drives a continuous cursor. `E` or `Mouse1` activates the target; `R` or `Esc` closes the menu.
 - Optional W/S navigation is disabled by default, so opening the menu does not freeze player movement.
 - Fixed, FollowPosition, and built-in-particle fallback modes are available for debugging input, entities, and resource installation.
@@ -58,9 +58,10 @@ Keep these responsibilities separate:
 
 | What to change | Where | Regeneration/deployment |
 | --- | --- | --- |
-| Titles, hints, colors, pages, and item text | `menu_config.json` | Regenerate and deploy resources; publish the same config for runtime item titles |
+| Menu title and flat option list | `menu_definition.json` | Run `tools/build_menu.ps1`; pages, padding, config, resources, and preview are generated |
+| Advanced baked appearance and generated pages | `menu_config.json` | Advanced path; regenerate and deploy resources |
 | Menu position/scale, cursor sensitivity, W/S, and network thresholds | SwiftlyS2 plugin `config.jsonc` | Hot-reloaded; some layout values require closing and reopening the menu |
-| What an item actually does | `SelectItem` in `src/SwiftParticleMenuDemoPlugin.cs` | Rebuild and redeploy the plugin |
+| What an item actually does | `HandleMenuAction` in `src/MenuActions.cs` | Rebuild and redeploy the plugin |
 | New particle behavior or renderer structure | `tools/templates` and the generator | Regenerate, compile, and deploy resources |
 
 Do not manually edit generated MKS, VTEX, or VPCF files under `resources_src` for ordinary item, page, text, or style changes. They are reproducible outputs, and no particle-template edit is required for those changes.
@@ -124,14 +125,16 @@ Start with these documents:
 - [Menu Resource Generator](docs/menu-resource-generator.md): PNG, MKS, VTEX, and VPCF generation rules and runtime topology.
 - [Source 2 Template Reference](tools/templates/README.md): needed only when adding particle behavior.
 
-The typical development flow is:
+The fastest development flow is:
 
 ```powershell
-# 1. Edit menu_config.json
-# 2. Connect real functionality in SelectItem
-# 3. Generate and deploy the plugin and resources
+# 1. Edit menu_definition.json: normally only title and options
+# 2. Generate pages/resources, an action-case stub, and open the preview
+pwsh -NoProfile -ExecutionPolicy Bypass -File .\tools\build_menu.ps1
+# 3. Implement cases in src/MenuActions.cs
+# 4. Generate and deploy the plugin and resources
 pwsh -NoProfile -ExecutionPolicy Bypass -File .\build_and_deploy.ps1
-# 4. Restart the required client/server processes and validate with !pmenu
+# 5. Restart the required client/server processes and validate with !pmenu
 ```
 
 ## Offline Preview
@@ -191,7 +194,7 @@ Restart the dedicated server after replacing the VPK or changing `gameinfo.gi`. 
 ## Current Boundaries
 
 - This is not real Panorama UI. There is no DOM or client-side layout engine; a server-side virtual cursor drives a particle.
-- Every page is fixed at six items. Put a seventh item on another page. Changing `itemsPerPage` requires coordinated particle-topology, layout, and hit-test changes.
-- `menu_config.json` currently has no business action/id. Runtime code reads only each item's `title` for selection feedback. Production projects should extend the model with stable IDs and dispatch actions by ID.
+- The runtime particle topology remains fixed at six slots per page, but `build_menu.ps1` hides this constraint by paginating and adding disabled transparent padding automatically.
+- Runtime actions use stable item IDs and dispatch through `src/MenuActions.cs`. String options receive derived IDs; use an explicit object `id` when a visible title may be renamed.
 - The current resource namespace represents one custom menu. A named config can replace that menu, but multiple independently addressable menus require separate resource namespaces, particle constants, precache entries, and command routing.
 - `resources_src` contains generated output; `tools/templates` is the source of truth for Source 2 text-resource structure.
