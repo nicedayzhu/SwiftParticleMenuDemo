@@ -239,6 +239,14 @@ pwsh -NoProfile -ExecutionPolicy Bypass -File .\build_and_deploy.ps1
 pwsh -NoProfile -ExecutionPolicy Bypass -File .\tools\generate_menu_assets.ps1
 ```
 
+生成相同资源并在交互式离线预览器中检查：
+
+```powershell
+pwsh -NoProfile -ExecutionPolicy Bypass -File .\tools\preview_menu.ps1
+```
+
+命名配置、操作和精度边界见 [离线菜单预览](menu-preview_CN.md)。
+
 只编译 Source 2 资源：
 
 ```powershell

@@ -2,7 +2,7 @@
 
 [Chinese](menu-resource-generator_CN.md)
 
-This document explains how `menu_config.json` generates PNG, MKS, VTEX, and VPCF resources and describes the ScreenLocked particle topology. Developers who only need to change text, style, pages, or items should begin with the [Menu Customization Guide](menu-customization-guide.md). Players still open the runtime menu with the `!pmenu` chat command.
+This document explains how `menu_config.json` generates PNG, MKS, VTEX, and VPCF resources and describes the ScreenLocked particle topology. Developers who only need to change text, style, pages, or items should begin with the [Menu Customization Guide](menu-customization-guide.md). Use the [Offline Menu Preview](menu-preview.md) to inspect the generated layers without CS2. Players still open the runtime menu with the `!pmenu` chat command.
 
 ## Why the Final Asset Is PNG
 

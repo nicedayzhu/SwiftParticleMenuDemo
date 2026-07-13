@@ -239,6 +239,14 @@ Generate files only for inspection:
 pwsh -NoProfile -ExecutionPolicy Bypass -File .\tools\generate_menu_assets.ps1
 ```
 
+Generate the same resources and inspect them in the interactive offline preview:
+
+```powershell
+pwsh -NoProfile -ExecutionPolicy Bypass -File .\tools\preview_menu.ps1
+```
+
+See [Offline Menu Preview](menu-preview.md) for named configurations, controls, and accuracy limits.
+
 Compile Source 2 resources only:
 
 ```powershell

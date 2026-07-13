@@ -1,0 +1,120 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Swift Particle Menu Preview</title>
+  <link rel="stylesheet" href="../../tools/menu_preview/preview.css">
+</head>
+<body>
+  <div class="app-shell" id="menu-preview" data-asset-root="{{ASSET_ROOT}}">
+    <header class="topbar">
+      <div>
+        <p class="eyebrow">SWIFT PARTICLE MENU</p>
+        <h1>Offline Preview</h1>
+      </div>
+      <div class="topbar-meta">
+        <span class="status-dot" aria-hidden="true"></span>
+        <span>{{CONFIG_NAME}}</span>
+      </div>
+    </header>
+
+    <main class="workspace">
+      <section class="preview-column" aria-labelledby="preview-heading">
+        <div class="section-heading">
+          <div>
+            <p class="eyebrow">GENERATED SOURCE 2 LAYERS</p>
+            <h2 id="preview-heading">ScreenLocked menu</h2>
+          </div>
+          <div class="preview-actions">
+            <button type="button" class="button button-secondary" id="reopen-button">Reopen menu</button>
+            <button type="button" class="button button-primary" id="activate-button">Activate target</button>
+          </div>
+        </div>
+
+        <div class="game-stage background-map" id="game-stage">
+          <div class="scene-vignette" aria-hidden="true"></div>
+          <div class="menu-frame" id="menu-frame" aria-label="Interactive particle menu preview">
+            <img class="menu-layer" id="shell-layer" alt="">
+            <img class="menu-layer effect-layer" id="item-highlight-layer" alt="">
+            <img class="menu-layer effect-layer" id="navigation-highlight-layer" alt="">
+            <img class="menu-layer" id="page-status-layer" alt="">
+            <img class="menu-layer" id="page-total-layer" alt="">
+            <div class="item-layers" id="item-layers" aria-hidden="true"></div>
+            <img class="menu-layer cursor-layer" id="cursor-layer" alt="">
+            <div class="closed-state" id="closed-state" hidden>
+              <p>Menu closed</p>
+              <button type="button" class="button button-primary" id="closed-reopen-button">Open !pmenu</button>
+            </div>
+          </div>
+          <div class="crosshair" aria-hidden="true"></div>
+        </div>
+
+        <div class="interaction-status" aria-live="polite">
+          <span class="status-label" id="target-kind">ITEM</span>
+          <strong id="target-title">Inventory</strong>
+          <span id="target-detail">Page 1 · Item 1</span>
+        </div>
+      </section>
+
+      <aside class="control-panel" aria-labelledby="controls-heading">
+        <div class="control-header">
+          <p class="eyebrow">PREVIEW CONTROLS</p>
+          <h2 id="controls-heading">Display and interaction</h2>
+        </div>
+
+        <section class="control-group" aria-labelledby="page-heading">
+          <div class="control-title-row">
+            <h3 id="page-heading">Page</h3>
+            <output id="page-output">1 / 2</output>
+          </div>
+          <div class="button-row">
+            <button type="button" class="button button-secondary" id="previous-page">Previous</button>
+            <button type="button" class="button button-secondary" id="next-page">Next</button>
+          </div>
+        </section>
+
+        <section class="control-group" aria-labelledby="environment-heading">
+          <h3 id="environment-heading">Environment</h3>
+          <label class="field-label" for="background-select">Backdrop</label>
+          <select id="background-select">
+            <option value="map">Map-like scene</option>
+            <option value="bright">Bright scene</option>
+            <option value="dark">Dark scene</option>
+            <option value="flat">Neutral gray</option>
+          </select>
+          <label class="file-label" for="background-file">Use a screenshot</label>
+          <input type="file" id="background-file" accept="image/png,image/jpeg,image/webp">
+        </section>
+
+        <section class="control-group" aria-labelledby="scale-heading">
+          <div class="control-title-row">
+            <h3 id="scale-heading">Menu scale</h3>
+            <output id="scale-output" for="scale-range">88%</output>
+          </div>
+          <input type="range" id="scale-range" min="58" max="100" value="88" step="1">
+          <label class="check-row" for="cursor-toggle">
+            <input type="checkbox" id="cursor-toggle" checked>
+            <span>Show generated cursor</span>
+          </label>
+        </section>
+
+        <section class="control-group compact" aria-labelledby="keys-heading">
+          <h3 id="keys-heading">Controls</h3>
+          <dl class="key-list">
+            <div><dt>Move mouse</dt><dd>Hover target</dd></div>
+            <div><dt>Click / E / Enter</dt><dd>Activate</dd></div>
+            <div><dt>R / Esc</dt><dd>Close menu</dd></div>
+          </dl>
+        </section>
+
+        <p class="asset-message" id="asset-message" role="status">All generated layers loaded.</p>
+      </aside>
+    </main>
+  </div>
+
+  <script id="menu-config" type="application/json">{{MENU_CONFIG_JSON}}</script>
+  <script src="../../tools/menu_preview/preview_model.js"></script>
+  <script src="../../tools/menu_preview/preview.js"></script>
+</body>
+</html>

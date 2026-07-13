@@ -2,7 +2,7 @@
 
 [English](menu-resource-generator.md)
 
-本文说明 `menu_config.json` 如何生成 PNG、MKS、VTEX 和 VPCF，以及 ScreenLocked 菜单的粒子拓扑。只想修改文案、样式、页面和 item 的开发者，应先阅读 [菜单客制化教程](menu-customization-guide_CN.md)。玩家运行时仍统一通过聊天命令 `!pmenu` 打开菜单。
+本文说明 `menu_config.json` 如何生成 PNG、MKS、VTEX 和 VPCF，以及 ScreenLocked 菜单的粒子拓扑。只想修改文案、样式、页面和 item 的开发者，应先阅读 [菜单客制化教程](menu-customization-guide_CN.md)。使用 [离线菜单预览](menu-preview_CN.md) 可以不启动 CS2 直接检查生成 layer。玩家运行时仍统一通过聊天命令 `!pmenu` 打开菜单。
 
 ## 为什么最终使用 PNG
 

@@ -120,6 +120,7 @@ Sensitivity, range, input, and network values apply to open menus on the next ti
 Start with these documents:
 
 - [Menu Customization Guide](docs/menu-customization-guide.md): change content/style, add pages, implement actions, tune the cursor, and deploy.
+- [Offline Menu Preview](docs/menu-preview.md): inspect the generated menu, pagination, hover, cursor, and contrast without starting CS2.
 - [Menu Resource Generator](docs/menu-resource-generator.md): PNG, MKS, VTEX, and VPCF generation rules and runtime topology.
 - [Source 2 Template Reference](tools/templates/README.md): needed only when adding particle behavior.
 
@@ -132,6 +133,16 @@ The typical development flow is:
 pwsh -NoProfile -ExecutionPolicy Bypass -File .\build_and_deploy.ps1
 # 4. Restart the required client/server processes and validate with !pmenu
 ```
+
+## Offline Preview
+
+Generate the current assets and open an interactive browser preview without entering a server:
+
+```powershell
+pwsh -NoProfile -ExecutionPolicy Bypass -File .\tools\preview_menu.ps1
+```
+
+The preview composes the actual generated PNG layers, supports mouse hover, selection, Previous/Next/Close, scale adjustment, and custom screenshot backgrounds. It writes `build/menu-preview/index.html`; no local web server or network connection is required. See [Offline Menu Preview](docs/menu-preview.md) for options and accuracy limits.
 
 ## Generate or Compile Resources Only
 

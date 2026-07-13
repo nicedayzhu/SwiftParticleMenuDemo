@@ -120,6 +120,7 @@ ScreenLocked 模式只创建一个网络根粒子。根粒子直接挂载静态�
 开发者从这里开始：
 
 - [菜单客制化教程](docs/menu-customization-guide_CN.md)：改文案/样式、增加页面、接入 item 动作、调光标、生成和部署。
+- [离线菜单预览](docs/menu-preview_CN.md)：不启动 CS2，直接检查生成菜单、分页、hover、cursor 和场景对比度。
 - [菜单资源生成器](docs/menu-resource-generator_CN.md)：PNG、MKS、VTEX、VPCF 的生成规则和运行时拓扑。
 - [Source 2 模板说明](tools/templates/README_CN.md)：只有增加粒子行为时才需要阅读。
 
@@ -132,6 +133,16 @@ ScreenLocked 模式只创建一个网络根粒子。根粒子直接挂载静态�
 pwsh -NoProfile -ExecutionPolicy Bypass -File .\build_and_deploy.ps1
 # 4. 重启需要重启的客户端/服务端后，在聊天框输入 !pmenu 验证
 ```
+
+## 离线预览
+
+不进服务器，直接生成当前资源并打开交互式浏览器预览：
+
+```powershell
+pwsh -NoProfile -ExecutionPolicy Bypass -File .\tools\preview_menu.ps1
+```
+
+预览器组合真实生成 PNG layer，支持鼠标 hover、选择、Previous/Next/Close、缩放调节和自定义游戏截图背景。输出为 `build/menu-preview/index.html`，不需要本地 Web server 或网络连接。参数和精度边界见 [离线菜单预览](docs/menu-preview_CN.md)。
 
 ## 只生成或编译资源
 
