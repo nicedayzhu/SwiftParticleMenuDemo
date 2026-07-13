@@ -1,0 +1,3 @@
+		{
+			m_ChildRef = resource:"particles/swift_particle_menu/{{CHILD_RESOURCE}}"
+		},

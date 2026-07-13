@@ -27,6 +27,7 @@ if ($PSVersionTable.PSEdition -ne "Core" -or $PSVersionTable.PSVersion.Major -lt
 Add-Type -AssemblyName System.Drawing
 
 New-Item -ItemType Directory -Force -Path $OutputDir | Out-Null
+$TemplateRoot = Join-Path $PSScriptRoot "templates"
 
 function Get-JsonValue {
     param(
@@ -115,6 +116,36 @@ function Read-MenuConfig {
     return $raw | ConvertFrom-Json
 }
 
+function Expand-MenuTemplate {
+    param(
+        [Parameter(Mandatory)]
+        [string]$RelativePath,
+        [hashtable]$Values = @{}
+    )
+
+    $templatePath = Join-Path $TemplateRoot $RelativePath
+    if (!(Test-Path -LiteralPath $templatePath)) {
+        throw "Menu asset template not found: $templatePath"
+    }
+
+    $content = [System.IO.File]::ReadAllText($templatePath)
+    foreach ($entry in $Values.GetEnumerator()) {
+        $content = $content.Replace("{{$($entry.Key)}}", [string]$entry.Value)
+    }
+
+    $unresolved = [regex]::Match($content, '\{\{[A-Z0-9_]+\}\}')
+    if ($unresolved.Success) {
+        throw "Template '$RelativePath' has unresolved placeholder $($unresolved.Value)."
+    }
+
+    # Generated Source 2 text files historically use the host PowerShell line
+    # ending and have no terminal newline. Template checkout EOL settings must
+    # therefore not leak into generated resources.
+    $content = $content.Replace("`r`n", "`n").Replace("`r", "`n")
+    $content = $content.Replace("`n", [System.Environment]::NewLine)
+    return $content.TrimEnd("`r", "`n")
+}
+
 function Remove-TrailingWhitespace {
     param([string]$Content)
 
@@ -125,26 +156,46 @@ function Remove-TrailingWhitespace {
         [System.Text.RegularExpressions.RegexOptions]::Multiline)
 }
 
-function Remove-MenuLifecycleBlockTrailingWhitespace {
-    param([string]$Content)
+function Expand-MenuSpriteParticle {
+    param(
+        [Parameter(Mandatory)]
+        [string]$TextureResource,
+        [string]$VisibilityOperator = "",
+        [hashtable]$RendererOverrides = @{}
+    )
 
-    $controlPointIndex = $Content.IndexOf("m_nControlPoint = 17", [System.StringComparison]::Ordinal)
-    if ($controlPointIndex -lt 0) {
-        return $Content
+    # These defaults describe the normal page/item/status sprite. Specialized
+    # particles override only the renderer fields that differ, so every menu
+    # particle still comes from one verified VPCF skeleton.
+    $values = @{
+        TEXTURE_RESOURCE = $TextureResource
+        VISIBILITY_OPERATOR = ""
+        CENTER_Y_MAP_TYPE = "PF_MAP_TYPE_DIRECT"
+        CENTER_Y_CONTROL_POINT = "33"
+        CENTER_Y_VECTOR_COMPONENT = "1"
+        CENTER_Y_INPUT0 = "0.000000"
+        CENTER_Y_INPUT1 = "1.000000"
+        CENTER_Y_OUTPUT0 = "0.000000"
+        CENTER_Y_OUTPUT1 = "1.000000"
+        CENTER_X_CONTROL_POINT = "33"
+        CENTER_X_VECTOR_COMPONENT = "0"
     }
 
-    $blockStart = $Content.LastIndexOf("`n`t`t{", $controlPointIndex, [System.StringComparison]::Ordinal)
-    $overlayMarker = "m_bOnlyRenderInEffecsGameOverlay = true"
-    $overlayIndex = $Content.IndexOf($overlayMarker, $controlPointIndex, [System.StringComparison]::Ordinal)
-    if ($blockStart -lt 0 -or $overlayIndex -lt 0) {
-        return $Content
+    foreach ($entry in $RendererOverrides.GetEnumerator()) {
+        if (!$values.ContainsKey($entry.Key)) {
+            throw "Unknown sprite renderer override '$($entry.Key)'."
+        }
+
+        $values[$entry.Key] = [string]$entry.Value
     }
 
-    $blockEnd = $overlayIndex + $overlayMarker.Length
-    $prefix = $Content.Substring(0, $blockStart)
-    $block = $Content.Substring($blockStart, $blockEnd - $blockStart)
-    $suffix = $Content.Substring($blockEnd)
-    return $prefix + (Remove-TrailingWhitespace -Content $block) + $suffix
+    if (![string]::IsNullOrEmpty($VisibilityOperator)) {
+        $values.VISIBILITY_OPERATOR = $VisibilityOperator.TrimEnd("`r", "`n") + "`r`n"
+    }
+
+    return Expand-MenuTemplate `
+        -RelativePath "particles/sprite.vpcf.tmpl" `
+        -Values $values
 }
 
 function Save-TextFileIfChanged {
@@ -169,6 +220,19 @@ function Save-TextFileIfChanged {
             if ($isSame) {
                 return
             }
+        }
+
+        # Source 2 ignores EOL choice, terminal newlines, and trailing horizontal
+        # whitespace in these text formats. Do not rewrite a file (and dirty its
+        # worktree stat) when formatting is the only difference.
+        $existingText = $encoding.GetString($existing)
+        $generatedText = $encoding.GetString($generated)
+        $canonicalExisting = $existingText.Replace("`r`n", "`n").Replace("`r", "`n")
+        $canonicalGenerated = $generatedText.Replace("`r`n", "`n").Replace("`r", "`n")
+        $canonicalExisting = [regex]::Replace($canonicalExisting, '[ \t]+(?=\n|$)', '').TrimEnd("`n")
+        $canonicalGenerated = [regex]::Replace($canonicalGenerated, '[ \t]+(?=\n|$)', '').TrimEnd("`n")
+        if ($canonicalExisting -ceq $canonicalGenerated) {
+            return
         }
     }
 
@@ -357,7 +421,7 @@ function New-HighlightBitmap {
     param([string]$Path)
 
     # One centered mask is repositioned by the renderer. Row positions are
-    # derived from this same 1024px canvas in Set-MenuHighlightParticleBehavior.
+    # derived from this same 1024px canvas in the highlight VPCF template.
     $width = 1024
     $height = 1024
     $rowX = 118
@@ -1032,145 +1096,6 @@ function New-CompositeMenuPreview {
     $bitmap.Dispose()
 }
 
-function Set-MenuPanelFrameControlPoint {
-    param([string]$Content)
-
-    $pattern = '(m_nControlPoint = )32(\s+m_nScalarAttribute = 3\s+m_nVectorAttribute = 6\s+m_nVectorComponent = )0(.*?m_nOutputField = 38)'
-    $regex = [regex]::new($pattern, [System.Text.RegularExpressions.RegexOptions]::Singleline)
-    return $regex.Replace($Content, '${1}34${2}1${3}', 1)
-}
-
-function Set-MenuPageVisibility {
-    param(
-        [string]$Content,
-        [int]$OneBasedPage
-    )
-
-    $pageText = $OneBasedPage.ToString("0.000000", [System.Globalization.CultureInfo]::InvariantCulture)
-    $rangeMinText = ($OneBasedPage - 0.25).ToString("0.000000", [System.Globalization.CultureInfo]::InvariantCulture)
-    $rangeMaxText = ($OneBasedPage + 0.25).ToString("0.000000", [System.Globalization.CultureInfo]::InvariantCulture)
-    $visibilityOperator = @"
-		{
-			_class = "C_OP_SetFloat"
-			m_InputValue =
-			{
-				m_nType = "PF_TYPE_CONTROL_POINT_COMPONENT"
-				m_nMapType = "PF_MAP_TYPE_NOTCHED"
-				m_nControlPoint = 17
-				m_nVectorComponent = 2
-				m_flInput0 = $pageText
-				m_flInput1 = $pageText
-				m_flOutput0 = 0.000000
-				m_flOutput1 = 1.000000
-				m_flNotchedRangeMin = $rangeMinText
-				m_flNotchedRangeMax = $rangeMaxText
-				m_flNotchedOutputOutside = 0.000000
-				m_flNotchedOutputInside = 1.000000
-			}
-			m_nOutputField = 7
-			m_nSetMethod = "PARTICLE_SET_SCALE_CURRENT_VALUE"
-		},
-"@
-    $decayMatch = [regex]::Match($Content, '(?s)\t\t\{\s*_class = "C_OP_Decay"')
-    if (!$decayMatch.Success) {
-        throw "Could not find C_OP_Decay while adding page visibility."
-    }
-
-    return $Content.Substring(0, $decayMatch.Index) +
-        $visibilityOperator.TrimEnd("`r", "`n") + "`r`n" +
-        $Content.Substring($decayMatch.Index)
-}
-
-function Set-MenuHoverVisibility {
-    param(
-        [string]$Content,
-        [int]$HoverTarget
-    )
-
-    $targetText = $HoverTarget.ToString("0.000000", [System.Globalization.CultureInfo]::InvariantCulture)
-    $rangeMinText = ($HoverTarget - 0.25).ToString("0.000000", [System.Globalization.CultureInfo]::InvariantCulture)
-    $rangeMaxText = ($HoverTarget + 0.25).ToString("0.000000", [System.Globalization.CultureInfo]::InvariantCulture)
-    $visibilityOperator = @"
-		{
-			_class = "C_OP_SetFloat"
-			m_InputValue =
-			{
-				m_nType = "PF_TYPE_CONTROL_POINT_COMPONENT"
-				m_nMapType = "PF_MAP_TYPE_NOTCHED"
-				m_nControlPoint = 34
-				m_nVectorComponent = 1
-				m_flInput0 = $targetText
-				m_flInput1 = $targetText
-				m_flOutput0 = 0.000000
-				m_flOutput1 = 0.920000
-				m_flNotchedRangeMin = $rangeMinText
-				m_flNotchedRangeMax = $rangeMaxText
-				m_flNotchedOutputOutside = 0.000000
-				m_flNotchedOutputInside = 0.920000
-			}
-			m_nOutputField = 7
-			m_nSetMethod = "PARTICLE_SET_SCALE_CURRENT_VALUE"
-		},
-"@
-    $decayMatch = [regex]::Match($Content, '(?s)\t\t\{\s*_class = "C_OP_Decay"')
-    if (!$decayMatch.Success) {
-        throw "Could not find C_OP_Decay while adding hover visibility."
-    }
-
-    return $Content.Substring(0, $decayMatch.Index) +
-        $visibilityOperator.TrimEnd("`r", "`n") + "`r`n" +
-        $Content.Substring($decayMatch.Index)
-}
-
-function Set-MenuLiteralSelfIllumination {
-    param([string]$Content)
-
-    # Replace only the self-illumination value block. A regex spanning forward
-    # to m_flDiffuseAmount also consumes the overlay flag and the min/max-size
-    # blocks that sit between these fields, which makes every sprite size zero.
-    $fieldMarker = "`t`t`tm_flSelfIllumAmount"
-    $fieldStart = $Content.IndexOf($fieldMarker, [System.StringComparison]::Ordinal)
-    if ($fieldStart -lt 0) {
-        throw "Could not find the sprite self-illumination input."
-    }
-
-    $blockStart = $Content.IndexOf('{', $fieldStart)
-    if ($blockStart -lt 0) {
-        throw "Could not find the sprite self-illumination value block."
-    }
-
-    $depth = 0
-    $blockEnd = -1
-    for ($index = $blockStart; $index -lt $Content.Length; $index++) {
-        if ($Content[$index] -eq '{') {
-            $depth++
-        }
-        elseif ($Content[$index] -eq '}') {
-            $depth--
-            if ($depth -eq 0) {
-                $blockEnd = $index + 1
-                break
-            }
-        }
-    }
-    if ($blockEnd -lt 0) {
-        throw "Could not find the end of the sprite self-illumination value block."
-    }
-
-    $replacement = @"
-			m_flSelfIllumAmount =
-			{
-				m_nType = "PF_TYPE_LITERAL"
-				m_nMapType = "PF_MAP_TYPE_DIRECT"
-				m_flLiteralValue = 1.000000
-			}
-"@
-
-    return $Content.Substring(0, $fieldStart) +
-        $replacement.TrimEnd("`r", "`n") +
-        $Content.Substring($blockEnd)
-}
-
 function Assert-MenuOverlayRenderer {
     param([string]$Content)
 
@@ -1186,268 +1111,123 @@ function Assert-MenuOverlayRenderer {
     }
 }
 
-function Set-MenuHighlightParticleBehavior {
-    param(
-        [string]$Content,
-        [double]$Alpha
-    )
-
-    $updated = $Content
-    $alphaText = $Alpha.ToString("0.000000", [System.Globalization.CultureInfo]::InvariantCulture)
-    $visibilityOperator = @"
-		{
-			_class = "C_OP_SetFloat"
-			m_InputValue =
-			{
-				m_nType = "PF_TYPE_CONTROL_POINT_COMPONENT"
-				m_nMapType = "PF_MAP_TYPE_NOTCHED"
-				m_nControlPoint = 34
-				m_nVectorComponent = 1
-				m_flInput0 = 0.000000
-				m_flInput1 = 6.000000
-				m_flOutput0 = 0.000000
-				m_flOutput1 = $alphaText
-				m_flNotchedRangeMin = 0.500000
-				m_flNotchedRangeMax = 6.500000
-				m_flNotchedOutputOutside = 0.000000
-				m_flNotchedOutputInside = $alphaText
-			}
-			m_nOutputField = 7
-			m_nSetMethod = "PARTICLE_SET_SCALE_CURRENT_VALUE"
-		},
-"@
-    $decayMatch = [regex]::Match($updated, '(?s)\t\t\{\s*_class = "C_OP_Decay"')
-    if (!$decayMatch.Success) {
-        throw "Could not find C_OP_Decay while adding highlight visibility."
-    }
-    $updated = $updated.Substring(0, $decayMatch.Index) +
-        $visibilityOperator.TrimEnd("`r", "`n") + "`r`n" +
-        $updated.Substring($decayMatch.Index)
-
-    # CenterYOffset uses normalized half-canvas units. The shared texture grid
-    # has row centers at 301 + N*90 on a 1024px canvas. Positive renderer Y is
-    # upward, hence: panelY - (textureY - 512) / 512.
-    $canvasHalf = 512.0
-    $panelY = 0.10
-    $firstRowCenterY = 301.0
-    $lastRowCenterY = $firstRowCenterY + (($items.Count - 1) * 90.0)
-    $firstRendererY = $panelY - (($firstRowCenterY - $canvasHalf) / $canvasHalf)
-    $lastRendererY = $panelY - (($lastRowCenterY - $canvasHalf) / $canvasHalf)
-    $firstRendererYText = $firstRendererY.ToString("0.000000", [System.Globalization.CultureInfo]::InvariantCulture)
-    $lastRendererYText = $lastRendererY.ToString("0.000000", [System.Globalization.CultureInfo]::InvariantCulture)
-
-    $centerYPattern = '(?s)(\t\t\tm_flCenterYOffset =\s*\{.*?)(\t\t\t\})'
-    $centerYRegex = [regex]::new($centerYPattern)
-    $centerYMatch = $centerYRegex.Match($updated)
-    if (!$centerYMatch.Success) {
-        throw "Could not find the highlight renderer Y-offset input."
-    }
-
-    $centerY = $centerYMatch.Value
-    $centerY = [regex]::Replace($centerY, 'm_nMapType = "[^"]+"', 'm_nMapType = "PF_MAP_TYPE_REMAP"', 1)
-    $centerY = [regex]::Replace($centerY, 'm_nControlPoint = \d+', 'm_nControlPoint = 34', 1)
-    $centerY = [regex]::Replace($centerY, 'm_nVectorComponent = \d+', 'm_nVectorComponent = 1', 1)
-    $centerY = [regex]::Replace($centerY, 'm_flInput0 = [-0-9.]+', 'm_flInput0 = 1.000000', 1)
-    $centerY = [regex]::Replace($centerY, 'm_flInput1 = [-0-9.]+', ('m_flInput1 = {0}.000000' -f $items.Count), 1)
-    $centerY = [regex]::Replace($centerY, 'm_flOutput0 = [-0-9.]+', ('m_flOutput0 = {0}' -f $firstRendererYText), 1)
-    $centerY = [regex]::Replace($centerY, 'm_flOutput1 = [-0-9.]+', ('m_flOutput1 = {0}' -f $lastRendererYText), 1)
-    $updated = $updated.Substring(0, $centerYMatch.Index) + $centerY + $updated.Substring($centerYMatch.Index + $centerYMatch.Length)
-
-    return $updated
-}
-
-function Set-MenuCursorParticleBehavior {
-    param([string]$Content)
-
-    # The cursor is always one live child while the menu exists. CP17 controls
-    # lifecycle alpha; CP33.z and CP34.z control continuous X/Y movement.
-    $updated = $Content
-
-    $centerXPattern = '(?s)(\t\t\tm_flCenterXOffset =\s*\{.*?)(\t\t\t\})'
-    $centerXRegex = [regex]::new($centerXPattern)
-    $centerXMatch = $centerXRegex.Match($updated)
-    if (!$centerXMatch.Success) {
-        throw "Could not find the cursor renderer X-offset input."
-    }
-
-    $centerX = $centerXMatch.Value
-    $centerX = [regex]::Replace($centerX, 'm_nVectorComponent = 0', 'm_nVectorComponent = 2', 1)
-    $updated = $updated.Substring(0, $centerXMatch.Index) + $centerX + $updated.Substring($centerXMatch.Index + $centerXMatch.Length)
-
-    $centerYPattern = '(?s)(\t\t\tm_flCenterYOffset =\s*\{.*?)(\t\t\t\})'
-    $centerYRegex = [regex]::new($centerYPattern)
-    $centerYMatch = $centerYRegex.Match($updated)
-    if (!$centerYMatch.Success) {
-        throw "Could not find the cursor renderer Y-offset input."
-    }
-
-    $centerY = $centerYMatch.Value
-    $centerY = [regex]::Replace($centerY, 'm_nControlPoint = \d+', 'm_nControlPoint = 34', 1)
-    $centerY = [regex]::Replace($centerY, 'm_nVectorComponent = \d+', 'm_nVectorComponent = 2', 1)
-    $updated = $updated.Substring(0, $centerYMatch.Index) + $centerY + $updated.Substring($centerYMatch.Index + $centerYMatch.Length)
-
-    return $updated
-}
 
 function New-MenuRootParticleDefinition {
     param([string]$Path)
 
-    $particleRoot = Split-Path -Parent $Path
-    $shellPath = Join-Path $particleRoot "menu_shell.vpcf"
-    if (!(Test-Path -LiteralPath $shellPath)) {
-        throw "Menu shell particle must exist before creating the root: $shellPath"
-    }
-
-    $content = [System.IO.File]::ReadAllText($shellPath)
-
-    $children = [System.Text.StringBuilder]::new()
-    [void]$children.AppendLine("`tm_Children =")
-    [void]$children.AppendLine("`t[")
-    # Keep every HUD layer as a direct child of the networked root. Source 2
-    # does not reliably propagate server-controlled CP17/CP33/CP34 values
-    # through a child container to its grandchildren.
+    $childResources = [System.Collections.Generic.List[string]]::new()
     for ($pageIndex = 1; $pageIndex -le $pageCount; $pageIndex++) {
-        [void]$children.AppendLine("`t`t{")
-        [void]$children.AppendLine(("`t`t`tm_ChildRef = resource:`"particles/swift_particle_menu/menu_page_{0}_status.vpcf`"" -f $pageIndex))
-        [void]$children.AppendLine("`t`t},")
+        $childResources.Add(("menu_page_{0}_status.vpcf" -f $pageIndex))
         for ($itemIndex = 1; $itemIndex -le $itemsPerPage; $itemIndex++) {
-            [void]$children.AppendLine("`t`t{")
-            [void]$children.AppendLine((
-                "`t`t`tm_ChildRef = resource:`"particles/swift_particle_menu/menu_page_{0}_item_{1}.vpcf`"" -f
-                $pageIndex,
-                $itemIndex))
-            [void]$children.AppendLine("`t`t},")
+            $childResources.Add(("menu_page_{0}_item_{1}.vpcf" -f $pageIndex, $itemIndex))
         }
     }
-    [void]$children.AppendLine("`t`t{")
-    [void]$children.AppendLine("`t`t`tm_ChildRef = resource:`"particles/swift_particle_menu/menu_page_total.vpcf`"")
-    [void]$children.AppendLine("`t`t},")
-    [void]$children.AppendLine("`t`t{")
-    [void]$children.AppendLine("`t`t`tm_ChildRef = resource:`"particles/swift_particle_menu/menu_highlight.vpcf`"")
-    [void]$children.AppendLine("`t`t},")
-    for ($buttonIndex = 1; $buttonIndex -le 3; $buttonIndex++) {
-        [void]$children.AppendLine("`t`t{")
-        [void]$children.AppendLine(("`t`t`tm_ChildRef = resource:`"particles/swift_particle_menu/menu_navigation_highlight_{0}.vpcf`"" -f $buttonIndex))
-        [void]$children.AppendLine("`t`t},")
-    }
-    [void]$children.AppendLine("`t`t{")
-    [void]$children.AppendLine("`t`t`tm_ChildRef = resource:`"particles/swift_particle_menu/menu_cursor.vpcf`"")
-    [void]$children.AppendLine("`t`t},")
-    [void]$children.AppendLine("`t]")
 
+    $childResources.Add("menu_page_total.vpcf")
+    $childResources.Add("menu_highlight.vpcf")
+    for ($buttonIndex = 1; $buttonIndex -le 3; $buttonIndex++) {
+        $childResources.Add(("menu_navigation_highlight_{0}.vpcf" -f $buttonIndex))
+    }
+    $childResources.Add("menu_cursor.vpcf")
+
+    $childRefs = @(
+        foreach ($childResource in $childResources) {
+            (Expand-MenuTemplate `
+                -RelativePath "particles/child_ref.vpcf.fragment" `
+                -Values @{ CHILD_RESOURCE = $childResource }).TrimEnd("`r", "`n")
+        }
+    ) -join "`r`n"
+
+    $childrenBlock = Expand-MenuTemplate `
+        -RelativePath "particles/children.vpcf.fragment" `
+        -Values @{ CHILD_REFS = $childRefs }
+    $content = Expand-MenuSpriteParticle `
+        -TextureResource "materials/swift_particle_menu/menu_shell.vtex"
+
+    if (![regex]::IsMatch($content, '\r?\n}\s*$')) {
+        throw "Sprite particle template is missing its closing brace."
+    }
     $content = [regex]::Replace(
         $content,
         '\r?\n}\s*$',
-        "`r`n$($children.ToString().TrimEnd())`r`n}",
+        "`r`n$($childrenBlock.TrimEnd("`r", "`n"))`r`n}",
         1)
 
     $content = Remove-TrailingWhitespace -Content $content
+    Assert-MenuOverlayRenderer -Content $content
     Save-TextFileIfChanged -Content $content -Path $Path
 }
+
 
 function New-MenuParticleDefinition {
     param(
         [string]$TextureName,
         [string]$Path,
-        [double]$Radius = 36.0,
-        [double]$Lifespan = 99999.0,
         [int]$VisiblePage = 0,
-        [int]$VisibleHover = 0,
-        [switch]$PreserveTemplateWhitespace
+        [int]$VisibleHover = 0
     )
 
-    $texturePath = "materials/swift_particle_menu/$TextureName.vtex"
-    $particleRoot = Join-Path (Split-Path -Parent (Split-Path -Parent $OutputDir)) "particles\swift_particle_menu"
-    $localTemplateCandidates = @(
-        (Join-Path $particleRoot "menu_item_1_overlay_lifetime_test.vpcf"),
-        (Join-Path $particleRoot "menu_item_1.vpcf")
-    )
-    $localTemplate = $localTemplateCandidates | Where-Object { Test-Path -LiteralPath $_ } | Select-Object -First 1
-    if ($localTemplate) {
-        $content = [System.IO.File]::ReadAllText($localTemplate)
-        $content = [regex]::Replace(
-            $content,
-            'resource:"materials/swift_particle_menu/[^"]+\.vtex"',
-            ('resource:"{0}"' -f $texturePath))
-        if ($VisibleHover -gt 0) {
-            $content = Set-MenuHoverVisibility -Content $content -HoverTarget $VisibleHover
-        }
-        elseif ($VisiblePage -gt 0) {
-            $content = Set-MenuPageVisibility -Content $content -OneBasedPage $VisiblePage
-        }
-        elseif ($TextureName -eq "menu_highlight") {
-            $content = Set-MenuHighlightParticleBehavior `
-                -Content $content `
-                -Alpha 0.90
-        }
-        elseif ($TextureName -eq "menu_cursor") {
-            $content = Set-MenuCursorParticleBehavior -Content $content
-        }
-        elseif ($TextureName -eq "menu_panel") {
-            $content = Set-MenuPanelFrameControlPoint -Content $content
-        }
-        $content = Set-MenuLiteralSelfIllumination -Content $content
-        Assert-MenuOverlayRenderer -Content $content
-        if ($PreserveTemplateWhitespace) {
-            $content = Remove-MenuLifecycleBlockTrailingWhitespace -Content $content
-        }
-        else {
-            $content = Remove-TrailingWhitespace -Content $content
-        }
-        Save-TextFileIfChanged -Content $content -Path $Path
-        return
+    if ($VisiblePage -gt 0 -and $VisibleHover -gt 0) {
+        throw "Particle '$TextureName' cannot use page and hover visibility at the same time."
     }
 
-    $content = @"
-<!-- kv3 encoding:text:version{e21c7f3c-8a33-41c5-9977-a76d3a32aa0d} format:vpcf61:version{39d3ce1d-9442-4407-9b78-8317145b1732} -->
-{
-	_class = "CParticleSystemDefinition"
-	m_nBehaviorVersion = 12
-	m_nMaxParticles = 1
-	m_nInitialParticles = 1
-	m_flNoDrawTimeToGoToSleep = -1.000000
-	m_bInfiniteBounds = true
-	m_bShouldSort = false
-	m_flMaxDrawDistance = 20000.000000
-	m_flConstantRadius = $($Radius.ToString("0.000000", [System.Globalization.CultureInfo]::InvariantCulture))
-	m_flConstantLifespan = $($Lifespan.ToString("0.000000", [System.Globalization.CultureInfo]::InvariantCulture))
-	m_controlPointConfigurations =
-	[
-		{
-			m_name = "preview"
-		},
-	]
-	m_Renderers =
-	[
-		{
-			_class = "C_OP_RenderSprites"
-			m_vecTexturesInput =
-			[
-				{
-					m_hTexture = resource:"$texturePath"
-				},
-			]
-			m_flSelfIllumAmount =
-			{
-				m_nType = "PF_TYPE_LITERAL"
-				m_nMapType = "PF_MAP_TYPE_DIRECT"
-				m_flLiteralValue = 1.000000
-			}
-			m_flDiffuseAmount =
-			{
-				m_nType = "PF_TYPE_LITERAL"
-				m_nMapType = "PF_MAP_TYPE_DIRECT"
-				m_flLiteralValue = 0.000000
-			}
-			m_nOutputBlendMode = "PARTICLE_OUTPUT_BLEND_MODE_ALPHA"
-		},
-	]
-}
-"@
+    $texturePath = "materials/swift_particle_menu/$TextureName.vtex"
+    if ($TextureName -eq "menu_highlight") {
+        $visibilityOperator = Expand-MenuTemplate `
+            -RelativePath "particles/highlight_visibility.vpcf.fragment"
+        $content = Expand-MenuSpriteParticle `
+            -TextureResource $texturePath `
+            -VisibilityOperator $visibilityOperator `
+            -RendererOverrides @{
+                CENTER_Y_MAP_TYPE = "PF_MAP_TYPE_REMAP"
+                CENTER_Y_CONTROL_POINT = "34"
+                CENTER_Y_INPUT0 = "1.000000"
+                CENTER_Y_INPUT1 = "6.000000"
+                CENTER_Y_OUTPUT0 = "0.512109"
+                CENTER_Y_OUTPUT1 = "-0.366797"
+            }
+    }
+    elseif ($TextureName -eq "menu_cursor") {
+        $content = Expand-MenuSpriteParticle `
+            -TextureResource $texturePath `
+            -RendererOverrides @{
+                CENTER_Y_CONTROL_POINT = "34"
+                CENTER_Y_VECTOR_COMPONENT = "2"
+                CENTER_X_VECTOR_COMPONENT = "2"
+            }
+    }
+    else {
+        $visibilityOperator = ""
+        $culture = [System.Globalization.CultureInfo]::InvariantCulture
+        if ($VisiblePage -gt 0) {
+            $visibilityOperator = Expand-MenuTemplate `
+                -RelativePath "particles/page_visibility.vpcf.fragment" `
+                -Values @{
+                    PAGE = $VisiblePage.ToString("0.000000", $culture)
+                    PAGE_MIN = ([double]$VisiblePage - 0.25).ToString("0.000000", $culture)
+                    PAGE_MAX = ([double]$VisiblePage + 0.25).ToString("0.000000", $culture)
+                }
+        }
+        elseif ($VisibleHover -gt 0) {
+            $visibilityOperator = Expand-MenuTemplate `
+                -RelativePath "particles/hover_visibility.vpcf.fragment" `
+                -Values @{
+                    HOVER_TARGET = $VisibleHover.ToString("0.000000", $culture)
+                    HOVER_MIN = ([double]$VisibleHover - 0.25).ToString("0.000000", $culture)
+                    HOVER_MAX = ([double]$VisibleHover + 0.25).ToString("0.000000", $culture)
+                }
+        }
 
+        $content = Expand-MenuSpriteParticle `
+            -TextureResource $texturePath `
+            -VisibilityOperator $visibilityOperator
+    }
+
+    Assert-MenuOverlayRenderer -Content $content
     $content = Remove-TrailingWhitespace -Content $content
     Save-TextFileIfChanged -Content $content -Path $Path
 }
+
 
 function New-MenuTextureDefinition {
     param(
@@ -1455,58 +1235,12 @@ function New-MenuTextureDefinition {
         [string]$Path
     )
 
-    $mksPath = "materials/swift_particle_menu/$TextureName.mks"
-    $content = @"
-<!-- dmx encoding keyvalues2_noids 1 format vtex 1 -->
-"CDmeVtex"
-{
-	"m_inputTextureArray" "element_array"
-	[
-		"CDmeInputTexture"
-		{
-			"m_name" "string" "InputTexture0"
-			"m_fileName" "string" "$mksPath"
-			"m_colorSpace" "string" "srgb"
-			"m_typeString" "string" "2D"
-			"m_imageProcessorArray" "element_array"
-			[
-				"CDmeImageProcessor"
-				{
-					"m_algorithm" "string" "None"
-					"m_stringArg" "string" ""
-					"m_vFloat4Arg" "vector4" "0 0 0 0"
-				}
-			]
-		}
-	]
-	"m_outputTypeString" "string" "2D"
-	"m_outputFormat" "string" "DXT5"
-	"m_outputClearColor" "vector4" "0 0 0 0"
-	"m_nOutputMinDimension" "int" "0"
-	"m_nOutputMaxDimension" "int" "0"
-	"m_textureOutputChannelArray" "element_array"
-	[
-		"CDmeTextureOutputChannel"
-		{
-			"m_inputTextureArray" "string_array" [ "InputTexture0" ]
-			"m_srcChannels" "string" "rgba"
-			"m_dstChannels" "string" "rgba"
-			"m_mipAlgorithm" "CDmeImageProcessor"
-			{
-				"m_algorithm" "string" "Box"
-				"m_stringArg" "string" ""
-				"m_vFloat4Arg" "vector4" "0 0 0 0"
-			}
-			"m_outputColorSpace" "string" "srgb"
-		}
-	]
-	"m_vClamp" "vector3" "0 0 0"
-	"m_bNoLod" "bool" "1"
-}
-"@
-
+    $content = Expand-MenuTemplate `
+        -RelativePath "materials/texture.vtex.tmpl" `
+        -Values @{ TEXTURE_NAME = $TextureName }
     Save-TextFileIfChanged -Content $content -Path $Path
 }
+
 
 function New-MenuSequenceDefinition {
     param(
@@ -1514,14 +1248,12 @@ function New-MenuSequenceDefinition {
         [string]$Path
     )
 
-    $content = @"
-sequence 0
-
-frame $TextureName.png 1
-"@
-
+    $content = Expand-MenuTemplate `
+        -RelativePath "materials/sequence_single.mks.tmpl" `
+        -Values @{ FRAME_NAME = "$TextureName.png" }
     Save-TextFileIfChanged -Content $content -Path $Path
 }
+
 
 function New-SingleFrameSequenceDefinition {
     param(
@@ -1529,13 +1261,12 @@ function New-SingleFrameSequenceDefinition {
         [string]$Path
     )
 
-    $content = @"
-sequence 0
-
-frame $FrameName 1
-"@
+    $content = Expand-MenuTemplate `
+        -RelativePath "materials/sequence_single.mks.tmpl" `
+        -Values @{ FRAME_NAME = $FrameName }
     Save-TextFileIfChanged -Content $content -Path $Path
 }
+
 
 function New-LegacyItemSequenceDefinition {
     param(
@@ -1543,16 +1274,11 @@ function New-LegacyItemSequenceDefinition {
         [string]$Path
     )
 
-    # The pre-pagination item particles are still used by the custom Fixed and
-    # FollowPosition modes. Keep the duplicate terminal frame: Source 2 assigns
-    # a zero display time to the final MKS frame, so a one-frame sequence can
-    # disappear in those compatibility paths.
-    $content = @"
-sequence 0
-
-frame $FrameName 1
-frame $FrameName 1
-"@
+    # Source 2 assigns zero display time to a final single MKS frame, so the
+    # compatibility item texture intentionally keeps a duplicated terminal frame.
+    $content = Expand-MenuTemplate `
+        -RelativePath "materials/sequence_legacy_item.mks.tmpl" `
+        -Values @{ FRAME_NAME = $FrameName }
     Save-TextFileIfChanged -Content $content -Path $Path
 }
 
@@ -1704,8 +1430,7 @@ for ($itemIndex = 1; $itemIndex -le $itemsPerPage; $itemIndex++) {
     $legacyItemName = "menu_item_{0}" -f $itemIndex
     New-MenuParticleDefinition `
         -TextureName $legacyItemName `
-        -Path (Join-Path $particleDir "$legacyItemName.vpcf") `
-        -PreserveTemplateWhitespace
+        -Path (Join-Path $particleDir "$legacyItemName.vpcf")
 }
 
 for ($pageIndex = 1; $pageIndex -le $pageCount; $pageIndex++) {
@@ -1722,39 +1447,33 @@ for ($pageIndex = 1; $pageIndex -le $pageCount; $pageIndex++) {
     New-MenuParticleDefinition `
         -TextureName $pageStatusName `
         -Path $pageStatusPath `
-        -Radius 42.0 `
         -VisiblePage $pageIndex
 
 }
 
 New-MenuParticleDefinition `
     -TextureName "menu_highlight" `
-    -Path (Join-Path $particleDir "menu_highlight.vpcf") `
-    -Radius 38.0
+    -Path (Join-Path $particleDir "menu_highlight.vpcf")
 
 for ($buttonIndex = 1; $buttonIndex -le 3; $buttonIndex++) {
     $navigationName = "menu_navigation_highlight_{0}" -f $buttonIndex
     New-MenuParticleDefinition `
         -TextureName $navigationName `
         -Path (Join-Path $particleDir "$navigationName.vpcf") `
-        -Radius 42.0 `
         -VisibleHover ($buttonIndex + 6)
 }
 
 New-MenuParticleDefinition `
     -TextureName "menu_cursor" `
-    -Path (Join-Path $particleDir "menu_cursor.vpcf") `
-    -Radius 42.0
+    -Path (Join-Path $particleDir "menu_cursor.vpcf")
 
 New-MenuParticleDefinition `
     -TextureName "menu_shell" `
-    -Path (Join-Path $particleDir "menu_shell.vpcf") `
-    -Radius 42.0
+    -Path (Join-Path $particleDir "menu_shell.vpcf")
 
 New-MenuParticleDefinition `
     -TextureName "menu_page_total" `
-    -Path (Join-Path $particleDir "menu_page_total.vpcf") `
-    -Radius 42.0
+    -Path (Join-Path $particleDir "menu_page_total.vpcf")
 
 New-MenuRootParticleDefinition `
     -Path (Join-Path $particleDir "menu_hud_root.vpcf")

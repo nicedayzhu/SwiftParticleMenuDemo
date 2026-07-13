@@ -8,7 +8,7 @@ For long-term maintenance, avoid treating hand-edited PNGs as the source of trut
 
 - JSON stores menu data: title, eyebrow, hint, footer, pages, item numbers, item titles, subtitles, and colors.
 - PowerShell/System.Drawing draws the final 1024x1024 PNG layers.
-- The script writes `.mks`, `.vtex`, and `.vpcf` files that match the current composite-particle renderer.
+- Templates under `tools/templates` define `.mks`, `.vtex`, and `.vpcf` structure; PowerShell supplies resource names, page/hover values, and the dynamic root-child list.
 - The official Panorama `bluedots_large` PNG remains available as an optional background texture input. The default theme disables it because fine dots become noisy after particle texture compression and over detailed game scenes.
 
 SVG is still useful as an intermediate design format for icons or complex vector decorations. If we add custom icons later, the best flow is `SVG source -> rasterized PNG layer -> VTEX`, with JSON still driving text and layout.
@@ -28,6 +28,8 @@ powershell -ExecutionPolicy Bypass -File .\tools\generate_menu_assets.ps1
 ```
 
 The build scripts standardize on PowerShell 7/`pwsh`. If they are launched from Windows PowerShell 5.1, they re-exec themselves with `pwsh` before generating PNG assets. This keeps `System.Drawing` output consistent with the tracked resources and prevents tiny cross-runtime antialiasing differences from making generated images look dirty after deploy builds.
+
+The generator intentionally keeps image rendering in PowerShell/System.Drawing. Template extraction applies only to Source 2 text resources, avoiding a second rasterizer with different font metrics or alpha-compositing behavior. Template output is compared after line-ending normalization so an LF/CRLF-only difference does not rewrite files or produce phantom Git modifications.
 
 Use another config:
 
@@ -107,12 +109,53 @@ The HUD cursor uses CP33.z for horizontal movement and CP34.z for vertical movem
 
 ## Template Strategy
 
-For more menus, copy `menu_config.json` to a named config such as `menu_config.inventory.json`, change the data, then run the generator with `-ConfigPath`.
+The reusable surface has three levels:
+
+1. **Menu data and styling**: edit a JSON config. This is the normal path for changing labels, adding a page, or replacing an item.
+2. **Particle behavior variants**: add a small `*.vpcf.fragment` and the minimal renderer overrides in `New-MenuParticleDefinition`.
+3. **Source 2 renderer topology**: edit the single `sprite.vpcf.tmpl` skeleton only when the underlying particle renderer itself changes.
+
+The roughly 1,600-line sprite skeleton is a complete Particle Editor serialization, not an API that every developer should copy. The generator deliberately keeps one verified copy. Item, page-status, shell, highlight, and cursor particles compose that skeleton with small visibility fragments and renderer overrides. The MKS templates remain 3–4 lines and the VTEX template remains about 46 lines.
+
+### Add or change an item
+
+Change one entry under `pages[n].items`. Each page currently has exactly six slots because the runtime hit testing and CP34 hover mapping use indices `1..6`:
+
+```json
+{
+  "number": "3",
+  "title": "New action",
+  "subtitle": "Explain what this action does",
+  "accent": "#E4AE39"
+}
+```
+
+A seventh item belongs on another page; changing `itemsPerPage` is a topology change that also requires coordinated plugin layout and hit-testing changes.
+
+### Add a page
+
+Append another object to `pages` with six items, then regenerate. `pages.length` becomes the total automatically. The generator creates the six item resource sets, page-status resources and root child references for the new page; no VPCF template editing is needed.
+
+### Create another menu variant
+
+Copy `menu_config.json` to a named config such as `menu_config.inventory.json`, change its data, then pass it to both generation and deployment:
+
+```powershell
+pwsh -NoProfile -File .\tools\generate_menu_assets.ps1 -ConfigPath .\menu_config.inventory.json
+pwsh -NoProfile -File .\build_and_deploy.ps1 -MenuConfigPath .\menu_config.inventory.json
+```
+
+This replaces the content of the current `swift_particle_menu` resource namespace. Multiple independently addressable menus in the same addon require distinct resource namespaces plus corresponding plugin particle names; cloning only the JSON config is not enough.
+
+### Add a particle behavior variant
+
+Keep the full VPCF skeleton shared. Add a focused operator fragment under `tools/templates/particles`, expand it in `New-MenuParticleDefinition`, and pass only fields that differ through `RendererOverrides`. The highlight and cursor branches are the reference examples. Generated files must contain the full Source 2 serialization; source templates do not need to duplicate it per variant.
 
 Keep source control on:
 
 - JSON configs
 - generator script
+- `tools/templates` VPCF, VTEX, MKS, and fragment templates
 - optional source SVG/icon assets
 
 Treat generated PNG/MKS/VTEX/VPCF outputs as reproducible build outputs unless a resource compiler quirk requires keeping a checked-in template. Legacy `menu_panel_x`, `menu_panel`, and `menu_header` assets are retained as historical references; the current generator does not rewrite them and the root HUD path does not precache or render them.

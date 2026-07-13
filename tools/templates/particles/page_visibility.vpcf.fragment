@@ -1,0 +1,20 @@
+		{
+			_class = "C_OP_SetFloat"
+			m_InputValue =
+			{
+				m_nType = "PF_TYPE_CONTROL_POINT_COMPONENT"
+				m_nMapType = "PF_MAP_TYPE_NOTCHED"
+				m_nControlPoint = 17
+				m_nVectorComponent = 2
+				m_flInput0 = {{PAGE}}
+				m_flInput1 = {{PAGE}}
+				m_flOutput0 = 0.000000
+				m_flOutput1 = 1.000000
+				m_flNotchedRangeMin = {{PAGE_MIN}}
+				m_flNotchedRangeMax = {{PAGE_MAX}}
+				m_flNotchedOutputOutside = 0.000000
+				m_flNotchedOutputInside = 1.000000
+			}
+			m_nOutputField = 7
+			m_nSetMethod = "PARTICLE_SET_SCALE_CURRENT_VALUE"
+		},

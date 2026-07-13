@@ -99,6 +99,8 @@ powershell -ExecutionPolicy Bypass -File .\tools\generate_menu_assets.ps1
 
 Menu text, pages, and style inputs live in `menu_config.json`. `itemsPerPage` is fixed at six, while total pages are derived from `pages.length` rather than duplicated in a second setting. Every page therefore contains six real menu options; Previous, Next, and Close are generated footer controls. The static shell contains no page number. Every page receives six newly named single-frame item resources plus one single-frame status/container resource. Adding a page therefore adds new page files and updates only the generated root child list, total-page layer, and former last page's Next state; existing page item MKS/VTEX/VPCFs are not rewritten. Up to 64 pages are supported. The same file is copied with the plugin publish output so server-side selection feedback uses the same page and item titles as the generated particle art. To generate with another menu definition:
 
+PNG artwork continues to use the original PowerShell/System.Drawing renderer. Static MKS, VTEX, and VPCF syntax is maintained separately under `tools/templates`; the PowerShell generator loads those templates, fills the page/resource parameters, validates required overlay fields, and writes only content changes. See [Menu Resource Generator](docs/menu-resource-generator.md#template-strategy) for item, page, menu-variant, and particle-extension examples.
+
 ```powershell
 powershell -ExecutionPolicy Bypass -File .\tools\generate_menu_assets.ps1 -ConfigPath .\menu_config.json
 ```
