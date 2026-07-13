@@ -115,6 +115,100 @@ function Read-MenuConfig {
     return $raw | ConvertFrom-Json
 }
 
+function Remove-TrailingWhitespace {
+    param([string]$Content)
+
+    return [regex]::Replace(
+        $Content,
+        '[ \t]+(?=\r?$)',
+        '',
+        [System.Text.RegularExpressions.RegexOptions]::Multiline)
+}
+
+function Remove-MenuLifecycleBlockTrailingWhitespace {
+    param([string]$Content)
+
+    $controlPointIndex = $Content.IndexOf("m_nControlPoint = 17", [System.StringComparison]::Ordinal)
+    if ($controlPointIndex -lt 0) {
+        return $Content
+    }
+
+    $blockStart = $Content.LastIndexOf("`n`t`t{", $controlPointIndex, [System.StringComparison]::Ordinal)
+    $overlayMarker = "m_bOnlyRenderInEffecsGameOverlay = true"
+    $overlayIndex = $Content.IndexOf($overlayMarker, $controlPointIndex, [System.StringComparison]::Ordinal)
+    if ($blockStart -lt 0 -or $overlayIndex -lt 0) {
+        return $Content
+    }
+
+    $blockEnd = $overlayIndex + $overlayMarker.Length
+    $prefix = $Content.Substring(0, $blockStart)
+    $block = $Content.Substring($blockStart, $blockEnd - $blockStart)
+    $suffix = $Content.Substring($blockEnd)
+    return $prefix + (Remove-TrailingWhitespace -Content $block) + $suffix
+}
+
+function Save-TextFileIfChanged {
+    param(
+        [string]$Content,
+        [string]$Path
+    )
+
+    $encoding = [System.Text.UTF8Encoding]::new($false)
+    $generated = $encoding.GetBytes($Content)
+    if (Test-Path -LiteralPath $Path) {
+        $existing = [System.IO.File]::ReadAllBytes($Path)
+        if ($existing.Length -eq $generated.Length) {
+            $isSame = $true
+            for ($i = 0; $i -lt $generated.Length; $i++) {
+                if ($existing[$i] -ne $generated[$i]) {
+                    $isSame = $false
+                    break
+                }
+            }
+
+            if ($isSame) {
+                return
+            }
+        }
+    }
+
+    [System.IO.File]::WriteAllBytes($Path, $generated)
+}
+
+function Save-MenuBitmapIfChanged {
+    param(
+        [System.Drawing.Bitmap]$Bitmap,
+        [string]$Path
+    )
+
+    $stream = [System.IO.MemoryStream]::new()
+    try {
+        $Bitmap.Save($stream, [System.Drawing.Imaging.ImageFormat]::Png)
+        $generated = $stream.ToArray()
+        if (Test-Path -LiteralPath $Path) {
+            $existing = [System.IO.File]::ReadAllBytes($Path)
+            if ($existing.Length -eq $generated.Length) {
+                $isSame = $true
+                for ($i = 0; $i -lt $generated.Length; $i++) {
+                    if ($existing[$i] -ne $generated[$i]) {
+                        $isSame = $false
+                        break
+                    }
+                }
+
+                if ($isSame) {
+                    return
+                }
+            }
+        }
+
+        [System.IO.File]::WriteAllBytes($Path, $generated)
+    }
+    finally {
+        $stream.Dispose()
+    }
+}
+
 $menuConfig = Read-MenuConfig -Path $ConfigPath
 $menuTitle = [string](Get-JsonValue $menuConfig "title" "SWIFT MENU")
 $menuEyebrow = [string](Get-JsonValue $menuConfig "eyebrow" "SERVER MENU")
@@ -141,77 +235,52 @@ $rowBackgroundAlpha = ConvertTo-MenuInt (Get-JsonValue $style "rowBackgroundAlph
 $rowBackgroundColor = ConvertTo-MenuColor `
     (Get-JsonValue $style "rowBackgroundColor" "#F1EEE7") `
     ([System.Drawing.Color]::FromArgb(255, 241, 238, 231))
-$tabs = @(Get-JsonValue $menuConfig "tabs" @())
-if ($tabs.Count -eq 0) {
-    $tabs = @(
-        [pscustomobject]@{ label = "ALL"; active = $true },
-        [pscustomobject]@{ label = "PLAYER"; active = $false },
-        [pscustomobject]@{ label = "WEAPONS"; active = $false },
-        [pscustomobject]@{ label = "MAPS"; active = $false },
-        [pscustomobject]@{ label = "DYNAMIC"; active = $false }
-    )
-}
-
-$rawItems = @(Get-JsonValue $menuConfig "items" @())
-if ($rawItems.Count -ne 6) {
-    throw "This demo plugin currently expects exactly 6 menu items; config '$ConfigPath' has $($rawItems.Count)."
+$itemsPerPage = ConvertTo-MenuInt (Get-JsonValue $menuConfig "itemsPerPage" 6) 6
+if ($itemsPerPage -ne 6) {
+    throw "Menu config '$ConfigPath' declares itemsPerPage=$itemsPerPage, but the current root particle topology requires exactly 6."
 }
 
 $defaultAccent = [System.Drawing.Color]::FromArgb(255, 228, 174, 57)
-$items = for ($i = 0; $i -lt $rawItems.Count; $i++) {
-    $rawItem = $rawItems[$i]
-    [pscustomobject]@{
-        Number = [string](Get-JsonValue $rawItem "number" (($i + 1).ToString()))
-        Title = [string](Get-JsonValue $rawItem "title" ("Item {0}" -f ($i + 1)))
-        Subtitle = [string](Get-JsonValue $rawItem "subtitle" "")
-        Accent = ConvertTo-MenuColor (Get-JsonValue $rawItem "accent" "#E4AE39") $defaultAccent
+$rawPages = @(Get-JsonValue $menuConfig "pages" @())
+if ($rawPages.Count -eq 0) {
+    $legacyItems = @(Get-JsonValue $menuConfig "items" @())
+    if ($legacyItems.Count -gt 0) {
+        $rawPages = @([pscustomobject]@{ items = $legacyItems })
     }
 }
 
-function Draw-MenuTabs {
-    param(
-        [System.Drawing.Graphics]$Graphics,
-        [object[]]$Tabs,
-        [System.Drawing.Font]$Font,
-        [System.Drawing.Brush]$ActiveTextBrush,
-        [System.Drawing.Brush]$InactiveTextBrush,
-        [float]$X,
-        [float]$Y,
-        [float]$Height
-    )
-
-    $cursorX = $X
-    foreach ($tab in $Tabs) {
-        $label = [string](Get-JsonValue $tab "label" "")
-        if ([string]::IsNullOrWhiteSpace($label)) {
-            continue
-        }
-
-        $isActive = [bool](Get-JsonValue $tab "active" $false)
-        $size = $Graphics.MeasureString($label, $Font)
-        $width = [Math]::Max(54.0, [Math]::Ceiling($size.Width) + 28.0)
-
-        if ($isActive) {
-            $activeTabRect = [System.Drawing.RectangleF]::new($cursorX, $Y, $width, $Height)
-            $activeTabBrush = [System.Drawing.SolidBrush]::new([System.Drawing.Color]::FromArgb(30, 228, 174, 57))
-            $Graphics.FillRectangle($activeTabBrush, $activeTabRect)
-            $activeTabBrush.Dispose()
-
-            $activeTabPen = [System.Drawing.Pen]::new([System.Drawing.Color]::FromArgb(102, 228, 174, 57), 1)
-            $Graphics.DrawRectangle($activeTabPen, $activeTabRect.X, $activeTabRect.Y, $activeTabRect.Width, $activeTabRect.Height)
-            $activeTabPen.Dispose()
-
-            $activeTabUnderline = [System.Drawing.Pen]::new([System.Drawing.Color]::FromArgb(224, 238, 187, 73), 2)
-            $Graphics.DrawLine($activeTabUnderline, $activeTabRect.X + 1, $activeTabRect.Bottom - 1, $activeTabRect.Right - 1, $activeTabRect.Bottom - 1)
-            $activeTabUnderline.Dispose()
-        }
-
-        $textX = $cursorX + (($width - $size.Width) / 2)
-        $textBrush = if ($isActive) { $ActiveTextBrush } else { $InactiveTextBrush }
-        $Graphics.DrawString($label, $Font, $textBrush, $textX, $Y + 7)
-        $cursorX += $width + 12
-    }
+if ($rawPages.Count -eq 0) {
+    throw "Menu config '$ConfigPath' must contain at least one page."
 }
+
+$pages = @(
+    for ($pageIndex = 0; $pageIndex -lt $rawPages.Count; $pageIndex++) {
+        $rawItems = @(Get-JsonValue $rawPages[$pageIndex] "items" @())
+        if ($rawItems.Count -ne $itemsPerPage) {
+            throw "Page $($pageIndex + 1) in '$ConfigPath' must contain exactly $itemsPerPage menu items; found $($rawItems.Count)."
+        }
+
+        $pageItems = @(
+            for ($itemIndex = 0; $itemIndex -lt $rawItems.Count; $itemIndex++) {
+                $rawItem = $rawItems[$itemIndex]
+                [pscustomobject]@{
+                    Number = [string](Get-JsonValue $rawItem "number" (($itemIndex + 1).ToString()))
+                    Title = [string](Get-JsonValue $rawItem "title" ("Item {0}" -f ($itemIndex + 1)))
+                    Subtitle = [string](Get-JsonValue $rawItem "subtitle" "")
+                    Accent = ConvertTo-MenuColor (Get-JsonValue $rawItem "accent" "#E4AE39") $defaultAccent
+                }
+            }
+        )
+
+        [pscustomobject]@{ Items = $pageItems }
+    }
+)
+$pageCount = $pages.Count
+$maxSupportedPages = 64
+if ($pageCount -gt $maxSupportedPages) {
+    throw "Menu config '$ConfigPath' declares $pageCount pages; the particle page selector supports at most $maxSupportedPages."
+}
+$items = @($pages[0].Items)
 
 function New-MenuItemBitmap {
     param(
@@ -279,7 +348,7 @@ function New-MenuItemBitmap {
     $subBrush.Dispose()
     $shapePath.Dispose()
 
-    $bitmap.Save($Path, [System.Drawing.Imaging.ImageFormat]::Png)
+    Save-MenuBitmapIfChanged -Bitmap $bitmap -Path $Path
     $graphics.Dispose()
     $bitmap.Dispose()
 }
@@ -331,7 +400,47 @@ function New-HighlightBitmap {
     $topLightPen.Dispose()
 
     $shapePath.Dispose()
-    $bitmap.Save($Path, [System.Drawing.Imaging.ImageFormat]::Png)
+    Save-MenuBitmapIfChanged -Bitmap $bitmap -Path $Path
+    $graphics.Dispose()
+    $bitmap.Dispose()
+}
+
+function New-NavigationHighlightBitmap {
+    param(
+        [ValidateRange(0, 2)]
+        [int]$ButtonIndex,
+        [string]$Path
+    )
+
+    $bitmap = [System.Drawing.Bitmap]::new(1024, 1024, [System.Drawing.Imaging.PixelFormat]::Format32bppArgb)
+    $graphics = [System.Drawing.Graphics]::FromImage($bitmap)
+    $graphics.SmoothingMode = [System.Drawing.Drawing2D.SmoothingMode]::AntiAlias
+    $graphics.Clear([System.Drawing.Color]::Transparent)
+
+    $rect = [System.Drawing.RectangleF]::new(118 + ($ButtonIndex * 271), 810, 246, 62)
+    $shapePath = [System.Drawing.Drawing2D.GraphicsPath]::new()
+    $radius = 8
+    $shapePath.AddArc($rect.X, $rect.Y, $radius, $radius, 180, 90)
+    $shapePath.AddArc($rect.Right - $radius, $rect.Y, $radius, $radius, 270, 90)
+    $shapePath.AddArc($rect.Right - $radius, $rect.Bottom - $radius, $radius, $radius, 0, 90)
+    $shapePath.AddArc($rect.X, $rect.Bottom - $radius, $radius, $radius, 90, 90)
+    $shapePath.CloseFigure()
+
+    $fillBrush = [System.Drawing.SolidBrush]::new([System.Drawing.Color]::FromArgb(64, 228, 174, 57))
+    $graphics.FillPath($fillBrush, $shapePath)
+    $fillBrush.Dispose()
+
+    $borderPen = [System.Drawing.Pen]::new([System.Drawing.Color]::FromArgb(236, 238, 187, 73), 3)
+    $borderPen.Alignment = [System.Drawing.Drawing2D.PenAlignment]::Inset
+    $graphics.DrawPath($borderPen, $shapePath)
+    $borderPen.Dispose()
+
+    $topLightPen = [System.Drawing.Pen]::new([System.Drawing.Color]::FromArgb(120, 255, 247, 220), 1)
+    $graphics.DrawLine($topLightPen, $rect.X + 8, $rect.Y + 3, $rect.Right - 8, $rect.Y + 3)
+    $topLightPen.Dispose()
+
+    $shapePath.Dispose()
+    Save-MenuBitmapIfChanged -Bitmap $bitmap -Path $Path
     $graphics.Dispose()
     $bitmap.Dispose()
 }
@@ -389,7 +498,7 @@ function New-MenuCursorBitmap {
     $shadowPointer.Dispose()
     $shadowMatrix.Dispose()
     $pointer.Dispose()
-    $bitmap.Save($Path, [System.Drawing.Imaging.ImageFormat]::Png)
+    Save-MenuBitmapIfChanged -Bitmap $bitmap -Path $Path
     $graphics.Dispose()
     $bitmap.Dispose()
 }
@@ -434,12 +543,9 @@ function New-HeaderBitmap {
 
     $titleFont = [System.Drawing.Font]::new("Segoe UI Semibold", 30, [System.Drawing.FontStyle]::Bold, [System.Drawing.GraphicsUnit]::Pixel)
     $subFont = [System.Drawing.Font]::new("Segoe UI Semibold", 12, [System.Drawing.FontStyle]::Bold, [System.Drawing.GraphicsUnit]::Pixel)
-    $tabFont = [System.Drawing.Font]::new("Segoe UI Semibold", 13, [System.Drawing.FontStyle]::Bold, [System.Drawing.GraphicsUnit]::Pixel)
     $statusFont = [System.Drawing.Font]::new("Segoe UI", 14, [System.Drawing.FontStyle]::Regular, [System.Drawing.GraphicsUnit]::Pixel)
     $titleBrush = [System.Drawing.SolidBrush]::new([System.Drawing.Color]::FromArgb(255, 243, 246, 251))
     $mutedBrush = [System.Drawing.SolidBrush]::new([System.Drawing.Color]::FromArgb(220, 190, 186, 176))
-    $tabBrush = [System.Drawing.SolidBrush]::new([System.Drawing.Color]::FromArgb(255, 238, 187, 73))
-    $dimTabBrush = [System.Drawing.SolidBrush]::new([System.Drawing.Color]::FromArgb(186, 222, 218, 209))
 
     $graphics.DrawString("Swift Particle Menu", $titleFont, $titleBrush, 36, $panelY + 22)
     $graphics.DrawString("SERVER MENU", $subFont, $goldBrush, 38, $panelY + 59)
@@ -448,33 +554,18 @@ function New-HeaderBitmap {
     $graphics.DrawLine($dividerPen, 36, $panelY + 82, 462, $panelY + 82)
     $dividerPen.Dispose()
 
-    $activeTabRect = [System.Drawing.RectangleF]::new(36, $panelY + 94, 44, 26)
-    $activeTabBrush = [System.Drawing.SolidBrush]::new([System.Drawing.Color]::FromArgb(30, 228, 174, 57))
-    $graphics.FillRectangle($activeTabBrush, $activeTabRect)
-    $activeTabBrush.Dispose()
-    $activeTabPen = [System.Drawing.Pen]::new([System.Drawing.Color]::FromArgb(102, 228, 174, 57), 1)
-    $graphics.DrawRectangle($activeTabPen, $activeTabRect.X, $activeTabRect.Y, $activeTabRect.Width, $activeTabRect.Height)
-    $activeTabPen.Dispose()
-
-    $graphics.DrawString("All", $tabFont, $tabBrush, 46, $panelY + 99)
-    $graphics.DrawString("Player", $tabFont, $dimTabBrush, 92, $panelY + 99)
-    $graphics.DrawString("Weapons", $tabFont, $dimTabBrush, 154, $panelY + 99)
-    $graphics.DrawString("Maps", $tabFont, $dimTabBrush, 242, $panelY + 99)
-    $graphics.DrawString("Dynamic", $tabFont, $dimTabBrush, 302, $panelY + 99)
-    $graphics.DrawString("Mouse aim  E select  R close", $statusFont, $mutedBrush, 38, $panelY + 132)
+    $graphics.DrawString("Mouse aim  E select  R / Esc close", $statusFont, $mutedBrush, 38, $panelY + 101)
+    $graphics.DrawString(("Page 1 / {0}" -f $pageCount), $statusFont, $goldBrush, 370, $panelY + 101)
 
     $goldBrush.Dispose()
     $titleFont.Dispose()
     $subFont.Dispose()
-    $tabFont.Dispose()
     $statusFont.Dispose()
     $titleBrush.Dispose()
     $mutedBrush.Dispose()
-    $tabBrush.Dispose()
-    $dimTabBrush.Dispose()
     $shapePath.Dispose()
 
-    $bitmap.Save($Path, [System.Drawing.Imaging.ImageFormat]::Png)
+    Save-MenuBitmapIfChanged -Bitmap $bitmap -Path $Path
     $graphics.Dispose()
     $bitmap.Dispose()
 }
@@ -522,7 +613,6 @@ function New-MenuPanelBitmap {
 
     $titleFont = [System.Drawing.Font]::new("Segoe UI Semibold", 44, [System.Drawing.FontStyle]::Bold, [System.Drawing.GraphicsUnit]::Pixel)
     $subFont = [System.Drawing.Font]::new("Segoe UI Semibold", 16, [System.Drawing.FontStyle]::Bold, [System.Drawing.GraphicsUnit]::Pixel)
-    $tabFont = [System.Drawing.Font]::new("Segoe UI Semibold", 18, [System.Drawing.FontStyle]::Bold, [System.Drawing.GraphicsUnit]::Pixel)
     $statusFont = [System.Drawing.Font]::new("Segoe UI", 18, [System.Drawing.FontStyle]::Regular, [System.Drawing.GraphicsUnit]::Pixel)
     $numFont = [System.Drawing.Font]::new("Consolas", 40, [System.Drawing.FontStyle]::Bold, [System.Drawing.GraphicsUnit]::Pixel)
     $rowTitleFont = [System.Drawing.Font]::new("Segoe UI Semibold", 36, [System.Drawing.FontStyle]::Bold, [System.Drawing.GraphicsUnit]::Pixel)
@@ -542,23 +632,13 @@ function New-MenuPanelBitmap {
     $graphics.DrawLine($dividerPen, 112, 164, 912, 164)
     $dividerPen.Dispose()
 
-    $activeTabRect = [System.Drawing.RectangleF]::new(112, 188, 60, 32)
-    $activeTabBrush = [System.Drawing.SolidBrush]::new([System.Drawing.Color]::FromArgb(30, 228, 174, 57))
-    $graphics.FillRectangle($activeTabBrush, $activeTabRect)
-    $activeTabBrush.Dispose()
-    $activeTabPen = [System.Drawing.Pen]::new([System.Drawing.Color]::FromArgb(102, 228, 174, 57), 1)
-    $graphics.DrawRectangle($activeTabPen, $activeTabRect.X, $activeTabRect.Y, $activeTabRect.Width, $activeTabRect.Height)
-    $activeTabPen.Dispose()
-
-    $graphics.DrawString("All", $tabFont, $interactionBrush, 128, 194)
-    $graphics.DrawString("Player", $tabFont, $dimBrush, 196, 194)
-    $graphics.DrawString("Weapons", $tabFont, $dimBrush, 294, 194)
-    $graphics.DrawString("Maps", $tabFont, $dimBrush, 430, 194)
-    $graphics.DrawString("Dynamic", $tabFont, $dimBrush, 522, 194)
-    $graphics.DrawString("Mouse aim  E select  R close", $statusFont, $mutedBrush, 114, 238)
+    $graphics.DrawString("Mouse aim  E select  R / Esc close", $statusFont, $mutedBrush, 114, 194)
+    $pageLabel = "Page 1 / {0}" -f $pageCount
+    $pageSize = $graphics.MeasureString($pageLabel, $statusFont)
+    $graphics.DrawString($pageLabel, $statusFont, $interactionBrush, 912 - $pageSize.Width, 194)
 
     $rowX = 112
-    $rowY = 286
+    $rowY = 240
     $rowWidth = 800
     $rowHeight = 94
     $separatorPen = [System.Drawing.Pen]::new([System.Drawing.Color]::FromArgb(24, 255, 255, 255), 1)
@@ -613,7 +693,6 @@ function New-MenuPanelBitmap {
     $goldBrush.Dispose()
     $titleFont.Dispose()
     $subFont.Dispose()
-    $tabFont.Dispose()
     $statusFont.Dispose()
     $numFont.Dispose()
     $rowTitleFont.Dispose()
@@ -625,19 +704,26 @@ function New-MenuPanelBitmap {
     $interactionBrush.Dispose()
     $panelPath.Dispose()
 
-    $bitmap.Save($Path, [System.Drawing.Imaging.ImageFormat]::Png)
+    Save-MenuBitmapIfChanged -Bitmap $bitmap -Path $Path
     $graphics.Dispose()
     $bitmap.Dispose()
 }
 
 function New-CompositeMenuLayerBitmap {
     param(
-        [ValidateSet("Shell", "Item")]
+        [ValidateSet("Shell", "PageStatus", "PageTotal", "Item")]
         [string]$Layer,
         [int]$ItemIndex = -1,
+        [int]$PageIndex = 0,
         [bool]$Selected = $false,
         [string]$Path
     )
+
+    if ($PageIndex -lt 0 -or $PageIndex -ge $pageCount) {
+        throw "Page index $PageIndex is outside the generated page range."
+    }
+
+    $pageItems = @($pages[$PageIndex].Items)
 
     $width = 1024
     $height = 1024
@@ -649,7 +735,7 @@ function New-CompositeMenuLayerBitmap {
 
     $panel = [System.Drawing.RectangleF]::new(68, 48, 888, 928)
     $rowX = 118
-    $rowY = 318
+    $rowY = 260
     $rowWidth = 788
     $rowHeight = 82
     $rowGap = 8
@@ -728,14 +814,12 @@ function New-CompositeMenuLayerBitmap {
         $borderPen.Dispose()
 
         $goldBrush = [System.Drawing.SolidBrush]::new($gold)
-        $interactionBrush = [System.Drawing.SolidBrush]::new($interactionGold)
         if ($panelLeftAccentWidth -gt 0) {
             $graphics.FillRectangle($goldBrush, $panel.X, $panel.Y, $panelLeftAccentWidth, $panel.Height)
         }
 
         $titleFont = [System.Drawing.Font]::new("Segoe UI Semibold", 44, [System.Drawing.FontStyle]::Bold, [System.Drawing.GraphicsUnit]::Pixel)
         $subFont = [System.Drawing.Font]::new("Segoe UI Semibold", 16, [System.Drawing.FontStyle]::Bold, [System.Drawing.GraphicsUnit]::Pixel)
-        $tabFont = [System.Drawing.Font]::new("Segoe UI Semibold", 18, [System.Drawing.FontStyle]::Bold, [System.Drawing.GraphicsUnit]::Pixel)
         $statusFont = [System.Drawing.Font]::new("Segoe UI", 18, [System.Drawing.FontStyle]::Regular, [System.Drawing.GraphicsUnit]::Pixel)
         $footerFont = [System.Drawing.Font]::new("Segoe UI", 15, [System.Drawing.FontStyle]::Regular, [System.Drawing.GraphicsUnit]::Pixel)
 
@@ -747,34 +831,91 @@ function New-CompositeMenuLayerBitmap {
         $graphics.DrawLine($dividerPen, 118, 184, 906, 184)
         $dividerPen.Dispose()
 
-        Draw-MenuTabs `
-            -Graphics $graphics `
-            -Tabs $tabs `
-            -Font $tabFont `
-            -ActiveTextBrush $interactionBrush `
-            -InactiveTextBrush $dimBrush `
-            -X 118 `
-            -Y 207 `
-            -Height 34
-        $graphics.DrawString($menuHint, $statusFont, $mutedBrush, 120, 270)
+        $graphics.DrawString($menuHint, $statusFont, $mutedBrush, 120, 214)
+
+        $navX = 118
+        $navY = 810
+        $navWidth = 246
+        $navHeight = 62
+        $navGap = 25
+        for ($navIndex = 0; $navIndex -lt 3; $navIndex++) {
+            $buttonX = $navX + ($navIndex * ($navWidth + $navGap))
+            $buttonRect = [System.Drawing.RectangleF]::new($buttonX, $navY, $navWidth, $navHeight)
+            $buttonBrush = [System.Drawing.SolidBrush]::new([System.Drawing.Color]::FromArgb(28, 228, 174, 57))
+            $buttonPen = [System.Drawing.Pen]::new([System.Drawing.Color]::FromArgb(112, 228, 174, 57), 1)
+            $graphics.FillRectangle($buttonBrush, $buttonRect)
+            $graphics.DrawRectangle($buttonPen, $buttonRect.X, $buttonRect.Y, $buttonRect.Width, $buttonRect.Height)
+            $buttonBrush.Dispose()
+            $buttonPen.Dispose()
+        }
 
         $footerPen = [System.Drawing.Pen]::new([System.Drawing.Color]::FromArgb(70, 228, 174, 57), 1)
-        $graphics.DrawLine($footerPen, 118, 880, 906, 880)
+        $graphics.DrawLine($footerPen, 118, 896, 906, 896)
         $footerPen.Dispose()
         $footerSize = $graphics.MeasureString($menuFooter, $footerFont)
-        $graphics.DrawString($menuFooter, $footerFont, $dimBrush, 512 - ($footerSize.Width / 2), 916)
+        $graphics.DrawString($menuFooter, $footerFont, $dimBrush, 512 - ($footerSize.Width / 2), 920)
 
         $goldBrush.Dispose()
-        $interactionBrush.Dispose()
         $titleFont.Dispose()
         $subFont.Dispose()
-        $tabFont.Dispose()
         $statusFont.Dispose()
         $footerFont.Dispose()
         $panelPath.Dispose()
     }
-    elseif ($ItemIndex -ge 0 -and $ItemIndex -lt $items.Count) {
-        $item = $items[$ItemIndex]
+    elseif ($Layer -eq "PageStatus") {
+        $interactionBrush = [System.Drawing.SolidBrush]::new($interactionGold)
+        $pageFont = [System.Drawing.Font]::new("Segoe UI Semibold", 17, [System.Drawing.FontStyle]::Bold, [System.Drawing.GraphicsUnit]::Pixel)
+        $navFont = [System.Drawing.Font]::new("Segoe UI Semibold", 20, [System.Drawing.FontStyle]::Bold, [System.Drawing.GraphicsUnit]::Pixel)
+
+        $pageLabel = "PAGE {0}" -f ($PageIndex + 1)
+        $pageSize = $graphics.MeasureString($pageLabel, $pageFont)
+        $graphics.DrawString($pageLabel, $pageFont, $interactionBrush, 850 - $pageSize.Width, 216)
+
+        $navLabels = @("<  PREVIOUS", "NEXT  >", "CLOSE")
+        $navX = 118
+        $navY = 810
+        $navWidth = 246
+        $navHeight = 62
+        $navGap = 25
+        for ($navIndex = 0; $navIndex -lt $navLabels.Count; $navIndex++) {
+            $enabled = $navIndex -eq 2 -or
+                ($navIndex -eq 0 -and $PageIndex -gt 0) -or
+                ($navIndex -eq 1 -and $PageIndex -lt ($pageCount - 1))
+            $buttonX = $navX + ($navIndex * ($navWidth + $navGap))
+            $buttonRect = [System.Drawing.RectangleF]::new($buttonX, $navY, $navWidth, $navHeight)
+
+            if (!$enabled) {
+                $disabledBrush = [System.Drawing.SolidBrush]::new([System.Drawing.Color]::FromArgb(218, $panelTopColor))
+                $disabledPen = [System.Drawing.Pen]::new([System.Drawing.Color]::FromArgb(30, 228, 174, 57), 1)
+                $graphics.FillRectangle($disabledBrush, $buttonRect)
+                $graphics.DrawRectangle($disabledPen, $buttonRect.X, $buttonRect.Y, $buttonRect.Width, $buttonRect.Height)
+                $disabledBrush.Dispose()
+                $disabledPen.Dispose()
+            }
+
+            $labelSize = $graphics.MeasureString($navLabels[$navIndex], $navFont)
+            $labelBrush = if ($enabled) { $titleBrush } else { $dimBrush }
+            $graphics.DrawString(
+                $navLabels[$navIndex],
+                $navFont,
+                $labelBrush,
+                $buttonRect.X + (($buttonRect.Width - $labelSize.Width) / 2),
+                $buttonRect.Y + (($buttonRect.Height - $labelSize.Height) / 2))
+        }
+
+        $interactionBrush.Dispose()
+        $pageFont.Dispose()
+        $navFont.Dispose()
+    }
+    elseif ($Layer -eq "PageTotal") {
+        $interactionBrush = [System.Drawing.SolidBrush]::new($interactionGold)
+        $pageFont = [System.Drawing.Font]::new("Segoe UI Semibold", 17, [System.Drawing.FontStyle]::Bold, [System.Drawing.GraphicsUnit]::Pixel)
+        $graphics.DrawString(("/ {0}" -f $pageCount), $pageFont, $interactionBrush, 860, 216)
+        $interactionBrush.Dispose()
+        $pageFont.Dispose()
+    }
+    elseif ($ItemIndex -ge 0 -and $ItemIndex -lt $pageItems.Count) {
+        $item = $pageItems[$ItemIndex]
         $currentY = $rowY + ($ItemIndex * ($rowHeight + $rowGap))
         $rowRect = [System.Drawing.RectangleF]::new($rowX, $currentY, $rowWidth, $rowHeight)
 
@@ -831,7 +972,7 @@ function New-CompositeMenuLayerBitmap {
     $titleBrush.Dispose()
     $mutedBrush.Dispose()
     $dimBrush.Dispose()
-    $bitmap.Save($Path, [System.Drawing.Imaging.ImageFormat]::Png)
+    Save-MenuBitmapIfChanged -Bitmap $bitmap -Path $Path
     $graphics.Dispose()
     $bitmap.Dispose()
 }
@@ -839,6 +980,7 @@ function New-CompositeMenuLayerBitmap {
 function New-CompositeMenuPreview {
     param(
         [int]$SelectedIndex,
+        [int]$PageIndex = 0,
         [string]$Path
     )
 
@@ -851,10 +993,19 @@ function New-CompositeMenuPreview {
     $graphics.DrawImageUnscaled($shell, 0, 0)
     $shell.Dispose()
 
+    $pageStatusName = "menu_page_status_{0}.png" -f ($PageIndex + 1)
+    $pageStatus = [System.Drawing.Image]::FromFile((Join-Path $OutputDir $pageStatusName))
+    $graphics.DrawImageUnscaled($pageStatus, 0, 0)
+    $pageStatus.Dispose()
+
+    $pageTotal = [System.Drawing.Image]::FromFile((Join-Path $OutputDir "menu_page_total.png"))
+    $graphics.DrawImageUnscaled($pageTotal, 0, 0)
+    $pageTotal.Dispose()
+
     if ($SelectedIndex -ge 0 -and $SelectedIndex -lt $items.Count) {
         $highlight = [System.Drawing.Image]::FromFile(
             (Join-Path $OutputDir "menu_highlight.png"))
-        $destination = [System.Drawing.Rectangle]::new(118, 318 + ($SelectedIndex * 90), 788, 82)
+        $destination = [System.Drawing.Rectangle]::new(118, 260 + ($SelectedIndex * 90), 788, 82)
         $source = [System.Drawing.Rectangle]::new(118, 471, 788, 82)
         $graphics.DrawImage(
             $highlight,
@@ -865,13 +1016,18 @@ function New-CompositeMenuPreview {
     }
 
     for ($i = 0; $i -lt $items.Count; $i++) {
-        $textureName = "menu_item_{0}_idle.png" -f ($i + 1)
+        $textureName = if ($PageIndex -eq 0) {
+            "menu_item_{0}_idle.png" -f ($i + 1)
+        }
+        else {
+            "menu_item_{0}_page_{1}_idle.png" -f ($i + 1), ($PageIndex + 1)
+        }
         $layer = [System.Drawing.Image]::FromFile((Join-Path $OutputDir $textureName))
         $graphics.DrawImageUnscaled($layer, 0, 0)
         $layer.Dispose()
     }
 
-    $bitmap.Save($Path, [System.Drawing.Imaging.ImageFormat]::Png)
+    Save-MenuBitmapIfChanged -Bitmap $bitmap -Path $Path
     $graphics.Dispose()
     $bitmap.Dispose()
 }
@@ -884,17 +1040,150 @@ function Set-MenuPanelFrameControlPoint {
     return $regex.Replace($Content, '${1}34${2}1${3}', 1)
 }
 
-function Remove-MenuTextureFrameOperator {
-    param([string]$Content)
+function Set-MenuPageVisibility {
+    param(
+        [string]$Content,
+        [int]$OneBasedPage
+    )
 
-    $operatorPattern = '(?s)\t\t\{\s*_class = "C_OP_SetFloat"(?:(?!\t\t\{\s*_class = "C_OP_SetFloat").)*?m_nOutputField = 38\s*\},'
-    $operatorRegex = [regex]::new($operatorPattern)
-    $match = $operatorRegex.Match($Content)
-    if (!$match.Success) {
-        throw "Could not find the texture-frame operator."
+    $pageText = $OneBasedPage.ToString("0.000000", [System.Globalization.CultureInfo]::InvariantCulture)
+    $rangeMinText = ($OneBasedPage - 0.25).ToString("0.000000", [System.Globalization.CultureInfo]::InvariantCulture)
+    $rangeMaxText = ($OneBasedPage + 0.25).ToString("0.000000", [System.Globalization.CultureInfo]::InvariantCulture)
+    $visibilityOperator = @"
+		{
+			_class = "C_OP_SetFloat"
+			m_InputValue =
+			{
+				m_nType = "PF_TYPE_CONTROL_POINT_COMPONENT"
+				m_nMapType = "PF_MAP_TYPE_NOTCHED"
+				m_nControlPoint = 17
+				m_nVectorComponent = 2
+				m_flInput0 = $pageText
+				m_flInput1 = $pageText
+				m_flOutput0 = 0.000000
+				m_flOutput1 = 1.000000
+				m_flNotchedRangeMin = $rangeMinText
+				m_flNotchedRangeMax = $rangeMaxText
+				m_flNotchedOutputOutside = 0.000000
+				m_flNotchedOutputInside = 1.000000
+			}
+			m_nOutputField = 7
+			m_nSetMethod = "PARTICLE_SET_SCALE_CURRENT_VALUE"
+		},
+"@
+    $decayMatch = [regex]::Match($Content, '(?s)\t\t\{\s*_class = "C_OP_Decay"')
+    if (!$decayMatch.Success) {
+        throw "Could not find C_OP_Decay while adding page visibility."
     }
 
-    return $Content.Remove($match.Index, $match.Length)
+    return $Content.Substring(0, $decayMatch.Index) +
+        $visibilityOperator.TrimEnd("`r", "`n") + "`r`n" +
+        $Content.Substring($decayMatch.Index)
+}
+
+function Set-MenuHoverVisibility {
+    param(
+        [string]$Content,
+        [int]$HoverTarget
+    )
+
+    $targetText = $HoverTarget.ToString("0.000000", [System.Globalization.CultureInfo]::InvariantCulture)
+    $rangeMinText = ($HoverTarget - 0.25).ToString("0.000000", [System.Globalization.CultureInfo]::InvariantCulture)
+    $rangeMaxText = ($HoverTarget + 0.25).ToString("0.000000", [System.Globalization.CultureInfo]::InvariantCulture)
+    $visibilityOperator = @"
+		{
+			_class = "C_OP_SetFloat"
+			m_InputValue =
+			{
+				m_nType = "PF_TYPE_CONTROL_POINT_COMPONENT"
+				m_nMapType = "PF_MAP_TYPE_NOTCHED"
+				m_nControlPoint = 34
+				m_nVectorComponent = 1
+				m_flInput0 = $targetText
+				m_flInput1 = $targetText
+				m_flOutput0 = 0.000000
+				m_flOutput1 = 0.920000
+				m_flNotchedRangeMin = $rangeMinText
+				m_flNotchedRangeMax = $rangeMaxText
+				m_flNotchedOutputOutside = 0.000000
+				m_flNotchedOutputInside = 0.920000
+			}
+			m_nOutputField = 7
+			m_nSetMethod = "PARTICLE_SET_SCALE_CURRENT_VALUE"
+		},
+"@
+    $decayMatch = [regex]::Match($Content, '(?s)\t\t\{\s*_class = "C_OP_Decay"')
+    if (!$decayMatch.Success) {
+        throw "Could not find C_OP_Decay while adding hover visibility."
+    }
+
+    return $Content.Substring(0, $decayMatch.Index) +
+        $visibilityOperator.TrimEnd("`r", "`n") + "`r`n" +
+        $Content.Substring($decayMatch.Index)
+}
+
+function Set-MenuLiteralSelfIllumination {
+    param([string]$Content)
+
+    # Replace only the self-illumination value block. A regex spanning forward
+    # to m_flDiffuseAmount also consumes the overlay flag and the min/max-size
+    # blocks that sit between these fields, which makes every sprite size zero.
+    $fieldMarker = "`t`t`tm_flSelfIllumAmount"
+    $fieldStart = $Content.IndexOf($fieldMarker, [System.StringComparison]::Ordinal)
+    if ($fieldStart -lt 0) {
+        throw "Could not find the sprite self-illumination input."
+    }
+
+    $blockStart = $Content.IndexOf('{', $fieldStart)
+    if ($blockStart -lt 0) {
+        throw "Could not find the sprite self-illumination value block."
+    }
+
+    $depth = 0
+    $blockEnd = -1
+    for ($index = $blockStart; $index -lt $Content.Length; $index++) {
+        if ($Content[$index] -eq '{') {
+            $depth++
+        }
+        elseif ($Content[$index] -eq '}') {
+            $depth--
+            if ($depth -eq 0) {
+                $blockEnd = $index + 1
+                break
+            }
+        }
+    }
+    if ($blockEnd -lt 0) {
+        throw "Could not find the end of the sprite self-illumination value block."
+    }
+
+    $replacement = @"
+			m_flSelfIllumAmount =
+			{
+				m_nType = "PF_TYPE_LITERAL"
+				m_nMapType = "PF_MAP_TYPE_DIRECT"
+				m_flLiteralValue = 1.000000
+			}
+"@
+
+    return $Content.Substring(0, $fieldStart) +
+        $replacement.TrimEnd("`r", "`n") +
+        $Content.Substring($blockEnd)
+}
+
+function Assert-MenuOverlayRenderer {
+    param([string]$Content)
+
+    $requiredFields = @(
+        'm_bOnlyRenderInEffecsGameOverlay = true',
+        'm_flMinSize =',
+        'm_flMaxSize ='
+    )
+    foreach ($requiredField in $requiredFields) {
+        if (!$Content.Contains($requiredField, [System.StringComparison]::Ordinal)) {
+            throw "Generated menu particle lost required renderer field: $requiredField"
+        }
+    }
 }
 
 function Set-MenuHighlightParticleBehavior {
@@ -904,13 +1193,6 @@ function Set-MenuHighlightParticleBehavior {
     )
 
     $updated = $Content
-    $operatorPattern = '(?s)\t\t\{\s*_class = "C_OP_SetFloat"(?:(?!\t\t\{\s*_class = "C_OP_SetFloat").)*?m_nOutputField = 38\s*\},'
-    $operatorRegex = [regex]::new($operatorPattern)
-    $match = $operatorRegex.Match($updated)
-    if (!$match.Success) {
-        throw "Could not find the template texture-frame operator for the highlight particle."
-    }
-
     $alphaText = $Alpha.ToString("0.000000", [System.Globalization.CultureInfo]::InvariantCulture)
     $visibilityOperator = @"
 		{
@@ -934,14 +1216,20 @@ function Set-MenuHighlightParticleBehavior {
 			m_nSetMethod = "PARTICLE_SET_SCALE_CURRENT_VALUE"
 		},
 "@
-    $updated = $updated.Substring(0, $match.Index) + $visibilityOperator.TrimEnd("`r", "`n") + $updated.Substring($match.Index + $match.Length)
+    $decayMatch = [regex]::Match($updated, '(?s)\t\t\{\s*_class = "C_OP_Decay"')
+    if (!$decayMatch.Success) {
+        throw "Could not find C_OP_Decay while adding highlight visibility."
+    }
+    $updated = $updated.Substring(0, $decayMatch.Index) +
+        $visibilityOperator.TrimEnd("`r", "`n") + "`r`n" +
+        $updated.Substring($decayMatch.Index)
 
     # CenterYOffset uses normalized half-canvas units. The shared texture grid
-    # has row centers at 359 + N*90 on a 1024px canvas. Positive renderer Y is
+    # has row centers at 301 + N*90 on a 1024px canvas. Positive renderer Y is
     # upward, hence: panelY - (textureY - 512) / 512.
     $canvasHalf = 512.0
     $panelY = 0.10
-    $firstRowCenterY = 359.0
+    $firstRowCenterY = 301.0
     $lastRowCenterY = $firstRowCenterY + (($items.Count - 1) * 90.0)
     $firstRendererY = $panelY - (($firstRowCenterY - $canvasHalf) / $canvasHalf)
     $lastRendererY = $panelY - (($lastRowCenterY - $canvasHalf) / $canvasHalf)
@@ -973,7 +1261,7 @@ function Set-MenuCursorParticleBehavior {
 
     # The cursor is always one live child while the menu exists. CP17 controls
     # lifecycle alpha; CP33.z and CP34.z control continuous X/Y movement.
-    $updated = Remove-MenuTextureFrameOperator -Content $Content
+    $updated = $Content
 
     $centerXPattern = '(?s)(\t\t\tm_flCenterXOffset =\s*\{.*?)(\t\t\t\})'
     $centerXRegex = [regex]::new($centerXPattern)
@@ -1015,14 +1303,33 @@ function New-MenuRootParticleDefinition {
     $children = [System.Text.StringBuilder]::new()
     [void]$children.AppendLine("`tm_Children =")
     [void]$children.AppendLine("`t[")
-    for ($i = 1; $i -le $items.Count; $i++) {
+    # Keep every HUD layer as a direct child of the networked root. Source 2
+    # does not reliably propagate server-controlled CP17/CP33/CP34 values
+    # through a child container to its grandchildren.
+    for ($pageIndex = 1; $pageIndex -le $pageCount; $pageIndex++) {
         [void]$children.AppendLine("`t`t{")
-        [void]$children.AppendLine(("`t`t`tm_ChildRef = resource:`"particles/swift_particle_menu/menu_item_{0}.vpcf`"" -f $i))
+        [void]$children.AppendLine(("`t`t`tm_ChildRef = resource:`"particles/swift_particle_menu/menu_page_{0}_status.vpcf`"" -f $pageIndex))
         [void]$children.AppendLine("`t`t},")
+        for ($itemIndex = 1; $itemIndex -le $itemsPerPage; $itemIndex++) {
+            [void]$children.AppendLine("`t`t{")
+            [void]$children.AppendLine((
+                "`t`t`tm_ChildRef = resource:`"particles/swift_particle_menu/menu_page_{0}_item_{1}.vpcf`"" -f
+                $pageIndex,
+                $itemIndex))
+            [void]$children.AppendLine("`t`t},")
+        }
     }
+    [void]$children.AppendLine("`t`t{")
+    [void]$children.AppendLine("`t`t`tm_ChildRef = resource:`"particles/swift_particle_menu/menu_page_total.vpcf`"")
+    [void]$children.AppendLine("`t`t},")
     [void]$children.AppendLine("`t`t{")
     [void]$children.AppendLine("`t`t`tm_ChildRef = resource:`"particles/swift_particle_menu/menu_highlight.vpcf`"")
     [void]$children.AppendLine("`t`t},")
+    for ($buttonIndex = 1; $buttonIndex -le 3; $buttonIndex++) {
+        [void]$children.AppendLine("`t`t{")
+        [void]$children.AppendLine(("`t`t`tm_ChildRef = resource:`"particles/swift_particle_menu/menu_navigation_highlight_{0}.vpcf`"" -f $buttonIndex))
+        [void]$children.AppendLine("`t`t},")
+    }
     [void]$children.AppendLine("`t`t{")
     [void]$children.AppendLine("`t`t`tm_ChildRef = resource:`"particles/swift_particle_menu/menu_cursor.vpcf`"")
     [void]$children.AppendLine("`t`t},")
@@ -1034,7 +1341,8 @@ function New-MenuRootParticleDefinition {
         "`r`n$($children.ToString().TrimEnd())`r`n}",
         1)
 
-    [System.IO.File]::WriteAllText($Path, $content, [System.Text.UTF8Encoding]::new($false))
+    $content = Remove-TrailingWhitespace -Content $content
+    Save-TextFileIfChanged -Content $content -Path $Path
 }
 
 function New-MenuParticleDefinition {
@@ -1042,15 +1350,17 @@ function New-MenuParticleDefinition {
         [string]$TextureName,
         [string]$Path,
         [double]$Radius = 36.0,
-        [double]$Lifespan = 99999.0
+        [double]$Lifespan = 99999.0,
+        [int]$VisiblePage = 0,
+        [int]$VisibleHover = 0,
+        [switch]$PreserveTemplateWhitespace
     )
 
     $texturePath = "materials/swift_particle_menu/$TextureName.vtex"
     $particleRoot = Join-Path (Split-Path -Parent (Split-Path -Parent $OutputDir)) "particles\swift_particle_menu"
     $localTemplateCandidates = @(
-        (Join-Path $particleRoot "menu_panel_1.vpcf"),
-        (Join-Path $particleRoot "menu_item_1.vpcf"),
-        (Join-Path $particleRoot "menu_item_1_overlay_lifetime_test.vpcf")
+        (Join-Path $particleRoot "menu_item_1_overlay_lifetime_test.vpcf"),
+        (Join-Path $particleRoot "menu_item_1.vpcf")
     )
     $localTemplate = $localTemplateCandidates | Where-Object { Test-Path -LiteralPath $_ } | Select-Object -First 1
     if ($localTemplate) {
@@ -1059,8 +1369,11 @@ function New-MenuParticleDefinition {
             $content,
             'resource:"materials/swift_particle_menu/[^"]+\.vtex"',
             ('resource:"{0}"' -f $texturePath))
-        if ($TextureName -match '^menu_item_(\d+)$') {
-            $content = Remove-MenuTextureFrameOperator -Content $content
+        if ($VisibleHover -gt 0) {
+            $content = Set-MenuHoverVisibility -Content $content -HoverTarget $VisibleHover
+        }
+        elseif ($VisiblePage -gt 0) {
+            $content = Set-MenuPageVisibility -Content $content -OneBasedPage $VisiblePage
         }
         elseif ($TextureName -eq "menu_highlight") {
             $content = Set-MenuHighlightParticleBehavior `
@@ -1073,7 +1386,15 @@ function New-MenuParticleDefinition {
         elseif ($TextureName -eq "menu_panel") {
             $content = Set-MenuPanelFrameControlPoint -Content $content
         }
-        [System.IO.File]::WriteAllText($Path, $content, [System.Text.UTF8Encoding]::new($false))
+        $content = Set-MenuLiteralSelfIllumination -Content $content
+        Assert-MenuOverlayRenderer -Content $content
+        if ($PreserveTemplateWhitespace) {
+            $content = Remove-MenuLifecycleBlockTrailingWhitespace -Content $content
+        }
+        else {
+            $content = Remove-TrailingWhitespace -Content $content
+        }
+        Save-TextFileIfChanged -Content $content -Path $Path
         return
     }
 
@@ -1124,7 +1445,8 @@ function New-MenuParticleDefinition {
 }
 "@
 
-    [System.IO.File]::WriteAllText($Path, $content, [System.Text.UTF8Encoding]::new($false))
+    $content = Remove-TrailingWhitespace -Content $content
+    Save-TextFileIfChanged -Content $content -Path $Path
 }
 
 function New-MenuTextureDefinition {
@@ -1183,7 +1505,7 @@ function New-MenuTextureDefinition {
 }
 "@
 
-    [System.IO.File]::WriteAllText($Path, $content, [System.Text.UTF8Encoding]::new($false))
+    Save-TextFileIfChanged -Content $content -Path $Path
 }
 
 function New-MenuSequenceDefinition {
@@ -1198,7 +1520,40 @@ sequence 0
 frame $TextureName.png 1
 "@
 
-    [System.IO.File]::WriteAllText($Path, $content, [System.Text.UTF8Encoding]::new($false))
+    Save-TextFileIfChanged -Content $content -Path $Path
+}
+
+function New-SingleFrameSequenceDefinition {
+    param(
+        [string]$FrameName,
+        [string]$Path
+    )
+
+    $content = @"
+sequence 0
+
+frame $FrameName 1
+"@
+    Save-TextFileIfChanged -Content $content -Path $Path
+}
+
+function New-LegacyItemSequenceDefinition {
+    param(
+        [string]$FrameName,
+        [string]$Path
+    )
+
+    # The pre-pagination item particles are still used by the custom Fixed and
+    # FollowPosition modes. Keep the duplicate terminal frame: Source 2 assigns
+    # a zero display time to the final MKS frame, so a one-frame sequence can
+    # disappear in those compatibility paths.
+    $content = @"
+sequence 0
+
+frame $FrameName 1
+frame $FrameName 1
+"@
+    Save-TextFileIfChanged -Content $content -Path $Path
 }
 
 function New-MenuPanelSequenceDefinition {
@@ -1217,55 +1572,42 @@ function New-MenuPanelSequenceDefinition {
     # a duplicate sentinel after Close and address only frames 0..6 in code.
     [void]$builder.AppendLine(("frame menu_panel_{0}.png 1" -f $items.Count))
 
-    [System.IO.File]::WriteAllText($Path, $builder.ToString(), [System.Text.UTF8Encoding]::new($false))
-}
-
-function New-CompositeItemSequenceDefinition {
-    param(
-        [string]$TextureName,
-        [string]$Path
-    )
-
-    $content = @"
-sequence 0
-
-frame ${TextureName}_idle.png 1
-frame ${TextureName}_idle.png 1
-"@
-
-    [System.IO.File]::WriteAllText($Path, $content, [System.Text.UTF8Encoding]::new($false))
-}
-
-function New-DuplicatedFrameSequenceDefinition {
-    param(
-        [string]$TextureName,
-        [string]$Path
-    )
-
-    $content = @"
-sequence 0
-
-frame $TextureName.png 1
-frame $TextureName.png 1
-"@
-
-    [System.IO.File]::WriteAllText($Path, $content, [System.Text.UTF8Encoding]::new($false))
+    Save-TextFileIfChanged -Content $builder.ToString() -Path $Path
 }
 
 for ($i = 0; $i -lt $items.Count; $i++) {
-    $item = $items[$i]
-    $textureName = "menu_item_{0}" -f ($i + 1)
-    New-CompositeMenuLayerBitmap `
-        -Layer Item `
-        -ItemIndex $i `
-        -Selected $false `
-        -Path (Join-Path $OutputDir "${textureName}_idle.png")
+    $legacyTextureName = "menu_item_{0}" -f ($i + 1)
+    for ($pageIndex = 0; $pageIndex -lt $pageCount; $pageIndex++) {
+        $frameName = if ($pageIndex -eq 0) {
+            "${legacyTextureName}_idle.png"
+        }
+        else {
+            "${legacyTextureName}_page_$($pageIndex + 1)_idle.png"
+        }
+        New-CompositeMenuLayerBitmap `
+            -Layer Item `
+            -ItemIndex $i `
+            -PageIndex $pageIndex `
+            -Selected $false `
+            -Path (Join-Path $OutputDir $frameName)
+
+        $pageTextureName = "menu_page_{0}_item_{1}" -f ($pageIndex + 1), ($i + 1)
+        New-MenuTextureDefinition `
+            -TextureName $pageTextureName `
+            -Path (Join-Path $OutputDir "$pageTextureName.vtex")
+        New-SingleFrameSequenceDefinition `
+            -FrameName $frameName `
+            -Path (Join-Path $OutputDir "$pageTextureName.mks")
+    }
+
+    # ScreenLocked uses menu_page_N_item_M, while the custom Fixed and
+    # FollowPosition compatibility modes still use these legacy item textures.
     New-MenuTextureDefinition `
-        -TextureName $textureName `
-        -Path (Join-Path $OutputDir "$textureName.vtex")
-    New-CompositeItemSequenceDefinition `
-        -TextureName $textureName `
-        -Path (Join-Path $OutputDir "$textureName.mks")
+        -TextureName $legacyTextureName `
+        -Path (Join-Path $OutputDir "$legacyTextureName.vtex")
+    New-LegacyItemSequenceDefinition `
+        -FrameName "${legacyTextureName}_idle.png" `
+        -Path (Join-Path $OutputDir "$legacyTextureName.mks")
 }
 
 New-CompositeMenuLayerBitmap `
@@ -1274,9 +1616,34 @@ New-CompositeMenuLayerBitmap `
 New-MenuTextureDefinition `
     -TextureName "menu_shell" `
     -Path (Join-Path $OutputDir "menu_shell.vtex")
-New-DuplicatedFrameSequenceDefinition `
-    -TextureName "menu_shell" `
+New-SingleFrameSequenceDefinition `
+    -FrameName "menu_shell.png" `
     -Path (Join-Path $OutputDir "menu_shell.mks")
+
+for ($pageIndex = 0; $pageIndex -lt $pageCount; $pageIndex++) {
+    $pageStatusTextureName = "menu_page_{0}_status" -f ($pageIndex + 1)
+    $pageStatusFrameName = "menu_page_status_{0}.png" -f ($pageIndex + 1)
+    New-CompositeMenuLayerBitmap `
+        -Layer PageStatus `
+        -PageIndex $pageIndex `
+        -Path (Join-Path $OutputDir $pageStatusFrameName)
+    New-MenuTextureDefinition `
+        -TextureName $pageStatusTextureName `
+        -Path (Join-Path $OutputDir "$pageStatusTextureName.vtex")
+    New-SingleFrameSequenceDefinition `
+        -FrameName $pageStatusFrameName `
+        -Path (Join-Path $OutputDir "$pageStatusTextureName.mks")
+}
+
+New-CompositeMenuLayerBitmap `
+    -Layer PageTotal `
+    -Path (Join-Path $OutputDir "menu_page_total.png")
+New-MenuTextureDefinition `
+    -TextureName "menu_page_total" `
+    -Path (Join-Path $OutputDir "menu_page_total.vtex")
+New-SingleFrameSequenceDefinition `
+    -FrameName "menu_page_total.png" `
+    -Path (Join-Path $OutputDir "menu_page_total.mks")
 
 New-HighlightBitmap -Path (Join-Path $OutputDir "menu_highlight.png")
 New-MenuTextureDefinition `
@@ -1285,6 +1652,20 @@ New-MenuTextureDefinition `
 New-MenuSequenceDefinition `
     -TextureName "menu_highlight" `
     -Path (Join-Path $OutputDir "menu_highlight.mks")
+
+for ($buttonIndex = 0; $buttonIndex -lt 3; $buttonIndex++) {
+    $navigationTextureName = "menu_navigation_highlight_{0}" -f ($buttonIndex + 1)
+    $navigationFrameName = "$navigationTextureName.png"
+    New-NavigationHighlightBitmap `
+        -ButtonIndex $buttonIndex `
+        -Path (Join-Path $OutputDir $navigationFrameName)
+    New-MenuTextureDefinition `
+        -TextureName $navigationTextureName `
+        -Path (Join-Path $OutputDir "$navigationTextureName.vtex")
+    New-SingleFrameSequenceDefinition `
+        -FrameName $navigationFrameName `
+        -Path (Join-Path $OutputDir "$navigationTextureName.mks")
+}
 
 New-MenuCursorBitmap -Path (Join-Path $OutputDir "menu_cursor.png")
 New-MenuTextureDefinition `
@@ -1305,50 +1686,44 @@ New-CompositeMenuPreview `
 New-CompositeMenuPreview `
     -SelectedIndex 5 `
     -Path (Join-Path $previewDir "menu_item_6_selected.png")
-
-New-HeaderBitmap -Path (Join-Path $OutputDir "menu_header.png")
-New-MenuTextureDefinition `
-    -TextureName "menu_header" `
-    -Path (Join-Path $OutputDir "menu_header.vtex")
-New-MenuSequenceDefinition `
-    -TextureName "menu_header" `
-    -Path (Join-Path $OutputDir "menu_header.mks")
-
-New-MenuPanelBitmap `
-    -SelectedIndex -1 `
-    -Path (Join-Path $OutputDir "menu_panel_idle.png")
-
-for ($i = 0; $i -lt $items.Count; $i++) {
-    $textureName = "menu_panel_{0}" -f ($i + 1)
-    New-MenuPanelBitmap `
-        -SelectedIndex $i `
-        -Path (Join-Path $OutputDir "$textureName.png")
-    New-MenuTextureDefinition `
-        -TextureName $textureName `
-        -Path (Join-Path $OutputDir "$textureName.vtex")
-    New-MenuSequenceDefinition `
-        -TextureName $textureName `
-        -Path (Join-Path $OutputDir "$textureName.mks")
+if ($pageCount -gt 1) {
+    New-CompositeMenuPreview `
+        -SelectedIndex 0 `
+        -PageIndex 1 `
+        -Path (Join-Path $previewDir "menu_page_2_item_1_selected.png")
 }
-
-New-MenuTextureDefinition `
-    -TextureName "menu_panel" `
-    -Path (Join-Path $OutputDir "menu_panel.vtex")
-New-MenuPanelSequenceDefinition `
-    -Path (Join-Path $OutputDir "menu_panel.mks")
 
 $particleDir = Join-Path (Split-Path -Parent (Split-Path -Parent $OutputDir)) "particles\swift_particle_menu"
 New-Item -ItemType Directory -Force -Path $particleDir | Out-Null
 
-for ($i = 1; $i -le $items.Count; $i++) {
+# These particles are not children of the paginated HUD root, but they remain
+# live compatibility resources for custom Fixed and FollowPosition menus. Build
+# them from the same validated overlay renderer template so pagination changes
+# cannot leave them with missing size/overlay fields or stale frame operators.
+for ($itemIndex = 1; $itemIndex -le $itemsPerPage; $itemIndex++) {
+    $legacyItemName = "menu_item_{0}" -f $itemIndex
     New-MenuParticleDefinition `
-        -TextureName ("menu_item_{0}" -f $i) `
-        -Path (Join-Path $particleDir ("menu_item_{0}.vpcf" -f $i))
+        -TextureName $legacyItemName `
+        -Path (Join-Path $particleDir "$legacyItemName.vpcf") `
+        -PreserveTemplateWhitespace
+}
 
+for ($pageIndex = 1; $pageIndex -le $pageCount; $pageIndex++) {
+    for ($itemIndex = 1; $itemIndex -le $itemsPerPage; $itemIndex++) {
+        $pageItemName = "menu_page_{0}_item_{1}" -f $pageIndex, $itemIndex
+        New-MenuParticleDefinition `
+            -TextureName $pageItemName `
+            -Path (Join-Path $particleDir "$pageItemName.vpcf") `
+            -VisiblePage $pageIndex
+    }
+
+    $pageStatusName = "menu_page_{0}_status" -f $pageIndex
+    $pageStatusPath = Join-Path $particleDir ("menu_page_{0}_status.vpcf" -f $pageIndex)
     New-MenuParticleDefinition `
-        -TextureName ("menu_panel_{0}" -f $i) `
-        -Path (Join-Path $particleDir ("menu_panel_{0}.vpcf" -f $i)) `
-        -Radius 42.0
+        -TextureName $pageStatusName `
+        -Path $pageStatusPath `
+        -Radius 42.0 `
+        -VisiblePage $pageIndex
 
 }
 
@@ -1357,28 +1732,32 @@ New-MenuParticleDefinition `
     -Path (Join-Path $particleDir "menu_highlight.vpcf") `
     -Radius 38.0
 
+for ($buttonIndex = 1; $buttonIndex -le 3; $buttonIndex++) {
+    $navigationName = "menu_navigation_highlight_{0}" -f $buttonIndex
+    New-MenuParticleDefinition `
+        -TextureName $navigationName `
+        -Path (Join-Path $particleDir "$navigationName.vpcf") `
+        -Radius 42.0 `
+        -VisibleHover ($buttonIndex + 6)
+}
+
 New-MenuParticleDefinition `
     -TextureName "menu_cursor" `
     -Path (Join-Path $particleDir "menu_cursor.vpcf") `
     -Radius 42.0
 
 New-MenuParticleDefinition `
-    -TextureName "menu_header" `
-    -Path (Join-Path $particleDir "menu_header.vpcf") `
-    -Radius 38.0
-
-New-MenuParticleDefinition `
     -TextureName "menu_shell" `
     -Path (Join-Path $particleDir "menu_shell.vpcf") `
     -Radius 42.0
 
+New-MenuParticleDefinition `
+    -TextureName "menu_page_total" `
+    -Path (Join-Path $particleDir "menu_page_total.vpcf") `
+    -Radius 42.0
+
 New-MenuRootParticleDefinition `
     -Path (Join-Path $particleDir "menu_hud_root.vpcf")
-
-New-MenuParticleDefinition `
-    -TextureName "menu_panel" `
-    -Path (Join-Path $particleDir "menu_panel.vpcf") `
-    -Radius 42.0
 
 Write-Host "Generated menu PNG assets in $OutputDir"
 Write-Host "Generated menu VPCF assets in $particleDir"

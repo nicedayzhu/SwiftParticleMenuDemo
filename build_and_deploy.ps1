@@ -8,6 +8,9 @@ param(
     [switch]$SkipServerVpk,
     [switch]$SkipServerGameInfo,
     [switch]$NoClean,
+    [switch]$ForceAssetRebuild,
+    [switch]$IncludeLegacyAssets,
+    [switch]$VerboseAssetCompiler,
     [string]$MenuConfigPath = (Join-Path $PSScriptRoot "menu_config.json")
 )
 
@@ -36,6 +39,9 @@ if ($PSVersionTable.PSEdition -ne "Core" -or $PSVersionTable.PSVersion.Major -lt
     if ($SkipServerVpk.IsPresent) { $pwshArgs += "-SkipServerVpk" }
     if ($SkipServerGameInfo.IsPresent) { $pwshArgs += "-SkipServerGameInfo" }
     if ($NoClean.IsPresent) { $pwshArgs += "-NoClean" }
+    if ($ForceAssetRebuild.IsPresent) { $pwshArgs += "-ForceAssetRebuild" }
+    if ($IncludeLegacyAssets.IsPresent) { $pwshArgs += "-IncludeLegacyAssets" }
+    if ($VerboseAssetCompiler.IsPresent) { $pwshArgs += "-VerboseAssetCompiler" }
 
     & $pwsh.Source @pwshArgs
     exit $LASTEXITCODE
@@ -78,7 +84,15 @@ try {
 
     if (!$SkipAssetBuild) {
         Write-Host "Compiling Source 2 menu assets..."
-        & (Join-Path $ProjectRoot "tools\build_source2_assets.ps1") -Cs2Root $Cs2Root -AddonName $AddonName -MenuConfigPath $MenuConfigPath
+        $assetBuildArgs = @{
+            Cs2Root = $Cs2Root
+            AddonName = $AddonName
+            MenuConfigPath = $MenuConfigPath
+            ForceAssetRebuild = $ForceAssetRebuild
+            IncludeLegacyAssets = $IncludeLegacyAssets
+            VerboseAssetCompiler = $VerboseAssetCompiler
+        }
+        & (Join-Path $ProjectRoot "tools\build_source2_assets.ps1") @assetBuildArgs
     }
 
     if (!$SkipLocalVpk) {

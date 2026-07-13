@@ -1,7 +1,10 @@
 param(
     [string]$Cs2Root = "F:\Program Files (x86)\Steam\steamapps\common\Counter-Strike Global Offensive",
     [string]$AddonName = "swift_particle_menu_demo",
-    [string]$MenuConfigPath = (Join-Path $PSScriptRoot "..\menu_config.json")
+    [string]$MenuConfigPath = (Join-Path $PSScriptRoot "..\menu_config.json"),
+    [switch]$ForceAssetRebuild,
+    [switch]$IncludeLegacyAssets,
+    [switch]$VerboseAssetCompiler
 )
 
 $ErrorActionPreference = "Stop"
@@ -12,13 +15,19 @@ if ($PSVersionTable.PSEdition -ne "Core" -or $PSVersionTable.PSVersion.Major -lt
         throw "PowerShell 7+ (pwsh) is required for stable menu asset builds."
     }
 
-    & $pwsh.Source `
-        -NoProfile `
-        -ExecutionPolicy Bypass `
-        -File $PSCommandPath `
-        -Cs2Root $Cs2Root `
-        -AddonName $AddonName `
-        -MenuConfigPath $MenuConfigPath
+    $pwshArgs = @(
+        "-NoProfile",
+        "-ExecutionPolicy", "Bypass",
+        "-File", $PSCommandPath,
+        "-Cs2Root", $Cs2Root,
+        "-AddonName", $AddonName,
+        "-MenuConfigPath", $MenuConfigPath
+    )
+    if ($ForceAssetRebuild.IsPresent) { $pwshArgs += "-ForceAssetRebuild" }
+    if ($IncludeLegacyAssets.IsPresent) { $pwshArgs += "-IncludeLegacyAssets" }
+    if ($VerboseAssetCompiler.IsPresent) { $pwshArgs += "-VerboseAssetCompiler" }
+
+    & $pwsh.Source @pwshArgs
     exit $LASTEXITCODE
 }
 
@@ -35,7 +44,7 @@ $gameParticleDir = Join-Path $gameAddonRoot "particles\swift_particle_menu"
 $gameDir = Join-Path $Cs2Root "game\csgo"
 $resourceCompiler = Join-Path $Cs2Root "game\bin\win64\resourcecompiler.exe"
 
-function Reset-GeneratedDirectory {
+function Assert-GeneratedDirectory {
     param(
         [Parameter(Mandatory = $true)][string]$Path,
         [Parameter(Mandatory = $true)][string]$ExpectedParent
@@ -46,14 +55,112 @@ function Reset-GeneratedDirectory {
     $expectedPrefix = $fullParent + [System.IO.Path]::DirectorySeparatorChar
     if (!$fullPath.StartsWith($expectedPrefix, [System.StringComparison]::OrdinalIgnoreCase) -or
         (Split-Path -Leaf $fullPath) -ne "swift_particle_menu") {
-        throw "Refusing to reset unexpected generated directory: $fullPath"
+        throw "Refusing to modify unexpected generated directory: $fullPath"
+    }
+}
+
+function Test-FileContentEqual {
+    param(
+        [Parameter(Mandatory = $true)][System.IO.FileInfo]$Source,
+        [Parameter(Mandatory = $true)][string]$Destination
+    )
+
+    if (!(Test-Path -LiteralPath $Destination)) {
+        return $false
     }
 
-    if (Test-Path -LiteralPath $fullPath) {
-        Remove-Item -LiteralPath $fullPath -Recurse -Force
+    $destinationInfo = Get-Item -LiteralPath $Destination
+    if ($Source.Length -ne $destinationInfo.Length) {
+        return $false
     }
 
-    New-Item -ItemType Directory -Force -Path $fullPath | Out-Null
+    $sourceHash = (Get-FileHash -Algorithm SHA256 -LiteralPath $Source.FullName).Hash
+    $destinationHash = (Get-FileHash -Algorithm SHA256 -LiteralPath $Destination).Hash
+    return $sourceHash -eq $destinationHash
+}
+
+function Sync-GeneratedDirectory {
+    param(
+        [Parameter(Mandatory = $true)][string]$Source,
+        [Parameter(Mandatory = $true)][string]$Destination,
+        [Parameter(Mandatory = $true)][string]$ExpectedParent
+    )
+
+    Assert-GeneratedDirectory -Path $Destination -ExpectedParent $ExpectedParent
+    $sourceRoot = [System.IO.Path]::GetFullPath($Source)
+    $destinationRoot = [System.IO.Path]::GetFullPath($Destination)
+    New-Item -ItemType Directory -Force -Path $destinationRoot | Out-Null
+
+    $expected = [System.Collections.Generic.HashSet[string]]::new(
+        [System.StringComparer]::OrdinalIgnoreCase)
+    $copied = 0
+    $unchanged = 0
+    foreach ($sourceFile in Get-ChildItem -LiteralPath $sourceRoot -File -Recurse) {
+        $relativePath = [System.IO.Path]::GetRelativePath($sourceRoot, $sourceFile.FullName)
+        [void]$expected.Add($relativePath)
+        $destinationPath = Join-Path $destinationRoot $relativePath
+
+        if (Test-FileContentEqual -Source $sourceFile -Destination $destinationPath) {
+            $unchanged++
+            continue
+        }
+
+        $destinationParent = Split-Path -Parent $destinationPath
+        New-Item -ItemType Directory -Force -Path $destinationParent | Out-Null
+        Copy-Item -LiteralPath $sourceFile.FullName -Destination $destinationPath -Force
+        $copied++
+    }
+
+    $removed = 0
+    foreach ($destinationFile in Get-ChildItem -LiteralPath $destinationRoot -File -Recurse) {
+        $relativePath = [System.IO.Path]::GetRelativePath($destinationRoot, $destinationFile.FullName)
+        if (!$expected.Contains($relativePath)) {
+            Remove-Item -LiteralPath $destinationFile.FullName -Force
+            $removed++
+        }
+    }
+
+    foreach ($directory in Get-ChildItem -LiteralPath $destinationRoot -Directory -Recurse |
+        Sort-Object { $_.FullName.Length } -Descending) {
+        if ($null -eq (Get-ChildItem -LiteralPath $directory.FullName -Force | Select-Object -First 1)) {
+            Remove-Item -LiteralPath $directory.FullName -Force
+        }
+    }
+
+    return [pscustomobject]@{
+        Copied = $copied
+        Removed = $removed
+        Unchanged = $unchanged
+        Changed = $copied + $removed
+    }
+}
+
+function Test-IsLegacyResource {
+    param([Parameter(Mandatory = $true)][System.IO.FileInfo]$File)
+
+    $stem = [System.IO.Path]::GetFileNameWithoutExtension($File.Name)
+    return $stem -eq "menu_header" -or
+        $stem -eq "menu_panel" -or
+        $stem -match '^menu_panel_[0-9]+$'
+}
+
+function Get-CompiledOutputPath {
+    param(
+        [Parameter(Mandatory = $true)][System.IO.FileInfo]$SourceFile,
+        [Parameter(Mandatory = $true)][string]$MaterialInputRoot,
+        [Parameter(Mandatory = $true)][string]$MaterialOutputRoot,
+        [Parameter(Mandatory = $true)][string]$ParticleOutputRoot
+    )
+
+    $outputRoot = if ($SourceFile.DirectoryName.Equals(
+            [System.IO.Path]::GetFullPath($MaterialInputRoot),
+            [System.StringComparison]::OrdinalIgnoreCase)) {
+        $MaterialOutputRoot
+    }
+    else {
+        $ParticleOutputRoot
+    }
+    return Join-Path $outputRoot ($SourceFile.Name + "_c")
 }
 
 if (!(Test-Path $resourceCompiler)) {
@@ -62,37 +169,107 @@ if (!(Test-Path $resourceCompiler)) {
 
 & (Join-Path $PSScriptRoot "generate_menu_assets.ps1") -OutputDir $sourceMaterialDir -ConfigPath $MenuConfigPath
 
-# These two trees are generated mirrors. Reset both source-content targets and
-# compiled-game targets so renamed/deleted assets cannot leak into the VPK.
-Reset-GeneratedDirectory -Path $contentMaterialDir -ExpectedParent (Join-Path $contentAddonRoot "materials")
-Reset-GeneratedDirectory -Path $contentParticleDir -ExpectedParent (Join-Path $contentAddonRoot "particles")
-Reset-GeneratedDirectory -Path $gameMaterialDir -ExpectedParent (Join-Path $gameAddonRoot "materials")
-Reset-GeneratedDirectory -Path $gameParticleDir -ExpectedParent (Join-Path $gameAddonRoot "particles")
-Copy-Item -Path (Join-Path $sourceMaterialDir "*") -Destination $contentMaterialDir -Force
-Copy-Item -Path (Join-Path $sourceParticleDir "*") -Destination $contentParticleDir -Force
+# Preserve unchanged content files and compiled outputs. Resourcecompiler can
+# then use its dependency timestamps instead of rebuilding every asset.
+$materialSync = Sync-GeneratedDirectory `
+    -Source $sourceMaterialDir `
+    -Destination $contentMaterialDir `
+    -ExpectedParent (Join-Path $contentAddonRoot "materials")
+$particleSync = Sync-GeneratedDirectory `
+    -Source $sourceParticleDir `
+    -Destination $contentParticleDir `
+    -ExpectedParent (Join-Path $contentAddonRoot "particles")
 
-$vtexs = Get-ChildItem -LiteralPath $contentMaterialDir -Filter "*.vtex"
-foreach ($vtex in $vtexs) {
-    & $resourceCompiler -game $gameDir -i $vtex.FullName -f -nop4 -v
-    if ($LASTEXITCODE -ne 0) {
-        throw "resourcecompiler failed for $($vtex.FullName)"
+Write-Host (
+    "Content sync: {0} copied, {1} removed, {2} unchanged." -f
+    ($materialSync.Copied + $particleSync.Copied),
+    ($materialSync.Removed + $particleSync.Removed),
+    ($materialSync.Unchanged + $particleSync.Unchanged))
+
+# These exact files belonged to the abandoned multi-frame page selector. They
+# are not compiler sidecars and no active resource references them. Remove only
+# these known outputs so a freshly packed VPK cannot retain the broken path.
+$obsoleteCompiledOutputs = @(
+    (Join-Path $gameMaterialDir "menu_page_status.vtex_c"),
+    (Join-Path $gameParticleDir "menu_page_status.vpcf_c"),
+    (Join-Path $gameMaterialDir "menu_navigation_highlight.vtex_c"),
+    (Join-Path $gameParticleDir "menu_navigation_highlight.vpcf_c")
+)
+foreach ($obsoletePath in $obsoleteCompiledOutputs) {
+    if (Test-Path -LiteralPath $obsoletePath) {
+        Remove-Item -LiteralPath $obsoletePath -Force
+        Write-Host "Removed obsolete multi-frame output: $obsoletePath"
     }
 }
 
-$vmats = Get-ChildItem -LiteralPath $contentMaterialDir -Filter "*.vmat"
-foreach ($vmat in $vmats) {
-    & $resourceCompiler -game $gameDir -i $vmat.FullName -f -nop4 -v
-    if ($LASTEXITCODE -ne 0) {
-        throw "resourcecompiler failed for $($vmat.FullName)"
+# Pagination originally used menu_page_N as child containers. The root is now
+# deliberately flat so its server-controlled CP values reach every HUD layer.
+# Remove compiled containers left by older builds before packaging the VPK.
+if (Test-Path -LiteralPath $gameParticleDir) {
+    foreach ($obsoletePageContainer in Get-ChildItem -LiteralPath $gameParticleDir -File -Filter "menu_page_*.vpcf_c" |
+        Where-Object { $_.Name -match '^menu_page_[0-9]+\.vpcf_c$' }) {
+        Remove-Item -LiteralPath $obsoletePageContainer.FullName -Force
+        Write-Host "Removed obsolete nested page container: $($obsoletePageContainer.FullName)"
     }
 }
 
-$vpcfs = Get-ChildItem -LiteralPath $contentParticleDir -Filter "*.vpcf"
-foreach ($vpcf in $vpcfs) {
-    & $resourceCompiler -game $gameDir -i $vpcf.FullName -f -nop4 -v
-    if ($LASTEXITCODE -ne 0) {
-        throw "resourcecompiler failed for $($vpcf.FullName)"
+$compilerInputs = @()
+$compilerInputs += @(
+    Get-ChildItem -LiteralPath $contentMaterialDir -File |
+        Where-Object { $_.Extension -eq ".vtex" })
+$compilerInputs += @(Get-ChildItem -LiteralPath $contentParticleDir -File -Filter "*.vpcf")
+$compilerInputs = @($compilerInputs | Where-Object {
+    $IncludeLegacyAssets.IsPresent -or !(Test-IsLegacyResource -File $_)
+} | Sort-Object FullName)
+
+if ($compilerInputs.Count -eq 0) {
+    throw "No Source 2 compiler inputs were found under $contentAddonRoot"
+}
+
+$missingOutputs = @(
+    foreach ($inputFile in $compilerInputs) {
+        $outputPath = Get-CompiledOutputPath `
+            -SourceFile $inputFile `
+            -MaterialInputRoot $contentMaterialDir `
+            -MaterialOutputRoot $gameMaterialDir `
+            -ParticleOutputRoot $gameParticleDir
+        if (!(Test-Path -LiteralPath $outputPath)) {
+            $outputPath
+        }
     }
+)
+
+$contentChanges = $materialSync.Changed + $particleSync.Changed
+$needsCompiler = $ForceAssetRebuild.IsPresent -or
+    $contentChanges -gt 0 -or
+    $missingOutputs.Count -gt 0
+
+if ($needsCompiler) {
+    $buildDir = Join-Path $projectRoot "build"
+    New-Item -ItemType Directory -Force -Path $buildDir | Out-Null
+    $fileListPath = Join-Path $buildDir "source2_compile_inputs.txt"
+    [System.IO.File]::WriteAllLines(
+        $fileListPath,
+        [string[]]$compilerInputs.FullName,
+        [System.Text.UTF8Encoding]::new($false))
+
+    $compilerArgs = @(
+        "-game", $gameDir,
+        "-filelist", $fileListPath,
+        "-nop4"
+    )
+    if ($ForceAssetRebuild.IsPresent) { $compilerArgs += "-f" }
+    if ($VerboseAssetCompiler.IsPresent) { $compilerArgs += "-v" }
+
+    $mode = if ($ForceAssetRebuild.IsPresent) { "forced" } else { "incremental" }
+    Write-Host "Running one $mode resourcecompiler batch for $($compilerInputs.Count) inputs..."
+    & $resourceCompiler @compilerArgs
+    if ($LASTEXITCODE -ne 0) {
+        throw "resourcecompiler batch failed with exit code $LASTEXITCODE"
+    }
+}
+else {
+    Write-Host "Source 2 inputs are unchanged and all compiled outputs exist; skipping resourcecompiler."
 }
 
 Write-Host "Compiled Source 2 assets for addon '$AddonName'."

@@ -16,7 +16,7 @@ namespace SwiftParticleMenuDemo;
 
 [PluginMetadata(
     Id = "swift_particle_menu_demo",
-    Version = "1.12.1-movement-config",
+    Version = "1.14.2-renderer-fields",
     Name = "Swift Particle Menu Demo",
     Author = "SkinTools",
     Description = "Image particle screen-locked menu proof of concept using info_particle_system.",
@@ -29,11 +29,18 @@ public sealed partial class SwiftParticleMenuDemoPlugin(ISwiftlyCore core) : Bas
     // Source 2's normalized center-offset coordinates from the same 1024px
     // canvas constants used by the asset generator.
     private const float HudCanvasHalfSize = 512f;
-    private const float HudFirstRowCenterTextureY = 359f;
+    private const float HudFirstRowCenterTextureY = 301f;
     private const float HudRowTextureSpacing = 90f;
     private const float HudRowRendererSpacing = -(HudRowTextureSpacing / HudCanvasHalfSize);
     private const float HudCursorRowMin = -0.5f;
-    private const float HudCursorRowMax = ItemCount - 0.5f;
+    private const float HudCursorRowMax = ItemCount + 0.5f;
+    private const int PreviousPageHover = ItemCount;
+    private const int NextPageHover = ItemCount + 1;
+    private const int CloseMenuHover = ItemCount + 2;
+    private const float PreviousPageCursorMaxX = -0.28f;
+    private const float NextPageCursorMinX = -0.24f;
+    private const float NextPageCursorMaxX = 0.24f;
+    private const float CloseMenuCursorMinX = 0.28f;
     private const string RuntimeConfigFileName = "config.jsonc";
     private const string RuntimeConfigSectionName = "ParticleMenu";
 
@@ -45,23 +52,18 @@ public sealed partial class SwiftParticleMenuDemoPlugin(ISwiftlyCore core) : Bas
     private const string CloseSound = "sounds/ui/buttonclickrelease.vsnd";
     private const string BuiltinItemParticle = "particles/ui/ui_mainmenu_nav_hover.vpcf";
     private const string BuiltinHighlightParticle = "particles/ui/xpshop/xpshop_panel_select.vpcf";
-    private const string CustomHeaderParticle = "particles/swift_particle_menu/menu_header.vpcf";
-    private const string CustomPanelParticle = "particles/swift_particle_menu/menu_panel.vpcf";
     private const string CustomRootParticle = "particles/swift_particle_menu/menu_hud_root.vpcf";
     private const string CustomShellParticle = "particles/swift_particle_menu/menu_shell.vpcf";
+    private const string CustomPageTotalParticle = "particles/swift_particle_menu/menu_page_total.vpcf";
     private const string CustomHighlightParticle = "particles/swift_particle_menu/menu_highlight.vpcf";
     private const string CustomCursorParticle = "particles/swift_particle_menu/menu_cursor.vpcf";
     private const string PreviewParticle = "particles/swift_particle_menu/menu_item_1_preview.vpcf";
     private const string OverlayTestParticle = "particles/swift_particle_menu/menu_item_1_overlay_lifetime_test.vpcf";
 
-    private static readonly string[] DefaultLabels =
+    private static readonly MenuPage[] DefaultMenuPages =
     [
-        "Inventory",
-        "Loadout",
-        "Market",
-        "Craft",
-        "Settings",
-        "Close"
+        new(["Inventory", "Loadout", "Market", "Craft", "Settings", "Help"]),
+        new(["Profile", "Collection", "Favorites", "Trade Offers", "History", "About"])
     ];
 
     private static readonly string[] CustomItemParticles =
@@ -74,15 +76,22 @@ public sealed partial class SwiftParticleMenuDemoPlugin(ISwiftlyCore core) : Bas
         "particles/swift_particle_menu/menu_item_6.vpcf"
     ];
 
+    private static readonly string[] CustomNavigationHighlightParticles =
+    [
+        "particles/swift_particle_menu/menu_navigation_highlight_1.vpcf",
+        "particles/swift_particle_menu/menu_navigation_highlight_2.vpcf",
+        "particles/swift_particle_menu/menu_navigation_highlight_3.vpcf"
+    ];
+
     private static readonly string[] PrecacheResources =
     [
         PreviewParticle,
         OverlayTestParticle,
-        CustomHeaderParticle,
-        CustomPanelParticle,
         CustomRootParticle,
         CustomShellParticle,
+        CustomPageTotalParticle,
         ..CustomItemParticles,
+        ..CustomNavigationHighlightParticles,
         CustomHighlightParticle,
         CustomCursorParticle,
         BuiltinItemParticle,
@@ -96,7 +105,7 @@ public sealed partial class SwiftParticleMenuDemoPlugin(ISwiftlyCore core) : Bas
     private readonly Dictionary<int, long> chatOpenAtMs = [];
     private Guid? clientChatHookId;
     private IDisposable? configReloadSubscription;
-    private string[] labels = DefaultLabels.ToArray();
+    private MenuPage[] menuPages = DefaultMenuPages;
     private volatile ParticleMenuPluginConfig runtimeConfig = ParticleMenuPluginConfig.Normalize(null);
 
     private ParticleMenuPluginConfig RuntimeConfig => runtimeConfig;
@@ -107,7 +116,7 @@ public sealed partial class SwiftParticleMenuDemoPlugin(ISwiftlyCore core) : Bas
     public override void Load(bool hotReload)
     {
         InitializeRuntimeConfiguration();
-        labels = LoadMenuLabels();
+        menuPages = LoadMenuPages();
         Core.Event.OnPrecacheResource += OnPrecacheResource;
         Core.Event.OnTick += OnTick;
         Core.Event.OnClientKeyStateChanged += OnClientKeyStateChanged;
@@ -179,62 +188,121 @@ public sealed partial class SwiftParticleMenuDemoPlugin(ISwiftlyCore core) : Bas
 
     private void OnPrecacheResource(IOnPrecacheResourceEvent @event)
     {
+        var resourceCount = 0;
         foreach (var resource in PrecacheResources)
         {
             @event.AddItem(resource);
+            resourceCount++;
         }
 
-        Logger.LogInformation("SwiftParticleMenuDemo added {Count} resources to the precache manifest.", PrecacheResources.Length);
+        for (var page = 1; page <= menuPages.Length; page++)
+        {
+            @event.AddItem($"particles/swift_particle_menu/menu_page_{page}_status.vpcf");
+            resourceCount++;
+            for (var item = 1; item <= ItemCount; item++)
+            {
+                @event.AddItem($"particles/swift_particle_menu/menu_page_{page}_item_{item}.vpcf");
+                resourceCount++;
+            }
+        }
+
+        Logger.LogInformation("SwiftParticleMenuDemo added {Count} resources to the precache manifest.", resourceCount);
     }
 
-    private string[] LoadMenuLabels()
+    private MenuPage[] LoadMenuPages()
     {
-        var resolvedLabels = DefaultLabels.ToArray();
+        var fallbackPages = DefaultMenuPages
+            .Select(page => new MenuPage(page.Labels.ToArray()))
+            .ToArray();
         var configPath = Path.Combine(AppContext.BaseDirectory, "menu_config.json");
 
         if (!File.Exists(configPath))
         {
-            Logger.LogInformation("Menu config not found at {Path}; using built-in labels.", configPath);
-            return resolvedLabels;
+            Logger.LogInformation("Menu config not found at {Path}; using built-in pages.", configPath);
+            return fallbackPages;
         }
 
         try
         {
             using var document = JsonDocument.Parse(File.ReadAllText(configPath));
-            if (!document.RootElement.TryGetProperty("items", out var itemsElement) ||
-                itemsElement.ValueKind != JsonValueKind.Array)
+            if (document.RootElement.TryGetProperty("itemsPerPage", out var itemsPerPageElement) &&
+                (!itemsPerPageElement.TryGetInt32(out var itemsPerPage) || itemsPerPage != ItemCount))
             {
-                Logger.LogWarning("Menu config {Path} does not contain an items array; using built-in labels.", configPath);
-                return resolvedLabels;
+                Logger.LogWarning(
+                    "Menu config {Path} declares itemsPerPage={ConfiguredCount}, but this particle layout requires exactly {ItemCount}; using built-in pages.",
+                    configPath,
+                    itemsPerPageElement.ToString(),
+                    ItemCount);
+                return fallbackPages;
             }
 
-            var index = 0;
-            foreach (var itemElement in itemsElement.EnumerateArray())
+            var pages = new List<MenuPage>();
+            if (document.RootElement.TryGetProperty("pages", out var pagesElement) &&
+                pagesElement.ValueKind == JsonValueKind.Array)
             {
-                if (index >= ItemCount)
-                    break;
-
-                if (itemElement.TryGetProperty("title", out var titleElement) &&
-                    titleElement.ValueKind == JsonValueKind.String)
+                foreach (var pageElement in pagesElement.EnumerateArray())
                 {
-                    var title = titleElement.GetString();
-                    if (!string.IsNullOrWhiteSpace(title))
+                    if (!pageElement.TryGetProperty("items", out var itemsElement) ||
+                        !TryReadMenuPage(itemsElement, out var page))
                     {
-                        resolvedLabels[index] = title;
+                        Logger.LogWarning(
+                            "Menu config {Path} contains an invalid page; every page must contain exactly {Count} titled items.",
+                            configPath,
+                            ItemCount);
+                        return fallbackPages;
                     }
-                }
 
-                index++;
+                    pages.Add(page);
+                }
+            }
+            else if (document.RootElement.TryGetProperty("items", out var legacyItemsElement) &&
+                TryReadMenuPage(legacyItemsElement, out var legacyPage))
+            {
+                pages.Add(legacyPage);
             }
 
-            Logger.LogInformation("Loaded {Count} menu labels from {Path}.", resolvedLabels.Length, configPath);
-            return resolvedLabels;
+            if (pages.Count == 0)
+            {
+                Logger.LogWarning("Menu config {Path} does not contain any valid pages; using built-in pages.", configPath);
+                return fallbackPages;
+            }
+
+            Logger.LogInformation(
+                "Loaded {PageCount} menu pages with {ItemCount} items each from {Path}.",
+                pages.Count,
+                ItemCount,
+                configPath);
+            return pages.ToArray();
         }
         catch (Exception ex)
         {
-            Logger.LogWarning(ex, "Failed to load menu labels from {Path}; using built-in labels.", configPath);
-            return resolvedLabels;
+            Logger.LogWarning(ex, "Failed to load menu pages from {Path}; using built-in pages.", configPath);
+            return fallbackPages;
         }
+    }
+
+    private static bool TryReadMenuPage(JsonElement itemsElement, out MenuPage page)
+    {
+        page = new MenuPage([]);
+        if (itemsElement.ValueKind != JsonValueKind.Array || itemsElement.GetArrayLength() != ItemCount)
+            return false;
+
+        var labels = new string[ItemCount];
+        var index = 0;
+        foreach (var itemElement in itemsElement.EnumerateArray())
+        {
+            if (!itemElement.TryGetProperty("title", out var titleElement) ||
+                titleElement.ValueKind != JsonValueKind.String ||
+                string.IsNullOrWhiteSpace(titleElement.GetString()))
+            {
+                return false;
+            }
+
+            labels[index++] = titleElement.GetString()!;
+        }
+
+        page = new MenuPage(labels);
+        return true;
     }
 
     [Command("swift_particle_menu_test", registerRaw: true, helpText: "Spawn the standalone preview particle for 10 seconds.")]
@@ -489,7 +557,7 @@ public sealed partial class SwiftParticleMenuDemoPlugin(ISwiftlyCore core) : Bas
             return;
         }
 
-        SelectItem(session, session.HoverIndex, "command");
+        ActivateHoverTarget(session, "command");
     }
 
     private void OpenMenu(ICommandContext context, bool useCustomMaterials, MenuFollowMode followMode)
@@ -539,7 +607,7 @@ public sealed partial class SwiftParticleMenuDemoPlugin(ISwiftlyCore core) : Bas
         {
             var settings = RuntimeConfig;
             var pose = BuildMenuPose(eye, viewAngles, followMode, settings);
-            var session = new MenuSession(player.Slot, pose, useCustomMaterials, followMode, settings)
+            var session = new MenuSession(player.Slot, pose, useCustomMaterials, followMode, settings, menuPages)
             {
                 LastButtons = player.PressedButtons,
                 LastViewAngles = viewAngles,
@@ -563,9 +631,15 @@ public sealed partial class SwiftParticleMenuDemoPlugin(ISwiftlyCore core) : Bas
                     pose.Center,
                     pose.SpriteAngles,
                     startActive: true,
-                    CreateCompositeHudLayout(settings, frame: 1, session.HudCursorX, session.HudCursorRowPosition));
+                    CreateCompositeHudLayout(
+                        settings,
+                        selection: 1,
+                        page: 0,
+                        cursorX: session.HudCursorX,
+                        cursorRowPosition: session.HudCursorRowPosition));
                 session.HoverIndex = 0;
                 session.HudSelection = 1;
+                session.HudPage = 0;
                 session.SentHudCursorX = session.HudCursorX;
                 session.SentHudCursorRowPosition = session.HudCursorRowPosition;
 
@@ -576,7 +650,7 @@ public sealed partial class SwiftParticleMenuDemoPlugin(ISwiftlyCore core) : Bas
                     var logicalPosition = pose.Center + (pose.Up * localY);
                     session.Items.Add(new MenuItem(
                         i,
-                        labels[i],
+                        session.Pages[0].Labels[i],
                         null,
                         localY,
                         logicalPosition,
@@ -603,7 +677,7 @@ public sealed partial class SwiftParticleMenuDemoPlugin(ISwiftlyCore core) : Bas
 
                     session.Items.Add(new MenuItem(
                         i,
-                        labels[i],
+                        session.Pages[0].Labels[i],
                         particle,
                         localY,
                         logicalPosition,
@@ -630,7 +704,7 @@ public sealed partial class SwiftParticleMenuDemoPlugin(ISwiftlyCore core) : Bas
 
                     session.Items.Add(new MenuItem(
                         i,
-                        labels[i],
+                        session.Pages[0].Labels[i],
                         particle,
                         localY,
                         position,
@@ -671,17 +745,18 @@ public sealed partial class SwiftParticleMenuDemoPlugin(ISwiftlyCore core) : Bas
 
             var controls = followMode == MenuFollowMode.FollowView
                 ? settings.Input.EnableWsNavigation
-                    ? "Move the mouse or use W/S to highlight, E/Mouse1 selects, R/Esc closes."
-                    : "Move the mouse to highlight, E/Mouse1 selects, R/Esc closes."
+                    ? "Move the mouse or use W/S to highlight; footer buttons change page or close; E/Mouse1 activates."
+                    : "Move the mouse to highlight; footer buttons change page or close; E/Mouse1 activates."
                 : "Aim to hover, Mouse1/E selects, R/Esc closes.";
             var modeLabel = GetModeLabel(followMode);
 
             Logger.LogInformation(
-                "Particle menu opened for slot {Slot} via {Source}; mode={Mode}; hudOverlay={Hud}; items={Count}.",
+                "Particle menu opened for slot {Slot} via {Source}; mode={Mode}; hudOverlay={Hud}; pages={PageCount}; itemsPerPage={ItemCount}.",
                 player.Slot,
                 source,
                 modeLabel,
                 useHudOverlay,
+                session.Pages.Count,
                 session.Items.Count);
 
             reply(useCustomMaterials
@@ -763,14 +838,15 @@ public sealed partial class SwiftParticleMenuDemoPlugin(ISwiftlyCore core) : Bas
 
         // CParticleSystem exposes four server-controlled networked CP slots.
         // CP16 = sprite tint.
-        // CP17 = (lifetime, alpha, self-illumination).
+        // CP17 = (lifetime, alpha, current page + 1). Page zero therefore
+        // preserves the historical Z=1 value used by fallback particles.
         // CP33 = (overlay X, overlay Y, virtual cursor X).
-        // CP34 = (overlay scale, selection/frame, reserved).
+        // CP34 = (overlay scale, hover target, virtual cursor Y).
         particle.ServerControlPointAssignments[0] = 16;
         particle.ServerControlPoints[0] = layout.Color;
 
         particle.ServerControlPointAssignments[1] = 17;
-        particle.ServerControlPoints[1] = new Vector(1000000000f, 1f, 1f);
+        particle.ServerControlPoints[1] = new Vector(1000000000f, 1f, layout.Page + 1f);
 
         particle.ServerControlPointAssignments[2] = 33;
         particle.ServerControlPoints[2] = new Vector(layout.X, layout.Y, layout.CursorX);
@@ -782,11 +858,12 @@ public sealed partial class SwiftParticleMenuDemoPlugin(ISwiftlyCore core) : Bas
         particle.ServerControlPointsUpdated();
 
         Logger.LogDebug(
-            "Applied overlay CPs to entity {Index}: CP16=({R:F0},{G:F0},{B:F0}), CP17=(1e9,1,1), CP33=({X:F3},{Y:F3},{CursorX:F3}), CP34=({Scale:F3},{Frame:F0},{CursorY:F3}).",
+            "Applied overlay CPs to entity {Index}: CP16=({R:F0},{G:F0},{B:F0}), CP17=(1e9,1,{Page}), CP33=({X:F3},{Y:F3},{CursorX:F3}), CP34=({Scale:F3},{Hover:F0},{CursorY:F3}).",
             particle.Index,
             layout.Color.X,
             layout.Color.Y,
             layout.Color.Z,
+            layout.Page + 1,
             layout.X,
             layout.Y,
             layout.CursorX,
@@ -833,7 +910,7 @@ public sealed partial class SwiftParticleMenuDemoPlugin(ISwiftlyCore core) : Bas
 
         if (@event.Key == KeyKind.E || @event.Key == KeyKind.Mouse1)
         {
-            SelectItem(session, session.HoverIndex, $"key:{@event.Key}");
+            ActivateHoverTarget(session, $"key:{@event.Key}");
             return;
         }
 
@@ -920,7 +997,7 @@ public sealed partial class SwiftParticleMenuDemoPlugin(ISwiftlyCore core) : Bas
         if (HasButton(pressed, GameButtonFlags.Mouse1) ||
             HasButton(pressed, GameButtonFlags.E))
         {
-            SelectItem(session, session.HoverIndex, "button");
+            ActivateHoverTarget(session, "button");
             return;
         }
 
@@ -988,10 +1065,21 @@ public sealed partial class SwiftParticleMenuDemoPlugin(ISwiftlyCore core) : Bas
         if (session.HudCursorRowPosition < HudCursorRowMin || session.HudCursorRowPosition > HudCursorRowMax)
             return -1;
 
-        var index = (int)MathF.Floor(session.HudCursorRowPosition + 0.5f);
-        return session.Items.Count == 0
-            ? -1
-            : Math.Clamp(index, 0, session.Items.Count - 1);
+        var row = (int)MathF.Floor(session.HudCursorRowPosition + 0.5f);
+        if (row >= 0 && row < session.Items.Count)
+            return row;
+
+        if (row != ItemCount || !session.UseHudOverlay)
+            return -1;
+
+        var cursorX = session.HudCursorX;
+        if (cursorX <= PreviousPageCursorMaxX)
+            return session.PageIndex > 0 ? PreviousPageHover : -1;
+
+        if (cursorX >= NextPageCursorMinX && cursorX <= NextPageCursorMaxX)
+            return session.PageIndex + 1 < session.Pages.Count ? NextPageHover : -1;
+
+        return cursorX >= CloseMenuCursorMinX ? CloseMenuHover : -1;
     }
 
     private static float NormalizeAngleDelta(float degrees)
@@ -1226,7 +1314,10 @@ public sealed partial class SwiftParticleMenuDemoPlugin(ISwiftlyCore core) : Bas
     private CParticleSystem SpawnCompositeShellParticle(MenuSession session)
     {
         var hudLayout = session.UseHudOverlay
-            ? CreateCompositeHudLayout(session.Settings, frame: 0)
+            ? CreateCompositeHudLayout(
+                session.Settings,
+                selection: 0,
+                page: session.PageIndex)
             : null;
 
         return SpawnMenuParticle(
@@ -1243,15 +1334,16 @@ public sealed partial class SwiftParticleMenuDemoPlugin(ISwiftlyCore core) : Bas
         if (session.Panel?.IsValidEntity != true)
             return;
 
-        var selection = session.HoverIndex >= 0 && session.HoverIndex < session.Items.Count
+        var selection = session.HoverIndex >= 0 && session.HoverIndex <= CloseMenuHover
             ? session.HoverIndex + 1
             : 0;
         var selectionChanged = session.HudSelection != selection;
+        var pageChanged = session.HudPage != session.PageIndex;
         var network = RuntimeConfig.Network;
         var cursorMoved = MathF.Abs(session.HudCursorX - session.SentHudCursorX) >= network.CursorXStep ||
             MathF.Abs(session.HudCursorRowPosition - session.SentHudCursorRowPosition) >= network.CursorRowStep;
         var now = Environment.TickCount64;
-        if (!force && !selectionChanged &&
+        if (!force && !selectionChanged && !pageChanged &&
             (!cursorMoved || now - session.LastHudCursorSyncAtMs < network.CursorSyncIntervalMs))
             return;
 
@@ -1260,9 +1352,11 @@ public sealed partial class SwiftParticleMenuDemoPlugin(ISwiftlyCore core) : Bas
             CreateCompositeHudLayout(
                 session.Settings,
                 selection,
+                session.PageIndex,
                 session.HudCursorX,
                 session.HudCursorRowPosition));
         session.HudSelection = selection;
+        session.HudPage = session.PageIndex;
         session.SentHudCursorX = session.HudCursorX;
         session.SentHudCursorRowPosition = session.HudCursorRowPosition;
         session.LastHudCursorSyncAtMs = now;
@@ -1270,7 +1364,8 @@ public sealed partial class SwiftParticleMenuDemoPlugin(ISwiftlyCore core) : Bas
 
     private static HudParticleLayout CreateCompositeHudLayout(
         ParticleMenuPluginConfig settings,
-        int frame,
+        int selection,
+        int page = 0,
         float? cursorX = null,
         float cursorRowPosition = 0f)
     {
@@ -1282,9 +1377,10 @@ public sealed partial class SwiftParticleMenuDemoPlugin(ISwiftlyCore core) : Bas
             hud.PanelY,
             hud.PanelScale,
             new Vector(255f, 255f, 255f),
-            frame,
+            selection,
             cursorX ?? hud.ItemX,
-            firstRowRendererY + (cursorRowPosition * HudRowRendererSpacing));
+            firstRowRendererY + (cursorRowPosition * HudRowRendererSpacing),
+            page);
     }
 
     private static void StartParticleSystem(CParticleSystem particle)
@@ -1307,6 +1403,54 @@ public sealed partial class SwiftParticleMenuDemoPlugin(ISwiftlyCore core) : Bas
         particle.ActiveUpdated();
     }
 
+    private void ActivateHoverTarget(MenuSession session, string source)
+    {
+        switch (session.HoverIndex)
+        {
+            case PreviousPageHover:
+                ChangePage(session, -1, source);
+                break;
+            case NextPageHover:
+                ChangePage(session, 1, source);
+                break;
+            case CloseMenuHover:
+                CloseSession(session.Slot, notify: true, reason: "navigation-close");
+                break;
+            default:
+                SelectItem(session, session.HoverIndex, source);
+                break;
+        }
+    }
+
+    private void ChangePage(MenuSession session, int direction, string source)
+    {
+        if (!session.UseHudOverlay || direction == 0)
+            return;
+
+        var nextPage = Math.Clamp(session.PageIndex + direction, 0, session.Pages.Count - 1);
+        if (nextPage == session.PageIndex)
+            return;
+
+        var previousPage = session.PageIndex;
+        session.PageIndex = nextPage;
+        SetHoverIndex(session, ComputeHudCursorHover(session));
+        ApplyCompositeHudState(session, force: true);
+
+        var player = Core.PlayerManager.GetPlayer(session.Slot);
+        if (player?.IsValid == true)
+        {
+            PlayMenuSound(player, SelectSound);
+        }
+
+        Logger.LogInformation(
+            "MENU_PAGE slot={Slot} source={Source} from={FromPage} to={ToPage} pages={PageCount}.",
+            session.Slot,
+            source,
+            previousPage + 1,
+            nextPage + 1,
+            session.Pages.Count);
+    }
+
     private void SelectItem(MenuSession session, int index, string source)
     {
         if (session.Closing)
@@ -1316,6 +1460,7 @@ public sealed partial class SwiftParticleMenuDemoPlugin(ISwiftlyCore core) : Bas
             return;
 
         var item = session.Items[index];
+        var label = session.Pages[session.PageIndex].Labels[index];
         SetHoverIndex(session, index);
         if (!session.UseHudOverlay)
         {
@@ -1326,7 +1471,8 @@ public sealed partial class SwiftParticleMenuDemoPlugin(ISwiftlyCore core) : Bas
         if (player?.IsValid == true)
         {
             PlayMenuSound(player, SelectSound);
-            player.SendChat($"[ParticleMenu] Selected {index + 1}: {item.Label} ({source})");
+            player.SendChat(
+                $"[ParticleMenu] Selected page {session.PageIndex + 1}, item {index + 1}: {label} ({source})");
         }
 
         session.Closing = true;
@@ -1422,7 +1568,7 @@ public sealed partial class SwiftParticleMenuDemoPlugin(ISwiftlyCore core) : Bas
 
     private static bool ShouldPlayCloseSound(string reason)
     {
-        return reason is "command" or "button" or "cancelselect" or "lastinv" or "selected" ||
+        return reason is "command" or "button" or "cancelselect" or "lastinv" or "selected" or "navigation-close" ||
             reason.StartsWith("key:", StringComparison.OrdinalIgnoreCase);
     }
 
@@ -1581,7 +1727,7 @@ public sealed partial class SwiftParticleMenuDemoPlugin(ISwiftlyCore core) : Bas
         if (cp17Slot >= 0)
         {
             // CP17 layout used by the matching VPCF:
-            // X = particle lifetime, Y = alpha, Z = self illumination.
+            // X = particle lifetime, Y = alpha, Z = current page + 1.
             //
             // Setting lifetime and alpha to zero makes the client particle
             // disappear and lets C_OP_Decay kill the emitted particle locally.
@@ -1745,18 +1891,22 @@ public sealed partial class SwiftParticleMenuDemoPlugin(ISwiftlyCore core) : Bas
         MenuPose pose,
         bool usesCustomMaterials,
         MenuFollowMode followMode,
-        ParticleMenuPluginConfig settings)
+        ParticleMenuPluginConfig settings,
+        IReadOnlyList<MenuPage> pages)
     {
         public int Slot { get; } = slot;
         public MenuPose Pose { get; set; } = pose;
         public bool UsesCustomMaterials { get; } = usesCustomMaterials;
         public MenuFollowMode FollowMode { get; } = followMode;
         public ParticleMenuPluginConfig Settings { get; } = settings;
+        public IReadOnlyList<MenuPage> Pages { get; } = pages;
         public bool UseHudOverlay =>
             UsesCustomMaterials && FollowMode == MenuFollowMode.FollowView;
         public CParticleSystem? Header { get; set; }
         public CParticleSystem? Panel { get; set; }
         public int HudSelection { get; set; } = -1;
+        public int HudPage { get; set; } = -1;
+        public int PageIndex { get; set; }
         public List<MenuItem> Items { get; } = [];
         public CParticleSystem? Highlight { get; set; }
         public bool HighlightStarted { get; set; }
@@ -1774,6 +1924,8 @@ public sealed partial class SwiftParticleMenuDemoPlugin(ISwiftlyCore core) : Bas
         public MoveType_t? OriginalMoveType { get; set; }
         public MoveType_t? OriginalActualMoveType { get; set; }
     }
+
+    private sealed record MenuPage(string[] Labels);
 
     private sealed class MenuItem(
         int index,
@@ -1801,7 +1953,8 @@ public sealed partial class SwiftParticleMenuDemoPlugin(ISwiftlyCore core) : Bas
         Vector Color,
         int? Frame = null,
         float CursorX = 0f,
-        float CursorY = 0f);
+        float CursorY = 0f,
+        int Page = 0);
 
     private sealed record MenuPose(
         Vector Center,
