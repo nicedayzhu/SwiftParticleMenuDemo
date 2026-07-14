@@ -172,15 +172,23 @@ private void HandleMenuAction(IPlayer player, MenuActionContext action)
 
 ## 6. 构建和部署
 
-预览并完成 handler 后执行：
+正式服/社区服应通过 CS2 Workshop Tools 和 [SwiftlyS2 AddonsManager](https://github.com/SwiftlyS2-Plugins/AddonsManager) 分发 Source 2 资源。构建时跳过仓库的本地 override VPK 和本菜单专用 `gameinfo.gi` 修改：
 
 ```powershell
-pwsh -NoProfile -ExecutionPolicy Bypass -File .\build_and_deploy.ps1
+pwsh -NoProfile -ExecutionPolicy Bypass -File .\build_and_deploy.ps1 -SkipLocalVpk -SkipGameInfo -SkipServerVpk -SkipServerGameInfo
 ```
 
-该脚本会发布插件、生成和编译 Source 2 资源、制作本机 VPK、复制到专用服务器，并安装配置的 SearchPath。
+通过 Workshop Manager 发布或更新编译后的 `swift_particle_menu_demo` addon，再把数字 item ID 写入下面配置的 `Main.Addons`：
 
-VPK 或 `gameinfo.gi` 改变后需要重启对应的客户端和专用服务器，两端必须使用相同资源。随后让玩家存活进入服务器，用 `!pmenu` 验证。
+```text
+game/csgo/addons/swiftlys2/configs/plugins/AddonsManager/config.jsonc
+```
+
+Workshop item 向服务器和客户端分发粒子/材质资源；C# 插件及其运行时 `menu_config.json` 仍需单独部署到 `game/csgo/addons/swiftlys2/plugins/SwiftParticleMenuDemo`。
+
+正式客户端或服务器 `gameinfo.gi` 不要增加 `Game csgo/overrides/swift_particle_menu_demo.vpk`。该行只由可选的本地 override 测试流程生成。SwiftlyS2 自身的 `Game csgo/addons/swiftlys2` loader 行属于另一层，服务器必须继续保留。
+
+Workshop Manager 操作、完整 AddonsManager 配置、服务器命令、更新方法和本地测试替代流程见 [Workshop 正式部署](workshop-deployment_CN.md)。
 
 插件只在加载时读取部署后的 `menu_config.json`，不会热重载。替换后需要重载插件或重启服务器。
 
@@ -199,7 +207,8 @@ VPK 或 `gameinfo.gi` 改变后需要重启对应的客户端和专用服务器�
 - 玩家存活时可以用 `!pmenu` 打开菜单。
 - 调整选项顺序后，显式 ID 仍执行同一个业务动作。
 - Previous、Next、Close、`E`、`Mouse1`、`R`、`Esc` 均正常。
-- 客户端和服务端挂载相同 VPK。
+- Workshop item ID 已加入 AddonsManager `Main.Addons`，并可通过 `sw_searchpath` 确认挂载。
+- 正式环境 `gameinfo.gi` 中没有本菜单的 `Game csgo/overrides/swift_particle_menu_demo.vpk` 行。
 
 ## 常见问题
 
@@ -209,11 +218,11 @@ VPK 或 `gameinfo.gi` 改变后需要重启对应的客户端和专用服务器�
 
 ### JSON 文字已修改，但游戏仍显示旧文字
 
-文字会烘焙进 PNG/VTEX。重新执行 `build_menu.ps1`、部署，并在替换 VPK 后重启客户端。
+文字会烘焙进 PNG/VTEX。重新执行 `build_menu.ps1` 和编译，再更新已有 Workshop item；AddonsManager 中保持同一个 Workshop ID。
 
 ### 有输入和声音，但菜单不可见
 
-确认客户端和服务端挂载同一 VPK，且服务端能解析所有 precache 材质。`Serialized nonresident asset` 通常表示服务端资源缺失。
+在服务器控制台执行 AddonsManager 的 `sw_searchpath`，确认 Workshop VPK 已挂载；同时检查 Workshop ID 正确且服务器已下载当前版本。`Serialized nonresident asset` 通常表示服务器无法解析资源。
 
 ### 配置无效却仍然能打开菜单
 

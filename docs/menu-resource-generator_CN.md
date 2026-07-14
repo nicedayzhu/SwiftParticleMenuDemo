@@ -166,10 +166,10 @@ Particle Editor 导出的 VPCF 通常约 1,600 行，因为会序列化大量 sc
 pwsh -NoProfile -ExecutionPolicy Bypass -File .\tools\build_source2_assets.ps1
 ```
 
-完整部署：
+正式环境应通过 CS2 Workshop Manager 发布编译 addon，并用 [SwiftlyS2 AddonsManager](https://github.com/SwiftlyS2-Plugins/AddonsManager) 挂载。如果使用 `build_and_deploy.ps1` 发布插件和编译 addon，应跳过全部本地 override 步骤：
 
 ```powershell
-pwsh -NoProfile -ExecutionPolicy Bypass -File .\build_and_deploy.ps1
+pwsh -NoProfile -ExecutionPolicy Bypass -File .\build_and_deploy.ps1 -SkipLocalVpk -SkipGameInfo -SkipServerVpk -SkipServerGameInfo
 ```
 
 `build_source2_assets.ps1` 将源文件同步到：
@@ -184,12 +184,16 @@ Valve 编译输出位于：
 <CS2>\game\csgo_addons\swift_particle_menu_demo
 ```
 
-override VPK 必须同时挂载到客户端和专用服务器。VPK/SearchPath 让文件可发现，插件 precache 让 Source 2 在网络序列化材质句柄前将资源视为 resident，两者缺一不可。
+Workshop Manager 把编译 addon 打包为 Workshop 资源。把 item ID 加入 AddonsManager `Main.Addons` 后，AddonsManager 会在服务器下载/挂载资源，并参与客户端 addon 下载流程。插件 precache 仍然必须保留，以便 Source 2 在网络序列化材质句柄前把资源视为 resident。
+
+正式环境 `gameinfo.gi` 不要增加本地测试行 `Game csgo/overrides/swift_particle_menu_demo.vpk`。不带参数的 `build_and_deploy.ps1` 和 `tools/install_gameinfo_override.ps1` 只用于明确的本地/直连 override 测试。SwiftlyS2 自身的 `Game csgo/addons/swiftlys2` loader 行是另一层，服务器必须保留。
+
+具体 SearchPath 区分、Workshop Manager 操作和 AddonsManager 配置见 [Workshop 正式部署](workshop-deployment_CN.md)。
 
 ### 使用命名配置的限制
 
 `-MenuConfigPath` 会把指定配置传给资源生成/编译，但当前 `dotnet publish` 仍只会把仓库根目录的 `menu_config.json` 发布为插件运行时配置。因此：
 
-- 推荐做法是把要上线的菜单保存为仓库根目录 `menu_config.json`，再执行完整部署。
+- 推荐做法是把要上线的菜单保存为根目录 `menu_config.json`，完成编译、更新已有 Workshop item，并把同一份运行时配置随 C# 插件部署。
 - 如果使用 `menu_config.inventory.json` 生成资源，还必须把同一份文件以文件名 `menu_config.json` 放入插件发布/服务器插件目录，确保运行时标题与画面一致；替换后需要重载插件或重启服务器。
 - 同一资源命名空间一次只代表一个菜单版本。多个可独立打开的菜单需要不同资源命名空间和插件路由，不能只复制 JSON。

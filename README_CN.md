@@ -14,6 +14,12 @@ SwiftParticleMenuDemo 是一个基于 SwiftlyS2 的 CS2 粒子菜单示例。项
 
 > 当前仓库是菜单框架和资源流水线示例。大多数开发者只需修改 `menu_definition.json`，并在 `src/MenuActions.cs` 中实现业务 case；分页和 Source 2 资源由工具自动生成。完整步骤见 [菜单客制化教程](docs/menu-customization-guide_CN.md)。
 
+## 游戏内效果
+
+| 第 1 页：item 高亮 | 第 2 页：底部操作高亮 |
+| :---: | :---: |
+| ![Swift Particle Menu 第 1 页，Loadout item 处于高亮状态](screenshoot_1.png) | ![Swift Particle Menu 第 2 页，Close 操作处于高亮状态](screenshoot_2.png) |
+
 ## 当前功能
 
 - `!pmenu` 打开跟随玩家视角的 ScreenLocked 粒子 HUD；聊天命令会被插件消费，不会发送给其他玩家。
@@ -122,6 +128,7 @@ ScreenLocked 模式只创建一个网络根粒子。根粒子直接挂载静态�
 
 - [菜单客制化教程](docs/menu-customization-guide_CN.md)：改文案/样式、增加页面、接入 item 动作、调光标、生成和部署。
 - [离线菜单预览](docs/menu-preview_CN.md)：不启动 CS2，直接检查生成菜单、分页、hover、cursor 和场景对比度。
+- [Workshop 正式部署](docs/workshop-deployment_CN.md)：通过 CS2 Workshop Tools 发布资源，搭配 SwiftlyS2 AddonsManager 分发，不为本菜单修改 `gameinfo.gi`。
 - [菜单资源生成器](docs/menu-resource-generator_CN.md)：PNG、MKS、VTEX、VPCF 的生成规则和运行时拓扑。
 - [Source 2 模板说明](tools/templates/README_CN.md)：只有增加粒子行为时才需要阅读。
 
@@ -132,9 +139,10 @@ ScreenLocked 模式只创建一个网络根粒子。根粒子直接挂载静态�
 # 2. 自动生成分页/资源/action case，并打开预览
 pwsh -NoProfile -ExecutionPolicy Bypass -File .\tools\build_menu.ps1
 # 3. 在 src/MenuActions.cs 中实现 case
-# 4. 生成并部署插件和资源
-pwsh -NoProfile -ExecutionPolicy Bypass -File .\build_and_deploy.ps1
-# 5. 重启需要重启的客户端/服务端后，在聊天框输入 !pmenu 验证
+# 4. 发布/编译，但不安装本地 override VPK，也不写 gameinfo.gi
+pwsh -NoProfile -ExecutionPolicy Bypass -File .\build_and_deploy.ps1 -SkipLocalVpk -SkipGameInfo -SkipServerVpk -SkipServerGameInfo
+# 5. 用 CS2 Workshop Manager 发布 addon，并把 ID 加入 AddonsManager
+# 6. 部署插件，按需重启/重载，再用 !pmenu 验证
 ```
 
 ## 离线预览
@@ -173,23 +181,50 @@ dotnet build .\SwiftParticleMenuDemo.csproj
 
 ## 构建和部署
 
+### 正式环境：Workshop + AddonsManager（推荐）
+
+正式资源分发应使用 CS2 Workshop Tools 和 [SwiftlyS2-Plugins/AddonsManager](https://github.com/SwiftlyS2-Plugins/AddonsManager)。不要在客户端或服务器 `gameinfo.gi` 中增加本项目的本地 override-VPK SearchPath。
+
+构建并部署插件/编译 addon，同时跳过全部本地 override 步骤：
+
+```powershell
+pwsh -NoProfile -ExecutionPolicy Bypass -File .\build_and_deploy.ps1 -SkipLocalVpk -SkipGameInfo -SkipServerVpk -SkipServerGameInfo
+```
+
+然后在 CS2 Workshop Tools 的 Workshop Manager 中发布或更新 `swift_particle_menu_demo`，并把得到的 Workshop item ID 配置到：
+
+```text
+game/csgo/addons/swiftlys2/configs/plugins/AddonsManager/config.jsonc
+Main.Addons
+```
+
+Workshop 分发粒子/材质资源；`SwiftParticleMenuDemo` C# 插件及其运行时 `menu_config.json` 仍需单独部署到服务器。完整步骤、AddonsManager 命令和更新流程见 [Workshop 正式部署](docs/workshop-deployment_CN.md)。
+
+### 仅本地 Override 测试
+
+不带参数运行脚本只适合明确需要的本地/进服 override 测试：
+
 ```powershell
 pwsh -NoProfile -ExecutionPolicy Bypass -File .\build_and_deploy.ps1
 ```
 
-默认流程会：发布 SwiftlyS2 插件、增量生成和编译 Source 2 资源、重打本机 override VPK、复制 VPK 到专用服务器，并确保客户端和服务端的 `gameinfo.gi` 都挂载该 VPK。
+默认流程会生成 `game/csgo/overrides/swift_particle_menu_demo.vpk`、复制到配置的专用服务器，并在两端 `gameinfo.gi` 的 `Game csgo` 之前加入：
 
-常用参数：
+```text
+Game    csgo/overrides/swift_particle_menu_demo.vpk
+```
+
+Workshop 正式部署不要使用这条本菜单 SearchPath。如果之前本地测试遗留了该行，应在验证 Workshop 分发前删除，避免旧 override 覆盖 Workshop 版本。它不包括 SwiftlyS2 自身必须的 loader 行 `Game csgo/addons/swiftlys2`；服务器仍需保留后者。
+
+其他本地构建参数：
 
 ```powershell
-pwsh -NoProfile -ExecutionPolicy Bypass -File .\build_and_deploy.ps1 -SkipAssetBuild -SkipLocalVpk -SkipGameInfo
-pwsh -NoProfile -ExecutionPolicy Bypass -File .\build_and_deploy.ps1 -SkipServerVpk -SkipServerGameInfo
 pwsh -NoProfile -ExecutionPolicy Bypass -File .\build_and_deploy.ps1 -ServerRoot F:\csgoserver_win\cs2 -Cs2Root "F:\Program Files (x86)\Steam\steamapps\common\Counter-Strike Global Offensive"
 pwsh -NoProfile -ExecutionPolicy Bypass -File .\build_and_deploy.ps1 -ForceAssetRebuild -VerboseAssetCompiler
 pwsh -NoProfile -ExecutionPolicy Bypass -File .\build_and_deploy.ps1 -IncludeLegacyAssets
 ```
 
-修改 VPK 或 `gameinfo.gi` 后应重启专用服务器；客户端运行期间更换 VPK 或挂载配置后也应重启客户端。服务端负责解析并序列化材质句柄，客户端负责渲染，因此两端资源必须一致。否则可能出现菜单有声音和输入但不可见，或 `Serialized nonresident asset`。
+修改本地 override VPK 或 `gameinfo.gi` 挂载后，需要重启对应客户端/服务器。Workshop 正式部署则由 AddonsManager 为服务器和连接客户端下载并挂载同一个 Workshop 资源。
 
 ## 当前边界
 

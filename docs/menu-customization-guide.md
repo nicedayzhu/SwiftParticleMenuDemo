@@ -172,15 +172,23 @@ Sensitivity and range hot-reload. Close and reopen `!pmenu` after changing layou
 
 ## 6. Build and Deploy
 
-After previewing and implementing handlers:
+For production/community servers, distribute Source 2 resources through CS2 Workshop Tools and [SwiftlyS2 AddonsManager](https://github.com/SwiftlyS2-Plugins/AddonsManager). Build without installing the repository's local override VPK or its menu-specific `gameinfo.gi` entry:
 
 ```powershell
-pwsh -NoProfile -ExecutionPolicy Bypass -File .\build_and_deploy.ps1
+pwsh -NoProfile -ExecutionPolicy Bypass -File .\build_and_deploy.ps1 -SkipLocalVpk -SkipGameInfo -SkipServerVpk -SkipServerGameInfo
 ```
 
-This publishes the plugin, generates and compiles Source 2 resources, builds the local VPK, copies it to the dedicated server, and installs the configured SearchPaths.
+Publish or update the compiled `swift_particle_menu_demo` addon with Workshop Manager, then configure its numeric item ID under `Main.Addons` in:
 
-Restart the client and dedicated server when their VPK or `gameinfo.gi` changed. Both sides must use the same resources. Then join alive and validate with `!pmenu`.
+```text
+game/csgo/addons/swiftlys2/configs/plugins/AddonsManager/config.jsonc
+```
+
+The Workshop item delivers particle/material resources to the server and clients. Deploy the C# plugin and its runtime `menu_config.json` separately to `game/csgo/addons/swiftlys2/plugins/SwiftParticleMenuDemo`.
+
+Do not add `Game csgo/overrides/swift_particle_menu_demo.vpk` to a production client or server `gameinfo.gi`. That line is created only by the optional local override test flow. SwiftlyS2's own `Game csgo/addons/swiftlys2` loader entry is separate and must remain installed on the server.
+
+See [Workshop Deployment](workshop-deployment.md) for Workshop Manager steps, the complete AddonsManager configuration, server-console commands, updates, and the local-test alternative.
 
 The plugin reads deployed `menu_config.json` on load, not by hot reload. Reload the plugin or restart the server after replacing it.
 
@@ -199,7 +207,8 @@ Running several independent menus at the same time requires separate resource na
 - An alive player can open the menu with `!pmenu`.
 - Reordering options does not change the action reached by an explicit ID.
 - Previous, Next, Close, `E`, `Mouse1`, `R`, and `Esc` behave correctly.
-- Client and server mount the same VPK.
+- The Workshop item ID is present in AddonsManager `Main.Addons`, and `sw_searchpath` confirms it is mounted.
+- Production `gameinfo.gi` has no menu-specific `Game csgo/overrides/swift_particle_menu_demo.vpk` line.
 
 ## Troubleshooting
 
@@ -209,11 +218,11 @@ String options derive IDs from their title. Convert that option to the object fo
 
 ### Text changed in JSON but the game still shows old text
 
-Text is baked into PNG/VTEX resources. Run `build_menu.ps1`, deploy again, and restart the client after replacing the VPK.
+Text is baked into PNG/VTEX resources. Run `build_menu.ps1`, compile again, and update the existing Workshop item. Keep the same Workshop ID in AddonsManager.
 
 ### Input and sounds work, but the menu is invisible
 
-Confirm that client and server mount the same VPK and that the server can resolve all precached materials. `Serialized nonresident asset` usually indicates a missing server-side resource.
+Use AddonsManager's `sw_searchpath` server-console command to confirm that the Workshop VPK is mounted. Also verify that the configured Workshop ID is correct and that the server has downloaded the current item. `Serialized nonresident asset` usually indicates that the server cannot resolve the resource.
 
 ### Invalid configuration still opens a menu
 

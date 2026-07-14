@@ -14,6 +14,12 @@ The player must be alive. After the menu opens, move the mouse to control the cu
 
 > This repository is a menu framework and resource-pipeline example. Most developers only need to edit `menu_definition.json` and implement business cases in `src/MenuActions.cs`; pagination and Source 2 resources are generated automatically. See the [Menu Customization Guide](docs/menu-customization-guide.md).
 
+## In-Game Preview
+
+| Page 1: item hover | Page 2: footer hover |
+| :---: | :---: |
+| ![Swift Particle Menu page 1 with the Loadout item highlighted](screenshoot_1.png) | ![Swift Particle Menu page 2 with the Close action highlighted](screenshoot_2.png) |
+
 ## Current Features
 
 - `!pmenu` opens a ScreenLocked particle HUD that follows the player's view. The plugin consumes the chat command, so it is not broadcast to other players.
@@ -122,6 +128,7 @@ Start with these documents:
 
 - [Menu Customization Guide](docs/menu-customization-guide.md): change content/style, add pages, implement actions, tune the cursor, and deploy.
 - [Offline Menu Preview](docs/menu-preview.md): inspect the generated menu, pagination, hover, cursor, and contrast without starting CS2.
+- [Workshop Deployment](docs/workshop-deployment.md): publish resources through CS2 Workshop Tools and distribute them with SwiftlyS2 AddonsManager without a menu-specific `gameinfo.gi` edit.
 - [Menu Resource Generator](docs/menu-resource-generator.md): PNG, MKS, VTEX, and VPCF generation rules and runtime topology.
 - [Source 2 Template Reference](tools/templates/README.md): needed only when adding particle behavior.
 
@@ -132,9 +139,10 @@ The fastest development flow is:
 # 2. Generate pages/resources, an action-case stub, and open the preview
 pwsh -NoProfile -ExecutionPolicy Bypass -File .\tools\build_menu.ps1
 # 3. Implement cases in src/MenuActions.cs
-# 4. Generate and deploy the plugin and resources
-pwsh -NoProfile -ExecutionPolicy Bypass -File .\build_and_deploy.ps1
-# 5. Restart the required client/server processes and validate with !pmenu
+# 4. Publish/compile without installing a local override VPK or gameinfo.gi entry
+pwsh -NoProfile -ExecutionPolicy Bypass -File .\build_and_deploy.ps1 -SkipLocalVpk -SkipGameInfo -SkipServerVpk -SkipServerGameInfo
+# 5. Publish the addon with CS2 Workshop Manager and add its ID to AddonsManager
+# 6. Deploy the plugin, restart/reload as required, and validate with !pmenu
 ```
 
 ## Offline Preview
@@ -173,23 +181,50 @@ Output is written under `build/`.
 
 ## Build and Deploy
 
+### Production: Workshop + AddonsManager (Recommended)
+
+Production resource delivery should use CS2 Workshop Tools and [SwiftlyS2-Plugins/AddonsManager](https://github.com/SwiftlyS2-Plugins/AddonsManager). Do not add this project's local override-VPK SearchPath to either client or server `gameinfo.gi`.
+
+Build and deploy the plugin/compiled addon while skipping every local override step:
+
+```powershell
+pwsh -NoProfile -ExecutionPolicy Bypass -File .\build_and_deploy.ps1 -SkipLocalVpk -SkipGameInfo -SkipServerVpk -SkipServerGameInfo
+```
+
+Then publish or update `swift_particle_menu_demo` through Workshop Manager in CS2 Workshop Tools, and place the resulting Workshop item ID in:
+
+```text
+game/csgo/addons/swiftlys2/configs/plugins/AddonsManager/config.jsonc
+Main.Addons
+```
+
+The Workshop contains the particle/material resources. The `SwiftParticleMenuDemo` C# plugin and its runtime `menu_config.json` are still deployed separately to the server. See [Workshop Deployment](docs/workshop-deployment.md) for the complete steps, AddonsManager commands, and update workflow.
+
+### Local Override Test Only
+
+Running the script with no switches is intended for deliberate local/in-game override testing:
+
 ```powershell
 pwsh -NoProfile -ExecutionPolicy Bypass -File .\build_and_deploy.ps1
 ```
 
-By default, this publishes the SwiftlyS2 plugin, incrementally generates and compiles Source 2 resources, repacks the local override VPK, copies the VPK to the dedicated server, and ensures that both client and server `gameinfo.gi` files mount it.
+This default path builds `game/csgo/overrides/swift_particle_menu_demo.vpk`, copies it to the configured dedicated server, and inserts the following line before `Game csgo` in both configured `gameinfo.gi` files:
 
-Common options:
+```text
+Game    csgo/overrides/swift_particle_menu_demo.vpk
+```
+
+Do not use this menu-specific SearchPath for normal Workshop deployment. If it remains from a previous local test, remove it before validating Workshop delivery so a stale override cannot shadow the Workshop version. This does not apply to SwiftlyS2's own required loader line, `Game csgo/addons/swiftlys2`, which must remain on the server.
+
+Other local-build options:
 
 ```powershell
-pwsh -NoProfile -ExecutionPolicy Bypass -File .\build_and_deploy.ps1 -SkipAssetBuild -SkipLocalVpk -SkipGameInfo
-pwsh -NoProfile -ExecutionPolicy Bypass -File .\build_and_deploy.ps1 -SkipServerVpk -SkipServerGameInfo
 pwsh -NoProfile -ExecutionPolicy Bypass -File .\build_and_deploy.ps1 -ServerRoot F:\csgoserver_win\cs2 -Cs2Root "F:\Program Files (x86)\Steam\steamapps\common\Counter-Strike Global Offensive"
 pwsh -NoProfile -ExecutionPolicy Bypass -File .\build_and_deploy.ps1 -ForceAssetRebuild -VerboseAssetCompiler
 pwsh -NoProfile -ExecutionPolicy Bypass -File .\build_and_deploy.ps1 -IncludeLegacyAssets
 ```
 
-Restart the dedicated server after replacing the VPK or changing `gameinfo.gi`. Restart the client if its VPK or mount configuration changed while it was running. The server must resolve and serialize material handles, and the client must render the same resources. Mismatched resources can produce an invisible menu with working input/sounds or a `Serialized nonresident asset` error.
+Restart the dedicated server/client after changing a local override VPK or its `gameinfo.gi` mount. Workshop deployment instead relies on AddonsManager to download and mount the same Workshop resource for the server and connecting clients.
 
 ## Current Boundaries
 

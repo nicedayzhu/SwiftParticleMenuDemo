@@ -166,10 +166,10 @@ Compile Source 2 resources only:
 pwsh -NoProfile -ExecutionPolicy Bypass -File .\tools\build_source2_assets.ps1
 ```
 
-Run the complete deployment:
+For production, publish the compiled addon with CS2 Workshop Manager and mount it through [SwiftlyS2 AddonsManager](https://github.com/SwiftlyS2-Plugins/AddonsManager). If `build_and_deploy.ps1` is used to publish the plugin and compile the addon, skip every local override step:
 
 ```powershell
-pwsh -NoProfile -ExecutionPolicy Bypass -File .\build_and_deploy.ps1
+pwsh -NoProfile -ExecutionPolicy Bypass -File .\build_and_deploy.ps1 -SkipLocalVpk -SkipGameInfo -SkipServerVpk -SkipServerGameInfo
 ```
 
 `build_source2_assets.ps1` synchronizes source files to:
@@ -184,12 +184,16 @@ Valve's compiled output is written under:
 <CS2>\game\csgo_addons\swift_particle_menu_demo
 ```
 
-The override VPK must be mounted by both the client and dedicated server. VPK/SearchPath makes the files discoverable, while plugin precache makes Source 2 treat the referenced material handles as resident before network serialization. Both are required.
+Workshop Manager packages the compiled addon for Workshop distribution. Add its item ID to AddonsManager `Main.Addons`; AddonsManager downloads/mounts the resource on the server and participates in the client addon-download flow. Plugin precache remains required so Source 2 treats referenced material handles as resident before network serialization.
+
+Do not add the local-test line `Game csgo/overrides/swift_particle_menu_demo.vpk` to production `gameinfo.gi`. The no-switch `build_and_deploy.ps1` path and `tools/install_gameinfo_override.ps1` are only for an intentional local/direct override test. SwiftlyS2's own `Game csgo/addons/swiftlys2` loader entry is separate and must remain on the server.
+
+See [Workshop Deployment](workshop-deployment.md) for the exact SearchPath distinction, Workshop Manager procedure, and AddonsManager configuration.
 
 ### Named Configuration Limitation
 
 `-MenuConfigPath` passes a named configuration to resource generation/compilation, but the current `dotnet publish` still publishes only the repository-root `menu_config.json` as the runtime plugin configuration. Therefore:
 
-- The recommended release workflow is to save the menu being shipped as the root `menu_config.json` before running the complete deployment.
+- The recommended release workflow is to save the menu being shipped as the root `menu_config.json`, compile it, update the existing Workshop item, and deploy the same runtime configuration with the C# plugin.
 - If resources are generated from `menu_config.inventory.json`, the same file must also be installed as `menu_config.json` in the plugin publish/server directory. Reload the plugin or restart the server afterward.
 - One resource namespace represents one menu version at a time. Multiple independently addressable menus need separate resource namespaces and plugin routing; copying JSON alone is not sufficient.
