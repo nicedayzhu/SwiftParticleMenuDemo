@@ -1,0 +1,108 @@
+import assert from "node:assert/strict";
+import test from "node:test";
+import {
+  collectInformationGlyphs,
+  characterSetPresets,
+  countRunes,
+  createDefaultProject,
+  themePresets,
+  toMenuDefinition,
+  toParticleTextDefinition,
+  validateProject
+} from "./designer-core.mjs";
+
+test("default project exports both existing authoring formats", () => {
+  const project = createDefaultProject();
+  const menu = toMenuDefinition(project);
+  const information = toParticleTextDefinition(project);
+
+  assert.equal(menu.options.length, 1);
+  assert.equal(menu.itemsPerPage, undefined);
+  assert.equal(information.SlotCount, 7);
+  assert.equal(information.Version, 2);
+  assert.equal(information.FrameSize, 64);
+  assert.equal(information.Rows.length, 4);
+  assert.equal(information.ResourceName, "particle_text_runtime");
+  assert.equal(information.Rows[0].RefreshMode, "Poll");
+  assert.equal(information.Rows[0].UpdateIntervalMs, 250);
+  assert.equal(information.Rows[1].RefreshMode, "Once");
+  assert.equal(information.Rows[2].RefreshMode, "Push");
+  assert.equal(information.CharacterSetPreset, "full-common");
+  assert.deepEqual(
+    information.GlyphCorpusFiles,
+    characterSetPresets["full-common"].glyphCorpusFiles
+  );
+  assert.equal(information.MaximumSequences, 4096);
+  assert.equal(validateProject(project).glyphCount, 3630);
+});
+
+test("theme preset becomes generator-safe menu style", () => {
+  const project = createDefaultProject();
+  project.interactive.theme = "emerald";
+  const menu = toMenuDefinition(project);
+  assert.equal(menu.accent, themePresets.emerald.accent);
+  assert.equal(menu.style.panelTopColor, themePresets.emerald.panelTopColor);
+});
+
+test("information glyphs combine data preset, custom subset, and samples", () => {
+  const project = createDefaultProject();
+  project.information.rows = [{
+    id: "speed",
+    label: "速度",
+    source: "player_speed",
+    dataKind: "integer",
+    sample: "速度123",
+    labelFontSize: 28,
+    labelAlignment: "Center",
+    maxCharacters: 7,
+    alignment: "Right",
+    extraGlyphs: "速度",
+    refreshMode: "Poll",
+    updateIntervalMs: 100
+  }];
+  const glyphs = collectInformationGlyphs(project.information);
+  assert.match(glyphs, /0/);
+  assert.match(glyphs, /速/);
+  assert.match(glyphs, /度/);
+  assert.equal(new Set(Array.from(glyphs)).size, Array.from(glyphs).length);
+});
+
+test("Unicode scalar counting does not split supplementary characters", () => {
+  assert.equal(countRunes("A𠀀B"), 3);
+});
+
+test("row maximum length overflow is reported as a warning", () => {
+  const project = createDefaultProject();
+  project.information.rows[0].sample = "12345";
+  project.information.rows[0].maxCharacters = 4;
+  const result = validateProject(project);
+  assert.equal(result.errors.length, 0);
+  assert.equal(result.warnings.length, 1);
+});
+
+test("developer-controlled row count and long row segmentation are exported", () => {
+  const project = createDefaultProject();
+  project.information.rows = [
+    project.information.rows[0],
+    {
+      id: "steamid",
+      label: "SteamID64",
+      source: "steamid64",
+      dataKind: "steamid64",
+      sample: "76561198000000000",
+      labelFontSize: 20,
+      labelAlignment: "Right",
+      maxCharacters: 17,
+      alignment: "Left",
+      extraGlyphs: "",
+      refreshMode: "Once",
+      updateIntervalMs: 5000
+    }
+  ];
+  const information = toParticleTextDefinition(project);
+  assert.equal(information.Rows.length, 2);
+  assert.equal(information.Rows[1].SegmentCount, 3);
+  assert.equal(information.Rows[1].LabelFontSize, 20);
+  assert.equal(information.Rows[1].LabelAlignment, "Right");
+  assert.equal(information.Rows[1].RefreshMode, "Once");
+});

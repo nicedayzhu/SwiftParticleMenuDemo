@@ -1,0 +1,399 @@
+import { spawn } from "node:child_process";
+import { createServer } from "node:http";
+import {
+  access,
+  mkdir,
+  readdir,
+  readFile,
+  writeFile
+} from "node:fs/promises";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
+import {
+  buildInformationBindingStub,
+  createDefaultProject,
+  normalizeProject,
+  toMenuDefinition,
+  toParticleTextDefinition,
+  validateProject
+} from "./designer-core.mjs";
+import { SerialWorkQueue } from "./serial-work-queue.mjs";
+
+const designerDirectory = path.dirname(fileURLToPath(import.meta.url));
+const projectRoot = path.resolve(designerDirectory, "..", "..");
+const projectPath = path.join(projectRoot, "menu_studio_project.json");
+const menuDefinitionPath = path.join(projectRoot, "menu_definition.json");
+const particleTextPath = path.join(projectRoot, "particle_text_ui.json");
+const menuMaterialDirectory = path.join(
+  projectRoot,
+  "resources_src",
+  "materials",
+  "swift_particle_menu"
+);
+const menuParticleDirectory = path.join(
+  projectRoot,
+  "resources_src",
+  "particles",
+  "swift_particle_menu"
+);
+const buildDirectory = path.join(projectRoot, "build", "menu-studio");
+const previewDirectory = path.join(projectRoot, "build", "previews");
+const informationStubPath = path.join(
+  projectRoot,
+  "build",
+  "menu-authoring",
+  "ParticleTextBinding.generated.cs.txt"
+);
+const allowedProjectRoots = ["build", "docs", "resources_src", "tools"];
+const writeBuildQueue = new SerialWorkQueue();
+const portArgumentIndex = process.argv.indexOf("--port");
+const port = portArgumentIndex >= 0
+  ? Number(process.argv[portArgumentIndex + 1])
+  : 41737;
+
+const mimeTypes = new Map([
+  [".css", "text/css; charset=utf-8"],
+  [".html", "text/html; charset=utf-8"],
+  [".js", "text/javascript; charset=utf-8"],
+  [".json", "application/json; charset=utf-8"],
+  [".mjs", "text/javascript; charset=utf-8"],
+  [".png", "image/png"],
+  [".txt", "text/plain; charset=utf-8"]
+]);
+
+function json(response, statusCode, value) {
+  const body = JSON.stringify(value);
+  response.writeHead(statusCode, {
+    "Cache-Control": "no-store",
+    "Content-Type": "application/json; charset=utf-8",
+    "Content-Length": Buffer.byteLength(body)
+  });
+  response.end(body);
+}
+
+async function readBody(request) {
+  const chunks = [];
+  let size = 0;
+  for await (const chunk of request) {
+    size += chunk.length;
+    if (size > 1024 * 1024) {
+      throw new Error("Request body exceeds 1 MB.");
+    }
+    chunks.push(chunk);
+  }
+  return JSON.parse(Buffer.concat(chunks).toString("utf8"));
+}
+
+async function fileExists(filePath) {
+  try {
+    await access(filePath);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+async function loadProject() {
+  if (!(await fileExists(projectPath))) {
+    return createDefaultProject();
+  }
+  return normalizeProject(JSON.parse(await readFile(projectPath, "utf8")));
+}
+
+async function generatedPreviewReady(project) {
+  try {
+    const expectedMenuDefinition = toMenuDefinition(project);
+    const generatedMenuDefinition = JSON.parse(
+      await readFile(menuDefinitionPath, "utf8")
+    );
+    if (JSON.stringify(generatedMenuDefinition) !==
+        JSON.stringify(expectedMenuDefinition)) {
+      return false;
+    }
+
+    const expectedTextDefinition = toParticleTextDefinition(project);
+    const generatedTextDefinition = JSON.parse(
+      await readFile(particleTextPath, "utf8")
+    );
+    if (JSON.stringify(generatedTextDefinition) !==
+        JSON.stringify(expectedTextDefinition)) {
+      return false;
+    }
+
+    const pageCount = Math.max(
+      1,
+      Math.ceil(expectedMenuDefinition.options.length / 6)
+    );
+    const requiredAssets = [
+      "menu_shell.png",
+      "menu_page_total.png",
+      "menu_highlight.png",
+      "menu_cursor.png"
+    ];
+    for (let pageIndex = 0; pageIndex < pageCount; pageIndex += 1) {
+      requiredAssets.push(`menu_page_status_${pageIndex + 1}.png`);
+      for (let itemIndex = 0; itemIndex < 6; itemIndex += 1) {
+        requiredAssets.push(
+          pageIndex === 0
+            ? `menu_item_${itemIndex + 1}_idle.png`
+            : `menu_item_${itemIndex + 1}_page_${pageIndex + 1}_idle.png`
+        );
+      }
+    }
+
+    await Promise.all(
+      requiredAssets.map((fileName) =>
+        access(path.join(menuMaterialDirectory, fileName)))
+    );
+    await Promise.all([
+      access(path.join(previewDirectory, "particle_text_runtime.png")),
+      access(path.join(
+        menuMaterialDirectory,
+        `${expectedTextDefinition.ResourceName}_panel.png`
+      )),
+      access(path.join(
+        menuMaterialDirectory,
+        `${expectedTextDefinition.ResourceName}_anchor.png`
+      ))
+    ]);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+async function generatedSourceSummary() {
+  const [materialFiles, particleFiles] = await Promise.all([
+    readdir(menuMaterialDirectory, { withFileTypes: true }),
+    readdir(menuParticleDirectory, { withFileTypes: true })
+  ]);
+  const materialNames = materialFiles
+    .filter((entry) => entry.isFile())
+    .map((entry) => entry.name);
+  const particleNames = particleFiles
+    .filter((entry) => entry.isFile())
+    .map((entry) => entry.name);
+  const countExtension = (names, extension) =>
+    names.filter((name) => path.extname(name).toLowerCase() === extension).length;
+  return {
+    png: countExtension(materialNames, ".png"),
+    mks: countExtension(materialNames, ".mks"),
+    vtex: countExtension(materialNames, ".vtex"),
+    vmat: countExtension(materialNames, ".vmat"),
+    vpcf: countExtension(particleNames, ".vpcf"),
+    compiled: false
+  };
+}
+
+async function saveProject(rawProject) {
+  const validation = validateProject(rawProject);
+  if (validation.errors.length > 0) {
+    throw new Error(validation.errors.join("\n"));
+  }
+  await writeFile(
+    projectPath,
+    `${JSON.stringify(validation.project, null, 2)}\n`,
+    "utf8"
+  );
+  return validation;
+}
+
+async function exportDefinitions(rawProject) {
+  const validation = await saveProject(rawProject);
+  const menuDefinition = toMenuDefinition(validation.project);
+  const particleTextDefinition = toParticleTextDefinition(validation.project);
+  await mkdir(path.dirname(informationStubPath), { recursive: true });
+  await Promise.all([
+    writeFile(menuDefinitionPath, `${JSON.stringify(menuDefinition, null, 2)}\n`, "utf8"),
+    writeFile(particleTextPath, `${JSON.stringify(particleTextDefinition, null, 2)}\n`, "utf8"),
+    writeFile(
+      informationStubPath,
+      buildInformationBindingStub(validation.project),
+      "utf8"
+    )
+  ]);
+  return { validation, menuDefinition, particleTextDefinition };
+}
+
+function runBuild() {
+  return new Promise((resolve, reject) => {
+    const child = spawn(
+      "pwsh",
+      [
+        "-NoProfile",
+        "-ExecutionPolicy",
+        "Bypass",
+        "-File",
+        path.join(projectRoot, "tools", "build_menu.ps1"),
+        "-NoOpen"
+      ],
+      {
+        cwd: projectRoot,
+        windowsHide: true
+      }
+    );
+    const output = [];
+    const errors = [];
+    child.stdout.on("data", (chunk) => output.push(chunk));
+    child.stderr.on("data", (chunk) => errors.push(chunk));
+    child.on("error", reject);
+    child.on("close", (exitCode) => {
+      const stdout = Buffer.concat(output).toString("utf8");
+      const stderr = Buffer.concat(errors).toString("utf8");
+      if (exitCode !== 0) {
+        reject(new Error(`${stdout}\n${stderr}`.trim()));
+        return;
+      }
+      resolve({ stdout, stderr });
+    });
+  });
+}
+
+async function serveFile(response, filePath) {
+  try {
+    const content = await readFile(filePath);
+    response.writeHead(200, {
+      "Cache-Control": "no-store",
+      "Content-Type": mimeTypes.get(path.extname(filePath).toLowerCase()) ??
+        "application/octet-stream"
+    });
+    response.end(content);
+  } catch {
+    response.writeHead(404, { "Content-Type": "text/plain; charset=utf-8" });
+    response.end("Not found");
+  }
+}
+
+function resolveDesignerFile(pathname) {
+  const relative = pathname === "/"
+    ? "index.html"
+    : decodeURIComponent(pathname.slice(1));
+  const resolved = path.resolve(designerDirectory, relative);
+  return resolved.startsWith(`${designerDirectory}${path.sep}`)
+    ? resolved
+    : null;
+}
+
+function resolveProjectFile(pathname) {
+  const relative = decodeURIComponent(pathname.slice("/project/".length));
+  const firstSegment = relative.split(/[\\/]/, 1)[0];
+  if (!allowedProjectRoots.includes(firstSegment)) {
+    return null;
+  }
+  const resolved = path.resolve(projectRoot, relative);
+  return resolved.startsWith(`${projectRoot}${path.sep}`) ? resolved : null;
+}
+
+await mkdir(buildDirectory, { recursive: true });
+
+const server = createServer(async (request, response) => {
+  const url = new URL(request.url ?? "/", `http://127.0.0.1:${port}`);
+  try {
+    if (request.method === "GET" && url.pathname === "/api/health") {
+      json(response, 200, { ok: true, app: "swift-particle-menu-studio" });
+      return;
+    }
+
+    if (request.method === "GET" && url.pathname === "/api/project") {
+      const project = await loadProject();
+      json(response, 200, {
+        ...validateProject(project),
+        previewReady: await generatedPreviewReady(project)
+      });
+      return;
+    }
+
+    if (request.method === "POST" && url.pathname === "/api/save") {
+      const requestProject = await readBody(request);
+      const { value: result, queue } = await writeBuildQueue.enqueue(() =>
+        saveProject(requestProject)
+      );
+      json(response, 200, {
+        ok: true,
+        warnings: result.warnings,
+        glyphCount: result.glyphCount,
+        queue
+      });
+      return;
+    }
+
+    if (request.method === "POST" && url.pathname === "/api/definitions") {
+      const requestProject = await readBody(request);
+      const { value: exported, queue } = await writeBuildQueue.enqueue(() =>
+        exportDefinitions(requestProject)
+      );
+      json(response, 200, {
+        ok: true,
+        warnings: exported.validation.warnings,
+        glyphCount: exported.validation.glyphCount,
+        menuDefinition: exported.menuDefinition,
+        particleTextDefinition: exported.particleTextDefinition,
+        queue
+      });
+      return;
+    }
+
+    if (request.method === "POST" &&
+        (url.pathname === "/api/generate" ||
+         url.pathname === "/api/preview")) {
+      const requestProject = await readBody(request);
+      const { value: generated, queue } = await writeBuildQueue.enqueue(async () => {
+        const exported = await exportDefinitions(requestProject);
+        const build = await runBuild();
+        return { exported, build };
+      });
+      const { exported, build } = generated;
+      json(response, 200, {
+        ok: true,
+        warnings: exported.validation.warnings,
+        glyphCount: exported.validation.glyphCount,
+        previewReady: true,
+        generatedSources: await generatedSourceSummary(),
+        output: [build.stdout, build.stderr].filter(Boolean).join("\n"),
+        previewUrl: "/project/build/menu-preview/index.html",
+        actionStubUrl:
+          "/project/build/menu-authoring/MenuActions.generated.cs.txt",
+        informationStubUrl:
+          "/project/build/menu-authoring/ParticleTextBinding.generated.cs.txt",
+        queue
+      });
+      return;
+    }
+
+    if (request.method === "GET" && url.pathname.startsWith("/project/")) {
+      const filePath = resolveProjectFile(url.pathname);
+      if (!filePath) {
+        response.writeHead(403, { "Content-Type": "text/plain; charset=utf-8" });
+        response.end("Forbidden");
+        return;
+      }
+      await serveFile(response, filePath);
+      return;
+    }
+
+    if (request.method === "GET") {
+      const filePath = resolveDesignerFile(url.pathname);
+      if (filePath) {
+        await serveFile(response, filePath);
+        return;
+      }
+    }
+
+    response.writeHead(404, { "Content-Type": "text/plain; charset=utf-8" });
+    response.end("Not found");
+  } catch (error) {
+    json(response, 400, {
+      ok: false,
+      error: error instanceof Error ? error.message : String(error)
+    });
+  }
+});
+
+server.listen(port, "127.0.0.1", async () => {
+  await writeFile(
+    path.join(buildDirectory, "server.json"),
+    `${JSON.stringify({ pid: process.pid, port }, null, 2)}\n`,
+    "utf8"
+  );
+  console.log(`Swift Particle Menu Studio: http://127.0.0.1:${port}`);
+});

@@ -1,0 +1,1218 @@
+param(
+    [string]$OutputDir = (Join-Path $PSScriptRoot "..\resources_src\materials\swift_particle_menu"),
+    [string]$ParticleDir = (Join-Path $PSScriptRoot "..\resources_src\particles\swift_particle_menu"),
+    [string]$DefinitionPath = (Join-Path $PSScriptRoot "..\particle_text_ui.json"),
+    [string]$ManifestPath = (Join-Path $PSScriptRoot "..\particle_text_ui_manifest.json"),
+    [string]$PreviewPath = (Join-Path $PSScriptRoot "..\build\previews\particle_text_runtime.png")
+)
+
+$ErrorActionPreference = "Stop"
+
+if ($PSVersionTable.PSEdition -ne "Core" -or $PSVersionTable.PSVersion.Major -lt 7) {
+    throw "PowerShell 7+ (pwsh) is required for Unicode Rune-safe Particle Text generation."
+}
+
+Add-Type -AssemblyName System.Drawing
+
+$templateRoot = Join-Path $PSScriptRoot "templates"
+$culture = [System.Globalization.CultureInfo]::InvariantCulture
+
+function Get-JsonValue {
+    param(
+        [object]$Object,
+        [string]$Name,
+        [object]$Default
+    )
+
+    if ($null -eq $Object) {
+        return $Default
+    }
+
+    $property = $Object.PSObject.Properties[$Name]
+    if ($null -eq $property -or $null -eq $property.Value) {
+        return $Default
+    }
+
+    return $property.Value
+}
+
+function ConvertTo-RuneStrings {
+    param([AllowEmptyString()][string]$Text)
+
+    $result = [System.Collections.Generic.List[string]]::new()
+    $offset = 0
+    while ($offset -lt $Text.Length) {
+        $rune = [System.Text.Rune]::GetRuneAt($Text, $offset)
+        $result.Add($rune.ToString())
+        $offset += $rune.Utf16SequenceLength
+    }
+
+    return $result.ToArray()
+}
+
+function Get-SingleRune {
+    param(
+        [string]$Text,
+        [string]$PropertyName
+    )
+
+    $runes = @(ConvertTo-RuneStrings -Text $Text)
+    if ($runes.Count -ne 1) {
+        throw "Particle Text property '$PropertyName' must contain exactly one Unicode code point."
+    }
+
+    return $runes[0]
+}
+
+function Get-RuneValue {
+    param([string]$Glyph)
+
+    return [System.Text.Rune]::GetRuneAt($Glyph, 0).Value
+}
+
+function Test-IsCjkRune {
+    param([int]$Value)
+
+    return ($Value -ge 0x3400 -and $Value -le 0x4DBF) -or
+        ($Value -ge 0x4E00 -and $Value -le 0x9FFF) -or
+        ($Value -ge 0xF900 -and $Value -le 0xFAFF) -or
+        ($Value -ge 0x20000 -and $Value -le 0x2EBEF) -or
+        ($Value -ge 0x30000 -and $Value -le 0x323AF)
+}
+
+function Get-ParticleTextPalette {
+    param([string]$StylePreset)
+
+    switch ($StylePreset) {
+        "carbon-gold" {
+            return [pscustomobject]@{
+                Background = [System.Drawing.Color]::FromArgb(52, 53, 50)
+                Accent = [System.Drawing.Color]::FromArgb(228, 174, 57)
+                Text = [System.Drawing.Color]::FromArgb(247, 250, 252)
+                Muted = [System.Drawing.Color]::FromArgb(194, 190, 178)
+            }
+        }
+        "midnight-blue" {
+            return [pscustomobject]@{
+                Background = [System.Drawing.Color]::FromArgb(29, 34, 40)
+                Accent = [System.Drawing.Color]::FromArgb(78, 164, 255)
+                Text = [System.Drawing.Color]::FromArgb(247, 250, 252)
+                Muted = [System.Drawing.Color]::FromArgb(177, 188, 199)
+            }
+        }
+        "signal-red" {
+            return [pscustomobject]@{
+                Background = [System.Drawing.Color]::FromArgb(56, 39, 39)
+                Accent = [System.Drawing.Color]::FromArgb(239, 98, 95)
+                Text = [System.Drawing.Color]::FromArgb(255, 247, 246)
+                Muted = [System.Drawing.Color]::FromArgb(211, 183, 180)
+            }
+        }
+        "emerald" {
+            return [pscustomobject]@{
+                Background = [System.Drawing.Color]::FromArgb(32, 51, 47)
+                Accent = [System.Drawing.Color]::FromArgb(67, 201, 163)
+                Text = [System.Drawing.Color]::FromArgb(244, 255, 251)
+                Muted = [System.Drawing.Color]::FromArgb(178, 210, 200)
+            }
+        }
+        default {
+            throw "Particle Text Panel.StylePreset must be carbon-gold, midnight-blue, signal-red, or emerald."
+        }
+    }
+}
+
+function Expand-Template {
+    param(
+        [string]$RelativePath,
+        [hashtable]$Values = @{}
+    )
+
+    $path = Join-Path $templateRoot $RelativePath
+    if (!(Test-Path -LiteralPath $path)) {
+        throw "Particle Text template not found: $path"
+    }
+
+    $content = Get-Content -Raw -LiteralPath $path
+    foreach ($entry in $Values.GetEnumerator()) {
+        $content = $content.Replace(
+            "{{$($entry.Key)}}",
+            [string]$entry.Value,
+            [System.StringComparison]::Ordinal)
+    }
+
+    $unresolved = @(
+        [regex]::Matches($content, '\{\{[A-Z0-9_]+\}\}') |
+            ForEach-Object Value |
+            Sort-Object -Unique
+    )
+    if ($unresolved.Count -gt 0) {
+        throw "Particle Text template '$RelativePath' has unresolved values: $($unresolved -join ', ')"
+    }
+
+    return $content
+}
+
+function Save-TextFileIfChanged {
+    param(
+        [string]$Content,
+        [string]$Path
+    )
+
+    $parent = Split-Path -Parent $Path
+    New-Item -ItemType Directory -Force -Path $parent | Out-Null
+    $encoding = [System.Text.UTF8Encoding]::new($false)
+    $generated = $encoding.GetBytes($Content)
+    if (Test-Path -LiteralPath $Path) {
+        $existing = [System.IO.File]::ReadAllBytes($Path)
+        if ([System.Linq.Enumerable]::SequenceEqual($generated, $existing)) {
+            return
+        }
+    }
+
+    [System.IO.File]::WriteAllBytes($Path, $generated)
+}
+
+function Save-BitmapIfChanged {
+    param(
+        [System.Drawing.Bitmap]$Bitmap,
+        [string]$Path
+    )
+
+    $parent = Split-Path -Parent $Path
+    New-Item -ItemType Directory -Force -Path $parent | Out-Null
+    $stream = [System.IO.MemoryStream]::new()
+    try {
+        $Bitmap.Save($stream, [System.Drawing.Imaging.ImageFormat]::Png)
+        $generated = $stream.ToArray()
+        if (Test-Path -LiteralPath $Path) {
+            $existing = [System.IO.File]::ReadAllBytes($Path)
+            if ([System.Linq.Enumerable]::SequenceEqual($generated, $existing)) {
+                return
+            }
+        }
+
+        [System.IO.File]::WriteAllBytes($Path, $generated)
+    }
+    finally {
+        $stream.Dispose()
+    }
+}
+
+function Remove-StaleGlyphBitmaps {
+    param(
+        [string]$Directory,
+        [string]$ResourceName,
+        [int]$KeepCount
+    )
+
+    $resolved = [System.IO.Path]::GetFullPath($Directory)
+    if ((Split-Path -Leaf $resolved) -ne "swift_particle_menu") {
+        throw "Refusing to clean unexpected Particle Text output directory: $resolved"
+    }
+
+    $escapedName = [regex]::Escape($ResourceName)
+    foreach ($file in Get-ChildItem -LiteralPath $resolved -File -Filter "${ResourceName}_glyph_*.png") {
+        if ($file.Name -notmatch "^${escapedName}_glyph_(\d{3,5})\.png$") {
+            continue
+        }
+
+        $index = [int]$Matches[1]
+        if ($index -ge $KeepCount) {
+            Remove-Item -LiteralPath $file.FullName -Force
+        }
+    }
+}
+
+function Get-Sha256Text {
+    param([string]$Text)
+
+    $bytes = [System.Text.Encoding]::UTF8.GetBytes($Text)
+    $hash = [System.Security.Cryptography.SHA256]::HashData($bytes)
+    return [Convert]::ToHexString($hash)
+}
+
+function Get-PanelGeometry {
+    param(
+        [object[]]$Rows,
+        [int]$FrameSize
+    )
+
+    $rowCount = $Rows.Count
+    $maximumSegments = [int](
+        $Rows |
+            ForEach-Object { [int]$_.SegmentCount } |
+            Measure-Object -Maximum).Maximum
+    $panelWidth = switch ($maximumSegments) {
+        1 { 700 }
+        2 { 820 }
+        default { 900 }
+    }
+    $headerHeight = 116
+    $rowHeight = 74
+    $footerHeight = 48
+    $panelHeight = $headerHeight + ($rowCount * $rowHeight) + $footerHeight
+    $panelLeft = [int]((1024 - $panelWidth) / 2)
+    $panelTop = [int]((1024 - $panelHeight) / 2)
+    # Reserve enough room for full CJK labels. This remains useful when a
+    # creator raises the label size in Web Builder.
+    $labelWidth = 300
+    $valueLeft = $panelLeft + $labelWidth
+    $valueRight = $panelLeft + $panelWidth - 28
+    $valueCenterX = ($valueLeft + $valueRight) * 0.5
+    $labelLeft = $panelLeft + 36
+    $labelRight = $valueLeft - 22
+    $rowCenters = @(
+        for ($rowIndex = 0; $rowIndex -lt $rowCount; $rowIndex++) {
+            $panelTop + $headerHeight + ($rowIndex * $rowHeight) + ($rowHeight * 0.5)
+        }
+    )
+    # Runtime placement was authored against a logical 512px glyph canvas.
+    # Small padded source frames keep the same visible glyph size while making
+    # each multi-sequence bank practical for the client GPU.
+    # Match the 24px bitmap labels while keeping the original slot advance.
+    # The previous 0.58 factor was authored for a 39px glyph source and made
+    # runtime values visually larger than labels; at some transparent-sort
+    # boundaries full-width CJK glyphs also appeared to overlap. 0.36 is
+    # 24 / 39 of that source scale (rounded), so labels and values share one
+    # typographic scale without reducing the available character capacity.
+    $packedGlyphTextScale = 0.36 * ($FrameSize / 512.0)
+    return [pscustomobject]@{
+        PanelWidth = $panelWidth
+        PanelHeight = $panelHeight
+        FrameSize = $FrameSize
+        PanelLeft = $panelLeft
+        PanelTop = $panelTop
+        HeaderHeight = $headerHeight
+        RowHeight = $rowHeight
+        FooterHeight = $footerHeight
+        LabelWidth = $labelWidth
+        LabelLeft = $labelLeft
+        LabelRight = $labelRight
+        ValueLeft = $valueLeft
+        ValueRight = $valueRight
+        ValueCenterX = $valueCenterX
+        RowCentersY = $rowCenters
+        TextScale = $packedGlyphTextScale
+        SegmentAdvance = 238.0 / 512.0
+    }
+}
+
+function New-PanelBitmap {
+    param(
+        [string]$Title,
+        [string]$Subtitle,
+        [string]$Footer,
+        [string]$FontFamily,
+        [object[]]$Rows,
+        [object]$Geometry,
+        [object]$Palette,
+        [string]$Path
+    )
+
+    $bitmap = [System.Drawing.Bitmap]::new(
+        1024,
+        1024,
+        [System.Drawing.Imaging.PixelFormat]::Format32bppArgb)
+    $graphics = [System.Drawing.Graphics]::FromImage($bitmap)
+    try {
+        $graphics.SmoothingMode = [System.Drawing.Drawing2D.SmoothingMode]::AntiAlias
+        $graphics.TextRenderingHint =
+            [System.Drawing.Text.TextRenderingHint]::AntiAliasGridFit
+        $graphics.Clear([System.Drawing.Color]::Transparent)
+
+        $shadowBrush = [System.Drawing.SolidBrush]::new(
+            [System.Drawing.Color]::FromArgb(100, 0, 0, 0))
+        $panelBrush = [System.Drawing.SolidBrush]::new(
+            [System.Drawing.Color]::FromArgb(246, $Palette.Background))
+        $accentBrush = [System.Drawing.SolidBrush]::new(
+            $Palette.Accent)
+        $titleBrush = [System.Drawing.SolidBrush]::new(
+            $Palette.Text)
+        $mutedBrush = [System.Drawing.SolidBrush]::new(
+            [System.Drawing.Color]::FromArgb(220, $Palette.Muted))
+        $dividerPen = [System.Drawing.Pen]::new(
+            [System.Drawing.Color]::FromArgb(100, $Palette.Accent),
+            1)
+        $titleFont = [System.Drawing.Font]::new(
+            "Segoe UI Semibold",
+            23,
+            [System.Drawing.FontStyle]::Bold,
+            [System.Drawing.GraphicsUnit]::Pixel)
+        $subtitleFont = [System.Drawing.Font]::new(
+            "Segoe UI",
+            15,
+            [System.Drawing.FontStyle]::Regular,
+            [System.Drawing.GraphicsUnit]::Pixel)
+        $footerFont = [System.Drawing.Font]::new(
+            "Segoe UI Semibold",
+            13,
+            [System.Drawing.FontStyle]::Bold,
+            [System.Drawing.GraphicsUnit]::Pixel)
+        try {
+            $left = $Geometry.PanelLeft
+            $top = $Geometry.PanelTop
+            $width = $Geometry.PanelWidth
+            $height = $Geometry.PanelHeight
+            $right = $left + $width
+            $graphics.FillRectangle($shadowBrush, $left + 8, $top + 9, $width, $height)
+            $graphics.FillRectangle($panelBrush, $left, $top, $width, $height)
+            $graphics.FillRectangle($accentBrush, $left, $top, 6, $height)
+            $graphics.DrawString($Title, $titleFont, $titleBrush, $left + 36, $top + 24)
+            $graphics.DrawString($Subtitle, $subtitleFont, $mutedBrush, $left + 38, $top + 61)
+            $headerDividerY = $top + $Geometry.HeaderHeight - 12
+            $graphics.DrawLine(
+                $dividerPen,
+                $left + 36,
+                $headerDividerY,
+                $right - 28,
+                $headerDividerY)
+
+            for ($rowIndex = 0; $rowIndex -lt $Rows.Count; $rowIndex++) {
+                $row = $Rows[$rowIndex]
+                $centerY = [double]$Geometry.RowCentersY[$rowIndex]
+                $rowLabelFont = [System.Drawing.Font]::new(
+                    $FontFamily,
+                    [single]$row.LabelFontSize,
+                    [System.Drawing.FontStyle]::Bold,
+                    [System.Drawing.GraphicsUnit]::Pixel)
+                $labelFormat = [System.Drawing.StringFormat]::new()
+                try {
+                    $labelFormat.Alignment = switch ([string]$row.LabelAlignment) {
+                        "Center" { [System.Drawing.StringAlignment]::Center }
+                        "Right" { [System.Drawing.StringAlignment]::Far }
+                        default { [System.Drawing.StringAlignment]::Near }
+                    }
+                    $labelFormat.LineAlignment =
+                        [System.Drawing.StringAlignment]::Center
+                    $labelFormat.Trimming =
+                        [System.Drawing.StringTrimming]::EllipsisCharacter
+                    $labelFormat.FormatFlags =
+                        [System.Drawing.StringFormatFlags]::NoWrap
+                    $labelRectangle = [System.Drawing.RectangleF]::new(
+                        [single]$Geometry.LabelLeft,
+                        [single]($centerY - ($Geometry.RowHeight * 0.5)),
+                        [single]($Geometry.LabelRight - $Geometry.LabelLeft),
+                        [single]$Geometry.RowHeight)
+                    $graphics.DrawString(
+                        [string]$row.Label,
+                        $rowLabelFont,
+                        $titleBrush,
+                        $labelRectangle,
+                        $labelFormat)
+                }
+                finally {
+                    $labelFormat.Dispose()
+                    $rowLabelFont.Dispose()
+                }
+                if ($rowIndex -lt $Rows.Count - 1) {
+                    $dividerY = $top + $Geometry.HeaderHeight +
+                        (($rowIndex + 1) * $Geometry.RowHeight)
+                    $graphics.DrawLine(
+                        $dividerPen,
+                        $left + 36,
+                        $dividerY,
+                        $right - 28,
+                        $dividerY)
+                }
+            }
+
+            $footerY = $top + $height - $Geometry.FooterHeight + 15
+            $graphics.FillEllipse($accentBrush, $left + 37, $footerY + 4, 7, 7)
+            $graphics.DrawString($Footer, $footerFont, $mutedBrush, $left + 52, $footerY)
+        }
+        finally {
+            $footerFont.Dispose()
+            $subtitleFont.Dispose()
+            $titleFont.Dispose()
+            $dividerPen.Dispose()
+            $mutedBrush.Dispose()
+            $titleBrush.Dispose()
+            $accentBrush.Dispose()
+            $panelBrush.Dispose()
+            $shadowBrush.Dispose()
+        }
+
+        Save-BitmapIfChanged -Bitmap $bitmap -Path $Path
+    }
+    finally {
+        $graphics.Dispose()
+        $bitmap.Dispose()
+    }
+}
+
+function New-GlyphBitmap {
+    param(
+        [string]$Glyph,
+        [string]$BlankGlyph,
+        [string]$FontFamily,
+        [int]$FrameSize,
+        [double]$FontSize,
+        [System.Drawing.Color]$TextColor,
+        [string]$Path
+    )
+
+    $bitmap = [System.Drawing.Bitmap]::new(
+        $FrameSize,
+        $FrameSize,
+        [System.Drawing.Imaging.PixelFormat]::Format32bppArgb)
+    $graphics = [System.Drawing.Graphics]::FromImage($bitmap)
+    try {
+        $graphics.TextRenderingHint =
+            [System.Drawing.Text.TextRenderingHint]::AntiAliasGridFit
+        $graphics.Clear([System.Drawing.Color]::Transparent)
+
+        if ($Glyph -ne $BlankGlyph) {
+            $font = [System.Drawing.Font]::new(
+                $FontFamily,
+                [single]$FontSize,
+                [System.Drawing.FontStyle]::Bold,
+                [System.Drawing.GraphicsUnit]::Pixel)
+            $brush = [System.Drawing.SolidBrush]::new(
+                $TextColor)
+            try {
+                if (!$font.Name.Equals(
+                        $FontFamily,
+                        [System.StringComparison]::OrdinalIgnoreCase)) {
+                    throw "Requested font '$FontFamily' was substituted with '$($font.Name)'."
+                }
+
+                $size = $graphics.MeasureString($Glyph, $font)
+                $graphics.DrawString(
+                    $Glyph,
+                    $font,
+                    $brush,
+                    ($FrameSize - $size.Width) * 0.5,
+                    ($FrameSize - $size.Height) * 0.5)
+            }
+            finally {
+                $brush.Dispose()
+                $font.Dispose()
+            }
+        }
+
+        Save-BitmapIfChanged -Bitmap $bitmap -Path $Path
+    }
+    finally {
+        $graphics.Dispose()
+        $bitmap.Dispose()
+    }
+}
+
+function New-TextureDefinition {
+    param(
+        [string]$TextureName,
+        [string]$Path
+    )
+
+    $content = Expand-Template `
+        -RelativePath "materials/texture.vtex.tmpl" `
+        -Values @{ TEXTURE_NAME = $TextureName }
+    Save-TextFileIfChanged -Content $content -Path $Path
+}
+
+function New-SingleFrameSequence {
+    param(
+        [string]$FrameName,
+        [string]$Path
+    )
+
+    $content = Expand-Template `
+        -RelativePath "materials/sequence_single.mks.tmpl" `
+        -Values @{ FRAME_NAME = $FrameName }
+    Save-TextFileIfChanged -Content $content -Path $Path
+}
+
+function New-GlyphSequenceBankSheet {
+    param(
+        [string]$ResourceName,
+        [int]$GlobalStart,
+        [int]$GlyphCount,
+        [string]$Path
+    )
+
+    $builder = [System.Text.StringBuilder]::new()
+    for ($sequence = 0; $sequence -lt $GlyphCount; $sequence++) {
+        $globalSequence = $GlobalStart + $sequence
+        [void]$builder.AppendLine(("sequence {0}" -f $sequence))
+        [void]$builder.AppendLine()
+        [void]$builder.AppendLine(
+            ("frame {0}_glyph_{1:D3}.png 1" -f $ResourceName, $globalSequence))
+        if ($sequence -lt $GlyphCount - 1) {
+            [void]$builder.AppendLine()
+        }
+    }
+
+    Save-TextFileIfChanged -Content $builder.ToString() -Path $Path
+}
+
+function Expand-RootSpriteParticle {
+    param([string]$TextureResource)
+
+    return Expand-Template `
+        -RelativePath "particles/particle_text_sprite.vpcf.tmpl" `
+        -Values @{
+            TEXTURE_RESOURCE = $TextureResource
+            SEQUENCE_OPERATOR = ""
+        }
+}
+
+function New-PanelRootParticle {
+    param(
+        [string]$ResourceName,
+        [string]$Path
+    )
+
+    $content = Expand-RootSpriteParticle `
+        -TextureResource "materials/swift_particle_menu/${ResourceName}_panel.vtex"
+    Save-TextFileIfChanged -Content $content -Path $Path
+}
+
+function Get-SlotControlPoint {
+    param([int]$SlotIndex)
+
+    switch ($SlotIndex) {
+        0 { return [pscustomobject]@{ ControlPoint = 16; Component = 0 } }
+        1 { return [pscustomobject]@{ ControlPoint = 16; Component = 1 } }
+        2 { return [pscustomobject]@{ ControlPoint = 16; Component = 2 } }
+        3 { return [pscustomobject]@{ ControlPoint = 17; Component = 2 } }
+        4 { return [pscustomobject]@{ ControlPoint = 33; Component = 2 } }
+        5 { return [pscustomobject]@{ ControlPoint = 34; Component = 1 } }
+        6 { return [pscustomobject]@{ ControlPoint = 34; Component = 2 } }
+        default { throw "Particle Text currently supports exactly seven CP-backed glyph slots." }
+    }
+}
+
+function New-SegmentBankParticle {
+    param(
+        [string]$ResourceName,
+        [int]$BankNumber,
+        [int]$BankGlobalStart,
+        [int]$BankGlyphCount,
+        [string]$Path
+    )
+
+    $bankGlobalEnd = $BankGlobalStart + $BankGlyphCount - 1
+    $content = Expand-Template `
+        -RelativePath "particles/particle_text_segment.vpcf.tmpl" `
+        -Values @{
+            TEXTURE_RESOURCE = "materials/swift_particle_menu/${ResourceName}_glyphs_bank_${BankNumber}.vtex"
+            BANK_GLOBAL_START = $BankGlobalStart.ToString("0.000000", $culture)
+            BANK_GLOBAL_END = $bankGlobalEnd.ToString("0.000000", $culture)
+            BANK_LOCAL_END = ($BankGlyphCount - 1).ToString("0.000000", $culture)
+            BANK_VISIBILITY_START = ($BankGlobalStart - 0.25).ToString("0.000000", $culture)
+            BANK_VISIBILITY_END = ($bankGlobalEnd + 0.25).ToString("0.000000", $culture)
+        }
+
+    if (([regex]::Matches($content, 'm_nOutputField = 9')).Count -ne 1 -or
+        ([regex]::Matches($content, 'm_nOutputField = 7')).Count -ne 2 -or
+        [regex]::IsMatch($content, 'PF_TYPE_PARTICLE_NUMBER')) {
+        throw "Particle Text glyph bank must use one direct CP glyph slot."
+    }
+
+    Save-TextFileIfChanged -Content $content -Path $Path
+}
+
+function New-SegmentRootParticle {
+    param(
+        [string]$ResourceName,
+        [int]$SlotCount,
+        [int]$BankCount,
+        [string]$Path
+    )
+
+    $children = [System.Text.StringBuilder]::new()
+    for ($slot = 0; $slot -lt $SlotCount; $slot++) {
+        for ($bank = 1; $bank -le $BankCount; $bank++) {
+            [void]$children.AppendLine("        {")
+            [void]$children.AppendLine((
+                '            m_ChildRef = resource:"particles/swift_particle_menu/{0}_segment_slot_{1}_bank_{2}.vpcf"' -f
+                $ResourceName,
+                ($slot + 1),
+                $bank))
+            [void]$children.AppendLine("        },")
+        }
+    }
+
+    $content = Expand-Template `
+        -RelativePath "particles/particle_text_segment_root.vpcf.tmpl" `
+        -Values @{ CHILD_REFS = $children.ToString().TrimEnd() }
+    Save-TextFileIfChanged -Content $content -Path $Path
+}
+
+function Remove-StaleParticleTextBankAssets {
+    param(
+        [string]$MaterialDirectory,
+        [string]$ParticleDirectory,
+        [string]$ResourceName,
+        [int]$SlotCount,
+        [int]$BankCount
+    )
+
+    foreach ($directory in @($MaterialDirectory, $ParticleDirectory)) {
+        $resolved = [System.IO.Path]::GetFullPath($directory)
+        if ((Split-Path -Leaf $resolved) -ne "swift_particle_menu") {
+            throw "Refusing to clean unexpected Particle Text output directory: $resolved"
+        }
+    }
+
+    $expectedMaterialFiles = [System.Collections.Generic.HashSet[string]]::new(
+        [System.StringComparer]::OrdinalIgnoreCase)
+    for ($bank = 1; $bank -le $BankCount; $bank++) {
+        [void]$expectedMaterialFiles.Add("${ResourceName}_glyphs_bank_${bank}.mks")
+        [void]$expectedMaterialFiles.Add("${ResourceName}_glyphs_bank_${bank}.vtex")
+    }
+    foreach ($file in Get-ChildItem -LiteralPath $MaterialDirectory -File |
+        Where-Object {
+            $_.Name -eq "${ResourceName}_glyphs.mks" -or
+            $_.Name -eq "${ResourceName}_glyphs.vtex" -or
+            $_.Name -eq "${ResourceName}_anchor.png" -or
+            $_.Name -eq "${ResourceName}_anchor.mks" -or
+            $_.Name -eq "${ResourceName}_anchor.vtex" -or
+            $_.Name -match "^$([regex]::Escape($ResourceName))_glyphs_bank_\d+\.(mks|vtex)$"
+        }) {
+        if (!$expectedMaterialFiles.Contains($file.Name)) {
+            Remove-Item -LiteralPath $file.FullName -Force
+        }
+    }
+
+    $expectedParticleFiles = [System.Collections.Generic.HashSet[string]]::new(
+        [System.StringComparer]::OrdinalIgnoreCase)
+    for ($bank = 1; $bank -le $BankCount; $bank++) {
+        [void]$expectedParticleFiles.Add(
+            "${ResourceName}_segment_live_bank_${bank}.vpcf")
+    }
+    foreach ($file in Get-ChildItem -LiteralPath $ParticleDirectory -File |
+        Where-Object {
+            $_.Name -match "^$([regex]::Escape($ResourceName))_(slot_\d+_bank_\d+|segment_slot_\d+_bank_\d+|segment(?:_live)?_bank_\d+(?:_slot_\d+)?|segment_root)\.vpcf$"
+        }) {
+        if (!$expectedParticleFiles.Contains($file.Name)) {
+            Remove-Item -LiteralPath $file.FullName -Force
+        }
+    }
+
+    # Current live banks are one direct-CP glyph VPCF. Any slot children belong
+    # to the retired inherited-child experiment and are removed here.
+    $legacyTextRoot = Join-Path $ParticleDirectory "${ResourceName}_text_root.vpcf"
+    if (Test-Path -LiteralPath $legacyTextRoot -PathType Leaf) {
+        Remove-Item -LiteralPath $legacyTextRoot -Force
+    }
+}
+
+function New-Preview {
+    param(
+        [string]$PanelPath,
+        [object[]]$Rows,
+        [object]$Geometry,
+        [string]$FontFamily,
+        [double]$FontSize,
+        [System.Drawing.Color]$TextColor,
+        [string]$Path
+    )
+
+    # Clone onto a 32-bit canvas before painting values. This preserves the
+    # baked panel alpha when the source PNG is loaded through System.Drawing.
+    $panelBitmap = [System.Drawing.Bitmap]::new($PanelPath)
+    $bitmap = [System.Drawing.Bitmap]::new(
+        $panelBitmap.Width,
+        $panelBitmap.Height,
+        [System.Drawing.Imaging.PixelFormat]::Format32bppArgb)
+    $graphics = [System.Drawing.Graphics]::FromImage($bitmap)
+    try {
+        $graphics.DrawImageUnscaled($panelBitmap, 0, 0)
+        $graphics.TextRenderingHint =
+            [System.Drawing.Text.TextRenderingHint]::AntiAliasGridFit
+        # The preview is a raster stand-in for the particle sprites. Keep its
+        # value type in step with TextScale so Studio does not show the former
+        # larger glyph scale after a runtime typography adjustment.
+        $previewTextScale = $Geometry.TextScale /
+            (0.58 * ($Geometry.FrameSize / 512.0))
+        $font = [System.Drawing.Font]::new(
+            $FontFamily,
+            [single]($FontSize * 1.28 * $previewTextScale),
+            [System.Drawing.FontStyle]::Bold,
+            [System.Drawing.GraphicsUnit]::Pixel)
+        $brush = [System.Drawing.SolidBrush]::new(
+            $TextColor)
+        try {
+            for ($rowIndex = 0; $rowIndex -lt $Rows.Count; $rowIndex++) {
+                $row = $Rows[$rowIndex]
+                $sampleRunes = @(ConvertTo-RuneStrings -Text ([string]$row.Sample))
+                $visibleRunes = $sampleRunes |
+                    Select-Object -First ([int]$row.MaxCharacters)
+                $sample = $visibleRunes -join ""
+                $size = $graphics.MeasureString($sample, $font)
+                $x = switch ([string]$row.Alignment) {
+                    "Left" { [double]$Geometry.ValueLeft }
+                    "Right" { [double]$Geometry.ValueRight - $size.Width }
+                    default { [double]$Geometry.ValueCenterX - ($size.Width * 0.5) }
+                }
+                $y = [double]$Geometry.RowCentersY[$rowIndex] - ($size.Height * 0.5)
+                $graphics.DrawString($sample, $font, $brush, [single]$x, [single]$y)
+            }
+        }
+        finally {
+            $brush.Dispose()
+            $font.Dispose()
+        }
+
+        Save-BitmapIfChanged -Bitmap $bitmap -Path $Path
+    }
+    finally {
+        $graphics.Dispose()
+        $bitmap.Dispose()
+        $panelBitmap.Dispose()
+    }
+}
+
+if (!(Test-Path -LiteralPath $DefinitionPath)) {
+    throw "Particle Text definition not found: $DefinitionPath"
+}
+
+$definition = Get-Content -Raw -LiteralPath $DefinitionPath | ConvertFrom-Json
+$version = [int](Get-JsonValue $definition "Version" 2)
+if ($version -ne 2) {
+    throw "Unsupported Particle Text definition version: $version"
+}
+
+$resourceName = [string](Get-JsonValue $definition "ResourceName" "particle_text_runtime")
+if ($resourceName -notmatch '^[a-z0-9_]+$') {
+    throw "Particle Text ResourceName must match ^[a-z0-9_]+$."
+}
+
+$fontFamily = [string](Get-JsonValue $definition "FontFamily" "Microsoft YaHei UI")
+$frameSize = [int](Get-JsonValue $definition "FrameSize" 64)
+$fontSize = [double](Get-JsonValue $definition "FontSize" 39)
+$maximumSequences = [int](Get-JsonValue $definition "MaximumSequences" 64)
+$slotCount = [int](Get-JsonValue $definition "SlotCount" 7)
+$characterSetPreset = [string](
+    Get-JsonValue $definition "CharacterSetPreset" "project-subset")
+$glyphCorpusFiles = @(
+    Get-JsonValue $definition "GlyphCorpusFiles" @())
+$rawRows = @(Get-JsonValue $definition "Rows" @())
+$layout = Get-JsonValue $definition "Layout" ([pscustomobject]@{})
+$panel = Get-JsonValue $definition "Panel" ([pscustomobject]@{})
+
+if ($frameSize -lt 64 -or $frameSize -gt 1024 -or
+    ($frameSize -band ($frameSize - 1)) -ne 0) {
+    throw "Particle Text FrameSize must be a power of two between 64 and 1024."
+}
+if ($fontSize -le 0 -or $fontSize -gt $frameSize) {
+    throw "Particle Text FontSize must be greater than zero and no larger than FrameSize."
+}
+if ($maximumSequences -lt 2 -or $maximumSequences -gt 8192) {
+    throw "Particle Text MaximumSequences must be between 2 and 8192 for the validated v2 pipeline."
+}
+if ($slotCount -ne 7) {
+    throw "Particle Text v2 requires SlotCount=7 per internal segment because its CP codec exposes seven glyph components."
+}
+if ($rawRows.Count -lt 1 -or $rawRows.Count -gt 8) {
+    throw "Particle Text Rows must contain between 1 and 8 developer-defined information rows."
+}
+
+$rowIds = [System.Collections.Generic.HashSet[string]]::new(
+    [System.StringComparer]::OrdinalIgnoreCase)
+$rows = [System.Collections.Generic.List[object]]::new()
+for ($rowIndex = 0; $rowIndex -lt $rawRows.Count; $rowIndex++) {
+    $rawRow = $rawRows[$rowIndex]
+    $id = [string](Get-JsonValue $rawRow "Id" "")
+    $label = [string](Get-JsonValue $rawRow "Label" "")
+    $source = [string](Get-JsonValue $rawRow "Source" "custom")
+    $dataKind = [string](Get-JsonValue $rawRow "DataKind" "text")
+    $sample = [string](Get-JsonValue $rawRow "Sample" "")
+    $labelFontSize = [int](Get-JsonValue $rawRow "LabelFontSize" 24)
+    $labelAlignment = [string](Get-JsonValue $rawRow "LabelAlignment" "Left")
+    $maxCharacters = [int](Get-JsonValue $rawRow "MaxCharacters" 7)
+    $alignment = [string](Get-JsonValue $rawRow "Alignment" "Left")
+    $extraGlyphs = [string](Get-JsonValue $rawRow "ExtraGlyphs" "")
+    $defaultRefreshMode = switch ($source) {
+        "player_speed" { "Poll" }
+        "custom" { "Push" }
+        default { "Once" }
+    }
+    $refreshMode = [string](Get-JsonValue $rawRow "RefreshMode" $defaultRefreshMode)
+    $updateIntervalMs = [int](Get-JsonValue $rawRow "UpdateIntervalMs" 1000)
+
+    if ($id -notmatch '^[A-Za-z][A-Za-z0-9._-]*$' -or !$rowIds.Add($id)) {
+        throw "Particle Text row $($rowIndex + 1) has an invalid or duplicate Id '$id'."
+    }
+    if ([string]::IsNullOrWhiteSpace($label)) {
+        throw "Particle Text row '$id' requires a non-empty Label."
+    }
+    if ($source -notin @("player_speed", "player_name", "steamid64", "literal", "custom")) {
+        throw "Particle Text row '$id' has unsupported Source '$source'."
+    }
+    if ($dataKind -notin @("integer", "decimal", "steamid64", "text")) {
+        throw "Particle Text row '$id' has unsupported DataKind '$dataKind'."
+    }
+    if ($labelFontSize -lt 14 -or $labelFontSize -gt 36) {
+        throw "Particle Text row '$id' LabelFontSize must be between 14 and 36."
+    }
+    if ($labelAlignment -notin @("Left", "Center", "Right")) {
+        throw "Particle Text row '$id' LabelAlignment must be Left, Center, or Right."
+    }
+    if ($maxCharacters -lt 1 -or $maxCharacters -gt 21) {
+        throw "Particle Text row '$id' MaxCharacters must be between 1 and 21."
+    }
+    if ($alignment -notin @("Left", "Center", "Right")) {
+        throw "Particle Text row '$id' Alignment must be Left, Center, or Right."
+    }
+    if ($refreshMode -notin @("Once", "Poll", "Push")) {
+        throw "Particle Text row '$id' RefreshMode must be Once, Poll, or Push."
+    }
+    if ($updateIntervalMs -lt 50 -or $updateIntervalMs -gt 60000) {
+        throw "Particle Text row '$id' UpdateIntervalMs must be between 50 and 60000."
+    }
+
+    $segmentCount = [int][Math]::Ceiling($maxCharacters / 7.0)
+    $rows.Add([pscustomobject][ordered]@{
+        Id = $id
+        Label = $label.Trim()
+        Source = $source
+        DataKind = $dataKind
+        Sample = $sample
+        LabelFontSize = $labelFontSize
+        LabelAlignment = $labelAlignment
+        MaxCharacters = $maxCharacters
+        SegmentCount = $segmentCount
+        Alignment = $alignment
+        ExtraGlyphs = $extraGlyphs
+        RefreshMode = $refreshMode
+        UpdateIntervalMs = $updateIntervalMs
+    })
+}
+
+$blankGlyph = Get-SingleRune `
+    -Text ([string](Get-JsonValue $definition "BlankGlyph" " ")) `
+    -PropertyName "BlankGlyph"
+$fallbackGlyph = Get-SingleRune `
+    -Text ([string](Get-JsonValue $definition "FallbackGlyph" "?")) `
+    -PropertyName "FallbackGlyph"
+if ($blankGlyph -eq $fallbackGlyph) {
+    throw "Particle Text BlankGlyph and FallbackGlyph must be different."
+}
+
+$glyphs = [System.Collections.Generic.List[string]]::new()
+$seen = [System.Collections.Generic.HashSet[string]]::new(
+    [System.StringComparer]::Ordinal)
+foreach ($glyph in @($blankGlyph, $fallbackGlyph)) {
+    if ($seen.Add($glyph)) {
+        $glyphs.Add($glyph)
+    }
+}
+
+$definitionDir = Split-Path -Parent (
+    [System.IO.Path]::GetFullPath($DefinitionPath))
+
+# Put project-specific and currently displayed glyphs in the hot bank before
+# appending the large corpora. This is a lossless ordering optimization: the
+# manifest remains the only ID authority, but common seven-character segments
+# touch fewer banks and therefore need fewer particle entities.
+$configuredGlyphText = [string](Get-JsonValue $definition "Glyphs" "")
+foreach ($glyph in @(ConvertTo-RuneStrings -Text $configuredGlyphText)) {
+    if ($glyph -notin @("`r", "`n") -and $seen.Add($glyph)) {
+        $glyphs.Add($glyph)
+    }
+}
+
+foreach ($row in $rows) {
+    foreach ($rowText in @([string]$row.Sample, [string]$row.ExtraGlyphs)) {
+        foreach ($glyph in @(ConvertTo-RuneStrings -Text $rowText)) {
+            if ($glyph -notin @("`r", "`n") -and $seen.Add($glyph)) {
+                $glyphs.Add($glyph)
+            }
+        }
+    }
+}
+
+$corpusStatus = [System.Collections.Generic.List[object]]::new()
+foreach ($corpusFile in $glyphCorpusFiles) {
+    $relativeCorpusFile = [string]$corpusFile
+    if ([string]::IsNullOrWhiteSpace($relativeCorpusFile)) {
+        continue
+    }
+    $corpusPath = [System.IO.Path]::GetFullPath(
+        (Join-Path $definitionDir $relativeCorpusFile))
+    if (!(Test-Path -LiteralPath $corpusPath -PathType Leaf)) {
+        throw "Particle Text glyph corpus file was not found: $corpusPath"
+    }
+
+    $glyphCountBeforeCorpus = $glyphs.Count
+    $corpusText = Get-Content -Raw -LiteralPath $corpusPath
+    foreach ($glyph in @(ConvertTo-RuneStrings -Text $corpusText)) {
+        if ($glyph -notin @("`r", "`n") -and $seen.Add($glyph)) {
+            $glyphs.Add($glyph)
+        }
+    }
+    $corpusStatus.Add([ordered]@{
+        File = $relativeCorpusFile
+        Sha256 = (Get-FileHash -Algorithm SHA256 -LiteralPath $corpusPath).Hash
+        AddedGlyphs = $glyphs.Count - $glyphCountBeforeCorpus
+    })
+}
+
+if ($glyphs.Count -gt $maximumSequences) {
+    throw "Particle Text requires $($glyphs.Count) sequences, exceeding MaximumSequences=$maximumSequences. Use a smaller project-specific glyph subset."
+}
+# Large animation tables are disproportionately expensive in the HUD sprite
+# renderer even when only a handful of particles are visible. Micro-banks keep
+# the active sequence table small without requiring one VPCF per Unicode glyph.
+$sequenceBankSize = 64
+$sequenceBankCount = [int][Math]::Ceiling($glyphs.Count / [double]$sequenceBankSize)
+
+$coverageFile = [string](Get-JsonValue $definition "CoverageFile" "")
+$coverageStatus = [ordered]@{
+    File = $coverageFile
+    Available = $false
+    Sha256 = ""
+    CheckedCjkGlyphs = 0
+    MissingReferenceGlyphs = @()
+}
+if (![string]::IsNullOrWhiteSpace($coverageFile)) {
+    $coveragePath = [System.IO.Path]::GetFullPath(
+        (Join-Path $definitionDir $coverageFile))
+    if (Test-Path -LiteralPath $coveragePath) {
+        $coverageText = (Get-Content -Raw -LiteralPath $coveragePath).Replace("`r", "").Replace("`n", "")
+        $coverageSet = [System.Collections.Generic.HashSet[string]]::new(
+            [System.StringComparer]::Ordinal)
+        foreach ($glyph in @(ConvertTo-RuneStrings -Text $coverageText)) {
+            [void]$coverageSet.Add($glyph)
+        }
+
+        $missing = [System.Collections.Generic.List[string]]::new()
+        foreach ($glyph in $glyphs) {
+            $value = Get-RuneValue -Glyph $glyph
+            if (Test-IsCjkRune -Value $value) {
+                $coverageStatus.CheckedCjkGlyphs++
+                if (!$coverageSet.Contains($glyph)) {
+                    $missing.Add($glyph)
+                }
+            }
+        }
+        if ($missing.Count -gt 0) {
+            $coverageStatus.MissingReferenceGlyphs = @($missing)
+            Write-Warning (
+                "Particle Text CJK glyphs are not listed in the optional " +
+                "coverage reference '$coverageFile': $($missing -join ''). " +
+                "Generation continues because glyph corpus files and " +
+                "developer-supplied extra characters are authoritative.")
+        }
+
+        $coverageStatus.Available = $true
+        $coverageStatus.Sha256 = (Get-FileHash -Algorithm SHA256 -LiteralPath $coveragePath).Hash
+        Write-Host (
+            "Particle Text coverage: {0} CJK glyphs validated against {1}." -f
+            $coverageStatus.CheckedCjkGlyphs,
+            $coverageFile)
+    }
+    else {
+        Write-Warning (
+            "Optional Particle Text coverage file was not found: {0}. " +
+            "Generation continues with the explicit project glyph subset." -f
+            $coveragePath)
+    }
+}
+
+$panelTitle = [string](Get-JsonValue $panel "Title" "PARTICLE TEXT RUNTIME")
+$panelSubtitle = [string](Get-JsonValue $panel "Subtitle" "CONFIG + LIVE GLYPH SLOTS")
+$panelFooter = [string](Get-JsonValue $panel "Footer" "SETTEXT -> GLYPH SEQUENCE -> CP")
+$panelStylePreset = [string](Get-JsonValue $panel "StylePreset" "midnight-blue")
+$palette = Get-ParticleTextPalette -StylePreset $panelStylePreset
+$layoutX = [double](Get-JsonValue $layout "X" 0.0)
+$layoutY = [double](Get-JsonValue $layout "Y" 0.0)
+$layoutScale = [double](Get-JsonValue $layout "Scale" 0.45)
+if ($layoutX -lt -5 -or $layoutX -gt 5 -or
+    $layoutY -lt -5 -or $layoutY -gt 5 -or
+    $layoutScale -lt 0.05 -or $layoutScale -gt 2) {
+    throw "Particle Text Layout values are outside the validated runtime ranges."
+}
+
+New-Item -ItemType Directory -Force -Path $OutputDir, $ParticleDir | Out-Null
+$geometry = Get-PanelGeometry `
+    -Rows @($rows) `
+    -FrameSize $frameSize
+$panelPath = Join-Path $OutputDir "${resourceName}_panel.png"
+New-PanelBitmap `
+    -Title $panelTitle `
+    -Subtitle $panelSubtitle `
+    -Footer $panelFooter `
+    -FontFamily $fontFamily `
+    -Rows @($rows) `
+    -Geometry $geometry `
+    -Palette $palette `
+    -Path $panelPath
+New-TextureDefinition `
+    -TextureName "${resourceName}_panel" `
+    -Path (Join-Path $OutputDir "${resourceName}_panel.vtex")
+New-SingleFrameSequence `
+    -FrameName "${resourceName}_panel.png" `
+    -Path (Join-Path $OutputDir "${resourceName}_panel.mks")
+
+Remove-StaleGlyphBitmaps `
+    -Directory $OutputDir `
+    -ResourceName $resourceName `
+    -KeepCount $glyphs.Count
+Remove-StaleParticleTextBankAssets `
+    -MaterialDirectory $OutputDir `
+    -ParticleDirectory $ParticleDir `
+    -ResourceName $resourceName `
+    -SlotCount $slotCount `
+    -BankCount $sequenceBankCount
+
+$glyphCacheDirectory = Join-Path $definitionDir "build\glyph-cache"
+$glyphCachePath = Join-Path $glyphCacheDirectory "${resourceName}.sha256"
+$glyphCodePoints = @(
+    foreach ($glyph in $glyphs) {
+        (Get-RuneValue -Glyph $glyph).ToString(
+            "X",
+            [System.Globalization.CultureInfo]::InvariantCulture)
+    }
+) -join ","
+$glyphCacheInput = @(
+    "schema=2",
+    "output=$([System.IO.Path]::GetFullPath($OutputDir))",
+    "font=$fontFamily",
+    "frame=$frameSize",
+    "fontSize=$($fontSize.ToString([System.Globalization.CultureInfo]::InvariantCulture))",
+    "color=$($palette.Text.ToArgb())",
+    "blank=$blankGlyph",
+    "glyphs=$glyphCodePoints"
+) -join "`n"
+$glyphCacheHash = Get-Sha256Text -Text $glyphCacheInput
+$reuseGlyphBitmaps =
+    (Test-Path -LiteralPath $glyphCachePath -PathType Leaf) -and
+    ((Get-Content -Raw -LiteralPath $glyphCachePath).Trim() -eq $glyphCacheHash)
+if ($reuseGlyphBitmaps) {
+    for ($sequence = 0; $sequence -lt $glyphs.Count; $sequence++) {
+        $glyphPath = Join-Path $OutputDir (
+            "{0}_glyph_{1:D3}.png" -f $resourceName, $sequence)
+        if (!(Test-Path -LiteralPath $glyphPath -PathType Leaf)) {
+            $reuseGlyphBitmaps = $false
+            break
+        }
+    }
+}
+
+if ($reuseGlyphBitmaps) {
+    Write-Host "Particle Text glyph cache: reused $($glyphs.Count) rendered PNG frames."
+}
+else {
+    for ($sequence = 0; $sequence -lt $glyphs.Count; $sequence++) {
+        New-GlyphBitmap `
+            -Glyph $glyphs[$sequence] `
+            -BlankGlyph $blankGlyph `
+            -FontFamily $fontFamily `
+            -FrameSize $frameSize `
+            -FontSize $fontSize `
+            -TextColor $palette.Text `
+            -Path (Join-Path $OutputDir ("{0}_glyph_{1:D3}.png" -f $resourceName, $sequence))
+    }
+    Save-TextFileIfChanged `
+        -Content ($glyphCacheHash + [Environment]::NewLine) `
+        -Path $glyphCachePath
+}
+for ($bankIndex = 0; $bankIndex -lt $sequenceBankCount; $bankIndex++) {
+    $bankNumber = $bankIndex + 1
+    $bankGlobalStart = $bankIndex * $sequenceBankSize
+    $bankGlyphCount = [Math]::Min(
+        $sequenceBankSize,
+        $glyphs.Count - $bankGlobalStart)
+    New-TextureDefinition `
+        -TextureName "${resourceName}_glyphs_bank_${bankNumber}" `
+        -Path (Join-Path $OutputDir "${resourceName}_glyphs_bank_${bankNumber}.vtex")
+    New-GlyphSequenceBankSheet `
+        -ResourceName $resourceName `
+        -GlobalStart $bankGlobalStart `
+        -GlyphCount $bankGlyphCount `
+        -Path (Join-Path $OutputDir "${resourceName}_glyphs_bank_${bankNumber}.mks")
+
+    New-SegmentBankParticle `
+        -ResourceName $resourceName `
+        -BankNumber $bankNumber `
+        -BankGlobalStart $bankGlobalStart `
+        -BankGlyphCount $bankGlyphCount `
+        -Path (Join-Path $ParticleDir (
+            "{0}_segment_live_bank_{1}.vpcf" -f
+            $resourceName,
+            $bankNumber))
+}
+New-PanelRootParticle `
+    -ResourceName $resourceName `
+    -Path (Join-Path $ParticleDir "${resourceName}_root.vpcf")
+
+$manifestGlyphs = @(
+    for ($sequence = 0; $sequence -lt $glyphs.Count; $sequence++) {
+        $value = Get-RuneValue -Glyph $glyphs[$sequence]
+        [ordered]@{
+            Sequence = $sequence
+            Bank = [int][Math]::Floor($sequence / [double]$sequenceBankSize)
+            BankSequence = $sequence % $sequenceBankSize
+            Text = $glyphs[$sequence]
+            CodePoint = "U+{0:X4}" -f $value
+        }
+    }
+)
+$manifest = [ordered]@{
+    Version = 2
+    ResourceName = $resourceName
+    SlotCount = $slotCount
+    BlankSequence = 0
+    FallbackSequence = 1
+    SequenceBankSize = $sequenceBankSize
+    SequenceBankCount = $sequenceBankCount
+    StylePreset = $panelStylePreset
+    CharacterSetPreset = $characterSetPreset
+    X = $layoutX
+    Y = $layoutY
+    Scale = $layoutScale
+    TextScale = $geometry.TextScale
+    SegmentAdvance = $geometry.SegmentAdvance
+    Rows = @(
+        for ($rowIndex = 0; $rowIndex -lt $rows.Count; $rowIndex++) {
+            $row = $rows[$rowIndex]
+            [ordered]@{
+                Id = $row.Id
+                Label = $row.Label
+                Source = $row.Source
+                DataKind = $row.DataKind
+                Sample = $row.Sample
+                LabelFontSize = $row.LabelFontSize
+                LabelAlignment = $row.LabelAlignment
+                MaxCharacters = $row.MaxCharacters
+                SegmentCount = $row.SegmentCount
+                Alignment = $row.Alignment
+                RefreshMode = $row.RefreshMode
+                UpdateIntervalMs = $row.UpdateIntervalMs
+                X = ($geometry.ValueCenterX - 512.0) / 512.0
+                Y = (512.0 - $geometry.RowCentersY[$rowIndex]) / 512.0
+            }
+        }
+    )
+    Coverage = $coverageStatus
+    Corpora = @($corpusStatus)
+    Glyphs = $manifestGlyphs
+}
+$manifestJson = $manifest | ConvertTo-Json -Depth 8
+Save-TextFileIfChanged `
+    -Content ($manifestJson + [Environment]::NewLine) `
+    -Path $ManifestPath
+
+New-Preview `
+    -PanelPath $panelPath `
+    -Rows @($rows) `
+    -Geometry $geometry `
+    -FontFamily $fontFamily `
+    -FontSize $fontSize `
+    -TextColor $palette.Text `
+    -Path $PreviewPath
+
+Write-Host (
+    "Generated Particle Text UI '{0}': {1} glyph sequences in {2} banks, {3} developer rows, {4} logical stable segments, font {5} {6}px." -f
+    $resourceName,
+    $glyphs.Count,
+    $sequenceBankCount,
+    $rows.Count,
+    (($rows | Measure-Object -Property SegmentCount -Sum).Sum),
+    $fontFamily,
+    $fontSize)
+Write-Host "Particle Text manifest: $ManifestPath"

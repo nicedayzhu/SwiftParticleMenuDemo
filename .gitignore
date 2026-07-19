@@ -21,3 +21,17 @@ official_sprite_extract/
 # Local logs and scratch notes
 *.log
 exceptions.txt
+
+# Reproducible Source 2 particle-text/demo outputs. Commit their JSON
+# definitions, generators, templates, and manifests; regenerate these files
+# with tools/build_menu.ps1 (or generate_menu_assets.ps1) before Source 2
+# compilation.
+resources_src/materials/swift_particle_menu/particle_text_runtime_*
+resources_src/particles/swift_particle_menu/particle_text_runtime_*
+resources_src/materials/swift_particle_menu/dynamic_text_demo_*
+resources_src/particles/swift_particle_menu/dynamic_text_demo_*
+resources_src/materials/swift_particle_menu/particle_ui_atlas_poc_*
+resources_src/particles/swift_particle_menu/particle_ui_atlas_poc_*
+resources_src/materials/swift_particle_menu/*page_3*
+resources_src/materials/swift_particle_menu/menu_page_status_3.png
+resources_src/particles/swift_particle_menu/menu_page_3_*

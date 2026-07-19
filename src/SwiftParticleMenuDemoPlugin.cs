@@ -16,7 +16,7 @@ namespace SwiftParticleMenuDemo;
 
 [PluginMetadata(
     Id = "swift_particle_menu_demo",
-    Version = "1.15.0-authoring",
+    Version = "1.25.0-stable-ptext-panel",
     Name = "Swift Particle Menu Demo",
     Author = "SkinTools",
     Description = "Image particle screen-locked menu proof of concept using info_particle_system.",
@@ -121,13 +121,18 @@ public sealed partial class SwiftParticleMenuDemoPlugin(ISwiftlyCore core) : Bas
     public override void Load(bool hotReload)
     {
         InitializeRuntimeConfiguration();
+        InitializeDynamicTextDemoConfiguration();
+        InitializeParticleAtlasPocConfiguration();
+        InitializeParticleTextRuntime();
         menuPages = LoadMenuPages();
         Core.Event.OnPrecacheResource += OnPrecacheResource;
         Core.Event.OnTick += OnTick;
         Core.Event.OnClientKeyStateChanged += OnClientKeyStateChanged;
+        Core.Event.OnClientConnected += OnParticleTextClientConnected;
+        Core.Event.OnClientDisconnected += OnParticleTextClientDisconnected;
         clientChatHookId = Core.Command.HookClientChat(OnClientChat);
         Logger.LogInformation(
-            "SwiftParticleMenuDemo loaded. Tests: swift_particle_menu_test, swift_particle_menu_overlay_test [x] [y] [scale]. Menu: swift_particle_menu, pmenu, swift_particle_menu_close");
+            "SwiftParticleMenuDemo loaded. Tests: swift_particle_menu_test, swift_particle_menu_overlay_test [x] [y] [scale]. Menu: swift_particle_menu, pmenu, swift_particle_menu_close. Dynamic info: pspeed, pspeed_layout [x y scale|reload]. Atlas PoC: patlas, patlas_layout [x y scale|reload]. Particle text: ptext, ptext_set <rowId> <text>, ptext_auto [rowId], ptext_layout [x y scale|reload].");
     }
 
     public override void Unload()
@@ -137,6 +142,8 @@ public sealed partial class SwiftParticleMenuDemoPlugin(ISwiftlyCore core) : Bas
         Core.Event.OnPrecacheResource -= OnPrecacheResource;
         Core.Event.OnTick -= OnTick;
         Core.Event.OnClientKeyStateChanged -= OnClientKeyStateChanged;
+        Core.Event.OnClientConnected -= OnParticleTextClientConnected;
+        Core.Event.OnClientDisconnected -= OnParticleTextClientDisconnected;
 
         if (clientChatHookId is { } chatHookId)
         {
@@ -148,6 +155,10 @@ public sealed partial class SwiftParticleMenuDemoPlugin(ISwiftlyCore core) : Bas
         {
             CloseSession(slot, notify: false, reason: "unload");
         }
+
+        CloseAllDynamicTextDemos("unload");
+        CloseAllParticleAtlasPocs("unload");
+        CloseAllParticleTextDemos("unload");
     }
 
     private void InitializeRuntimeConfiguration()
@@ -200,6 +211,10 @@ public sealed partial class SwiftParticleMenuDemoPlugin(ISwiftlyCore core) : Bas
             resourceCount++;
         }
 
+        PrecacheDynamicTextDemo(@event, ref resourceCount);
+        PrecacheParticleAtlasPoc(@event, ref resourceCount);
+        PrecacheParticleTextDemo(@event, ref resourceCount);
+
         for (var page = 1; page <= menuPages.Length; page++)
         {
             @event.AddItem($"particles/swift_particle_menu/menu_page_{page}_status.vpcf");
@@ -222,7 +237,7 @@ public sealed partial class SwiftParticleMenuDemoPlugin(ISwiftlyCore core) : Bas
                 page.ActionIds.ToArray(),
                 page.Enabled.ToArray()))
             .ToArray();
-        var configPath = Path.Combine(AppContext.BaseDirectory, "menu_config.json");
+        var configPath = Path.Combine(Core.PluginPath, "menu_config.json");
 
         if (!File.Exists(configPath))
         {
@@ -910,6 +925,15 @@ public sealed partial class SwiftParticleMenuDemoPlugin(ISwiftlyCore core) : Bas
     private HookResult OnClientChat(int playerId, string text, bool teamOnly)
     {
         var command = FirstToken(text.Trim());
+        if (IsParticleTextDemoChatAlias(command))
+            return ToggleParticleTextDemoFromChat(playerId, text, teamOnly);
+
+        if (IsParticleAtlasPocChatAlias(command))
+            return ToggleParticleAtlasPocFromChat(playerId, text, teamOnly);
+
+        if (IsDynamicTextDemoChatAlias(command))
+            return ToggleDynamicTextDemoFromChat(playerId, text, teamOnly);
+
         if (!IsOpenChatAlias(command))
             return HookResult.Continue;
 
@@ -936,6 +960,15 @@ public sealed partial class SwiftParticleMenuDemoPlugin(ISwiftlyCore core) : Bas
 
     private void OnClientKeyStateChanged(IOnClientKeyStateChangedEvent @event)
     {
+        if (HandleParticleTextDemoKey(@event))
+            return;
+
+        if (HandleParticleAtlasPocKey(@event))
+            return;
+
+        if (HandleDynamicTextDemoKey(@event))
+            return;
+
         if (!@event.Pressed ||
             !sessions.TryGetValue(@event.PlayerId, out var session) ||
             session.Closing)
@@ -959,21 +992,25 @@ public sealed partial class SwiftParticleMenuDemoPlugin(ISwiftlyCore core) : Bas
 
     private void OnTick()
     {
-        if (sessions.Count == 0)
-            return;
-
-        foreach (var (slot, session) in sessions.ToArray())
+        if (sessions.Count != 0)
         {
-            try
+            foreach (var (slot, session) in sessions.ToArray())
             {
-                TickSession(slot, session);
-            }
-            catch (Exception ex)
-            {
-                Logger.LogWarning(ex, "Particle menu tick failed for slot {Slot}; closing session", slot);
-                CloseSession(slot, notify: false, reason: "tick-error");
+                try
+                {
+                    TickSession(slot, session);
+                }
+                catch (Exception ex)
+                {
+                    Logger.LogWarning(ex, "Particle menu tick failed for slot {Slot}; closing session", slot);
+                    CloseSession(slot, notify: false, reason: "tick-error");
+                }
             }
         }
+
+        TickDynamicTextDemos();
+        TickParticleAtlasPocs();
+        TickParticleTextDemos();
     }
 
     private void TickSession(int slot, MenuSession session)
@@ -1787,17 +1824,32 @@ public sealed partial class SwiftParticleMenuDemoPlugin(ISwiftlyCore core) : Bas
         if (cp17Slot >= 0)
         {
             // CP17 layout used by the matching VPCF:
-            // X = particle lifetime, Y = alpha, Z = current page + 1.
+            // X = particle lifetime/kill channel, Y = resource-specific,
+            // Z = current page + 1 or glyph sequence.
             //
-            // Setting lifetime and alpha to zero makes the client particle
-            // disappear and lets C_OP_Decay kill the emitted particle locally.
-            particle.ServerControlPoints[cp17Slot] = Vector.Zero;
+            // Particle-text resources deliberately treat zero as persistent
+            // and visible so they cannot die before CP replication. Negative
+            // values remain a universal kill signal for both old and new VPCFs.
+            // Keep the resource-specific Y channel at zero during removal.
+            // Snapshot glyphs consume CP17.x as their decay signal; the
+            // entity then remains briefly so that this update is replicated.
+            particle.ServerControlPoints[cp17Slot] = new Vector(-1f, 0f, 0f);
             particle.ServerControlPointsUpdated();
 
-            Logger.LogInformation(
-                "Sent client-side kill to particle {Index}: CP17=(0,0,0); reason={Reason}.",
-                entityIndex,
-                reason);
+            if (IsRoutineParticleTextRemoval(reason))
+            {
+                Logger.LogDebug(
+                    "Sent client-side kill to particle {Index}: CP17=(-1,0,0); reason={Reason}.",
+                    entityIndex,
+                    reason);
+            }
+            else
+            {
+                Logger.LogInformation(
+                    "Sent client-side kill to particle {Index}: CP17=(-1,0,0); reason={Reason}.",
+                    entityIndex,
+                    reason);
+            }
         }
         else
         {
@@ -1810,6 +1862,19 @@ public sealed partial class SwiftParticleMenuDemoPlugin(ISwiftlyCore core) : Bas
         // Keep the entity alive briefly so the CP17 network update reaches the
         // client before the server entity is removed.
         var handle = Core.EntitySystem.GetRefEHandle(particle);
+        Core.Scheduler.DelayBySeconds(0.05f, () =>
+        {
+            if (!handle.IsValid)
+                return;
+
+            var value = handle.Value;
+            if (value?.IsValidEntity != true)
+                return;
+
+            value.AcceptInput<string>("Stop", string.Empty);
+            value.Active = false;
+            value.ActiveUpdated();
+        });
         Core.Scheduler.DelayBySeconds(0.35f, () =>
         {
             if (!handle.IsValid)
@@ -1845,10 +1910,20 @@ public sealed partial class SwiftParticleMenuDemoPlugin(ISwiftlyCore core) : Bas
 
             entity.Despawn();
 
-            Logger.LogInformation(
-                "Removed particle entity {Index} after client-side kill; reason={Reason}.",
-                entityIndex,
-                reason);
+            if (IsRoutineParticleTextRemoval(reason))
+            {
+                Logger.LogDebug(
+                    "Removed particle entity {Index} after client-side kill; reason={Reason}.",
+                    entityIndex,
+                    reason);
+            }
+            else
+            {
+                Logger.LogInformation(
+                    "Removed particle entity {Index} after client-side kill; reason={Reason}.",
+                    entityIndex,
+                    reason);
+            }
         }
         catch (Exception ex)
         {
@@ -1859,6 +1934,11 @@ public sealed partial class SwiftParticleMenuDemoPlugin(ISwiftlyCore core) : Bas
                 reason);
         }
     }
+
+    private static bool IsRoutineParticleTextRemoval(string reason) =>
+        reason.StartsWith(
+            "particle-text-",
+            StringComparison.Ordinal);
 
     private static MenuPose BuildMenuPose(
         Vector eye,

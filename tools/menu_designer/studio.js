@@ -1,0 +1,1098 @@
+import { characterSetPresets } from "./designer-core.mjs";
+
+const themes = {
+  "carbon-gold": {
+    label: "Carbon Gold",
+    accent: "#E4AE39",
+    panelTop: "#343532",
+    panelBottom: "#282927"
+  },
+  "midnight-blue": {
+    label: "Midnight Blue",
+    accent: "#4EA4FF",
+    panelTop: "#222B35",
+    panelBottom: "#171E26"
+  },
+  "signal-red": {
+    label: "Signal Red",
+    accent: "#EF625F",
+    panelTop: "#382727",
+    panelBottom: "#261B1B"
+  },
+  emerald: {
+    label: "Emerald",
+    accent: "#43C9A3",
+    panelTop: "#20332F",
+    panelBottom: "#172521"
+  }
+};
+
+const dataKindGlyphs = {
+  integer: "0123456789-",
+  decimal: "0123456789.-",
+  steamid64: "0123456789",
+  text: ""
+};
+
+const informationSourceLabels = {
+  player_speed: "玩家实时速度",
+  player_name: "玩家名称",
+  steamid64: "SteamID64",
+  literal: "固定值",
+  custom: "插件自定义"
+};
+
+const informationRefreshModeLabels = {
+  Once: "打开时读取一次",
+  Poll: "按间隔轮询",
+  Push: "仅命令 / 插件推送"
+};
+
+const elements = {
+  properties: document.getElementById("properties-panel"),
+  content: document.getElementById("content-panel"),
+  preview: document.getElementById("particle-preview"),
+  caption: document.getElementById("preview-caption"),
+  canvasStatus: document.getElementById("canvas-status"),
+  projectSummary: document.getElementById("project-summary"),
+  interactiveTab: document.getElementById("interactive-tab"),
+  informationTab: document.getElementById("information-tab"),
+  addContent: document.getElementById("add-content"),
+  save: document.getElementById("save-project"),
+  generate: document.getElementById("generate-project"),
+  exportProject: document.getElementById("export-project"),
+  importProject: document.getElementById("project-import"),
+  buildTitle: document.getElementById("build-title"),
+  buildMessage: document.getElementById("build-message"),
+  stateDot: document.getElementById("state-dot"),
+  generatedLinks: document.getElementById("generated-links"),
+  buildOutput: document.getElementById("build-output"),
+  buildLog: document.getElementById("build-log")
+};
+
+let project;
+let pageIndex = 0;
+let lastActivatedAction = "";
+let busy = false;
+let exactPreviewReady = false;
+let exactPreviewDirty = false;
+let exactPreviewSyncing = false;
+let exactPreviewError = "";
+let exactPreviewTimer = null;
+let exactPreviewRevision = 0;
+let exactPreviewAssetVersion = Date.now();
+let exactPreviewSyncRequested = false;
+let previewMenuOpen = true;
+let previewHoverTarget = 0;
+let previewCursorX = 512;
+let previewCursorY = 301;
+
+function escapeHtml(value) {
+  return String(value ?? "")
+    .replaceAll("&", "&amp;")
+    .replaceAll("<", "&lt;")
+    .replaceAll(">", "&gt;")
+    .replaceAll("\"", "&quot;")
+    .replaceAll("'", "&#039;");
+}
+
+function slugify(value, fallback) {
+  const normalized = String(value ?? "")
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, "_")
+    .replace(/^_+|_+$/g, "");
+  const candidate = normalized || fallback;
+  return /^[a-z]/.test(candidate) ? candidate : `item_${candidate}`;
+}
+
+function readPath(path) {
+  return path.split(".").reduce((value, key) => value?.[key], project);
+}
+
+function writePath(path, value) {
+  const parts = path.split(".");
+  const finalKey = parts.pop();
+  const target = parts.reduce((current, key) => current[key], project);
+  target[finalKey] = value;
+}
+
+function themeOptions(selected) {
+  return Object.entries(themes)
+    .map(([value, theme]) =>
+      `<option value="${value}"${value === selected ? " selected" : ""}>${theme.label}</option>`)
+    .join("");
+}
+
+function characterSetOptions(selected) {
+  return Object.entries(characterSetPresets)
+    .map(([value, preset]) =>
+      `<option value="${value}"${value === selected ? " selected" : ""}>${escapeHtml(preset.label)}</option>`)
+    .join("");
+}
+
+function field(label, path, value, hint = "", type = "text") {
+  return `
+    <div class="field">
+      <label for="field-${path}">${escapeHtml(label)}</label>
+      <input id="field-${path}" type="${type}" value="${escapeHtml(value)}" data-bind="${path}">
+      ${hint ? `<span class="field-hint">${escapeHtml(hint)}</span>` : ""}
+    </div>`;
+}
+
+function renderProperties() {
+  if (project.activeView === "interactive") {
+    const menu = project.interactive;
+    elements.properties.innerHTML = `
+      <section class="field-group">
+        <p class="field-group-title">固定文案</p>
+        ${field("菜单标题", "interactive.title", menu.title)}
+        ${field("顶部标签", "interactive.eyebrow", menu.eyebrow)}
+        ${field("底部品牌", "interactive.footer", menu.footer)}
+        ${field("操作提示", "interactive.hint", menu.hint)}
+      </section>
+      <section class="field-group">
+        <p class="field-group-title">自动样式</p>
+        <div class="field">
+          <label for="interactive-theme">视觉主题</label>
+          <select id="interactive-theme" data-bind="interactive.theme">
+            ${themeOptions(menu.theme)}
+          </select>
+          <span class="field-hint">布局、行高、分页和粒子结构由工具自动处理。</span>
+        </div>
+      </section>`;
+    return;
+  }
+
+  const information = project.information;
+  elements.properties.innerHTML = `
+    <section class="field-group">
+      <p class="field-group-title">固定面板</p>
+      ${field("面板标题", "information.title", information.title)}
+      ${field("说明文字", "information.subtitle", information.subtitle)}
+      ${field("底部说明", "information.footer", information.footer)}
+    </section>
+    <section class="field-group">
+      <p class="field-group-title">自动样式</p>
+      <div class="field">
+        <label for="information-theme">视觉主题</label>
+        <select id="information-theme" data-bind="information.theme">
+          ${themeOptions(information.theme)}
+        </select>
+      </div>
+      <div class="field">
+        <label for="information-character-set">动态文字字符包</label>
+        <select id="information-character-set" data-bind="information.characterSetPreset">
+          ${characterSetOptions(information.characterSetPreset)}
+        </select>
+        <span class="field-hint">${escapeHtml(
+          characterSetPresets[information.characterSetPreset]?.description ??
+          characterSetPresets["full-common"].description
+        )} 默认推荐完整包；VPK 会更大，但开发者无需逐字维护字库。</span>
+      </div>
+      ${field("中文字体", "information.fontFamily", information.fontFamily)}
+      <span class="field-hint">面板高度、行间距、文字段实体和控制点布局根据右侧 rows[] 自动生成。</span>
+    </section>`;
+}
+
+function renderContent() {
+  if (project.activeView === "interactive") {
+    elements.content.innerHTML = `
+      <div class="metric-row">
+        <span class="metric"><strong>${project.interactive.options.length}</strong> 个操作</span>
+        <span class="metric"><strong>${Math.ceil(project.interactive.options.length / 6)}</strong> 页</span>
+      </div>
+      <div class="content-list">
+        ${project.interactive.options.map((option, index) => `
+          <article class="list-card">
+            <div class="list-card-header">
+              <span class="list-index">ACTION ${index + 1}</span>
+              <div class="list-actions">
+                <button class="list-action" type="button" data-action="move-option-up" data-index="${index}" aria-label="上移" ${index === 0 ? "disabled" : ""}>↑</button>
+                <button class="list-action" type="button" data-action="move-option-down" data-index="${index}" aria-label="下移" ${index === project.interactive.options.length - 1 ? "disabled" : ""}>↓</button>
+                <button class="list-action" type="button" data-action="remove-option" data-index="${index}" aria-label="删除">×</button>
+              </div>
+            </div>
+            <div class="field">
+              <label for="option-title-${index}">显示标题</label>
+              <input id="option-title-${index}" value="${escapeHtml(option.title)}" data-option-index="${index}" data-option-key="title">
+            </div>
+            <div class="field">
+              <label for="option-subtitle-${index}">副标题</label>
+              <input id="option-subtitle-${index}" value="${escapeHtml(option.subtitle)}" data-option-index="${index}" data-option-key="subtitle">
+            </div>
+            <div class="field">
+              <label for="option-id-${index}">Handle ID</label>
+              <input id="option-id-${index}" value="${escapeHtml(option.id)}" data-option-index="${index}" data-option-key="id">
+            </div>
+          </article>`).join("")}
+      </div>`;
+    return;
+  }
+
+  const validation = validateLocally();
+  const segmentCount = project.information.rows.reduce(
+    (total, row) => total + Math.ceil(row.maxCharacters / 7),
+    0
+  );
+  elements.content.innerHTML = `
+    <div class="metric-row">
+      <span class="metric ${validation.glyphCount > validation.glyphLimit ? "is-warning" : ""}"><strong>${validation.glyphIsEstimate ? "约 " : ""}${validation.glyphCount}</strong> / ${validation.glyphLimit} 字形</span>
+      <span class="metric"><strong>${project.information.rows.length}</strong> 行</span>
+      <span class="metric"><strong>${segmentCount}</strong> 个稳定文字段（至少）</span>
+    </div>
+    <div class="content-list">
+      ${project.information.rows.map((row, index) => {
+        const runeCount = Array.from(row.sample).length;
+        const rowSegments = Math.ceil(row.maxCharacters / 7);
+        return `
+          <article class="list-card${runeCount > row.maxCharacters ? " is-warning" : ""}">
+            <div class="list-card-header">
+              <span class="list-index">第 ${index + 1} 行 · ${rowSegments} 个稳定文字段 · 当前 ${runeCount}/${row.maxCharacters} 字</span>
+              <div class="list-actions">
+                <button class="list-action" type="button" data-action="move-row-up" data-index="${index}" aria-label="上移" ${index === 0 ? "disabled" : ""}>↑</button>
+                <button class="list-action" type="button" data-action="move-row-down" data-index="${index}" aria-label="下移" ${index === project.information.rows.length - 1 ? "disabled" : ""}>↓</button>
+                <button class="list-action" type="button" data-action="remove-row" data-index="${index}" aria-label="删除">×</button>
+              </div>
+            </div>
+            <div class="field">
+              <label for="row-label-${index}">固定行标签</label>
+              <input id="row-label-${index}" value="${escapeHtml(row.label)}" data-row-index="${index}" data-row-key="label">
+            </div>
+            <div class="field-row">
+              <div class="field">
+                <label for="row-label-size-${index}">标签字号</label>
+                <input id="row-label-size-${index}" type="number" min="14" max="36" value="${row.labelFontSize}" data-row-index="${index}" data-row-key="labelFontSize">
+              </div>
+              <div class="field">
+                <label for="row-label-alignment-${index}">标签对齐</label>
+                <select id="row-label-alignment-${index}" data-row-index="${index}" data-row-key="labelAlignment">
+                  <option value="Left"${row.labelAlignment === "Left" ? " selected" : ""}>左</option>
+                  <option value="Center"${row.labelAlignment === "Center" ? " selected" : ""}>居中</option>
+                  <option value="Right"${row.labelAlignment === "Right" ? " selected" : ""}>右</option>
+                </select>
+              </div>
+            </div>
+            <div class="field-row">
+              <div class="field">
+                <label for="row-id-${index}">字段 ID</label>
+                <input id="row-id-${index}" value="${escapeHtml(row.id)}" data-row-index="${index}" data-row-key="id">
+              </div>
+              <div class="field">
+                <label for="row-source-${index}">插件数据来源</label>
+                <select id="row-source-${index}" data-row-index="${index}" data-row-key="source">
+                  ${Object.entries(informationSourceLabels).map(([value, label]) =>
+                    `<option value="${value}"${row.source === value ? " selected" : ""}>${label}</option>`).join("")}
+                </select>
+              </div>
+            </div>
+            <div class="field">
+              <label for="row-sample-${index}">预览内容</label>
+              <input id="row-sample-${index}" value="${escapeHtml(row.sample)}" data-row-index="${index}" data-row-key="sample">
+              <span class="field-hint">Live Preview 中显示的内容。“固定值”会直接使用它；“插件自定义”没有返回内容时，也会用它作为默认值。</span>
+            </div>
+            <div class="field-row">
+              <div class="field">
+                <label for="row-kind-${index}">数据类型</label>
+                <select id="row-kind-${index}" data-row-index="${index}" data-row-key="dataKind">
+                  <option value="integer"${row.dataKind === "integer" ? " selected" : ""}>整数</option>
+                  <option value="decimal"${row.dataKind === "decimal" ? " selected" : ""}>小数</option>
+                  <option value="steamid64"${row.dataKind === "steamid64" ? " selected" : ""}>SteamID64</option>
+                  <option value="text"${row.dataKind === "text" ? " selected" : ""}>文字（使用字符包）</option>
+                </select>
+              </div>
+              <div class="field">
+                <label for="row-alignment-${index}">内容对齐</label>
+                <select id="row-alignment-${index}" data-row-index="${index}" data-row-key="alignment">
+                  <option value="Left"${row.alignment === "Left" ? " selected" : ""}>左</option>
+                  <option value="Center"${row.alignment === "Center" ? " selected" : ""}>居中</option>
+                  <option value="Right"${row.alignment === "Right" ? " selected" : ""}>右</option>
+                </select>
+              </div>
+            </div>
+            <div class="field-row">
+              <div class="field">
+                <label for="row-max-${index}">最大字符数</label>
+                <input id="row-max-${index}" type="number" min="1" max="21" value="${row.maxCharacters}" data-row-index="${index}" data-row-key="maxCharacters">
+              </div>
+              <div class="field">
+                <label for="row-refresh-${index}">刷新方式</label>
+                <select id="row-refresh-${index}" data-row-index="${index}" data-row-key="refreshMode">
+                  ${Object.entries(informationRefreshModeLabels).map(([value, label]) =>
+                    `<option value="${value}"${row.refreshMode === value ? " selected" : ""}>${label}</option>`).join("")}
+                </select>
+              </div>
+            </div>
+            <div class="field">
+                <label for="row-interval-${index}">刷新毫秒</label>
+                <input id="row-interval-${index}" type="number" min="50" max="60000" value="${row.updateIntervalMs}" data-row-index="${index}" data-row-key="updateIntervalMs"${row.refreshMode === "Poll" ? "" : " disabled"}>
+                <span class="field-hint">${row.refreshMode === "Poll"
+                  ? "只在间隔到期且新值与当前文字不同时写入稳定批次的控制点；不会按字创建或替换实体。"
+                  : row.refreshMode === "Once"
+                    ? "面板打开时读取一次，之后不再轮询。"
+                    : "面板打开时显示预览值，之后只接受 ptext_set 或插件主动更新。"}</span>
+            </div>
+            <div class="field">
+              <label for="row-glyphs-${index}">字符包外的补充字符（可选）</label>
+              <input id="row-glyphs-${index}" value="${escapeHtml(row.extraGlyphs)}" data-row-index="${index}" data-row-key="extraGlyphs">
+              <span class="field-hint">${
+                project.information.characterSetPreset === "project-subset"
+                  ? "精简包只自动收录预览内容；请在这里填写运行时还可能出现的所有字符。"
+                  : "完整常用包已包含常用汉字、大小写英文、数字、中英文标点和常用符号；这里只需填写生僻字或特殊符号。"
+              } 没有收录的字符会显示为 ?。</span>
+            </div>
+          </article>`;
+      }).join("")}
+    </div>
+    ${validation.messages.length > 0
+      ? `<ul class="validation-list${validation.hasErrors ? " has-errors" : ""}">${validation.messages.map((message) => `<li>${escapeHtml(message)}</li>`).join("")}</ul>`
+      : ""}`;
+}
+
+function interactivePageCount() {
+  return Math.max(1, Math.ceil(project.interactive.options.length / 6));
+}
+
+function previewAssetUrl(fileName) {
+  return `/project/resources_src/materials/swift_particle_menu/${fileName}?v=${exactPreviewAssetVersion}`;
+}
+
+function interactivePageItems() {
+  const start = pageIndex * 6;
+  return Array.from({ length: 6 }, (_, index) =>
+    project.interactive.options[start + index] ?? null);
+}
+
+function previewTargetDescription() {
+  if (!previewMenuOpen) {
+    return "菜单已关闭。点击“重新打开 !pmenu”继续验证。";
+  }
+  const pageItems = interactivePageItems();
+  if (previewHoverTarget >= 0 && previewHoverTarget < 6) {
+    const option = pageItems[previewHoverTarget];
+    return option
+      ? `真实图层命中：${option.title} · HandleMenuAction("${option.id}")`
+      : "当前位置没有可用选项。";
+  }
+  if (previewHoverTarget === 6) {
+    return `真实图层命中：上一页 · 当前 ${pageIndex + 1}/${interactivePageCount()}`;
+  }
+  if (previewHoverTarget === 7) {
+    return `真实图层命中：下一页 · 当前 ${pageIndex + 1}/${interactivePageCount()}`;
+  }
+  if (previewHoverTarget === 8) {
+    return "真实图层命中：关闭菜单";
+  }
+  return "移动鼠标验证与游戏一致的选项、分页和关闭命中区域。";
+}
+
+function renderExactInteractivePreview() {
+  const model = globalThis.MenuPreviewModel;
+  if (!model) {
+    elements.preview.innerHTML = `
+      <div class="studio-exact-preview">
+        <div class="preview-unavailable-state">
+          <strong>真实预览模型未载入</strong>
+          <p>请刷新 Menu Studio 后重试。</p>
+        </div>
+      </div>`;
+    return;
+  }
+
+  if (!exactPreviewReady) {
+    elements.preview.innerHTML = `
+      <div class="studio-exact-preview">
+        <div class="preview-unavailable-state">
+          <strong>${exactPreviewSyncing ? "正在生成真实粒子图层" : "尚未生成真实粒子图层"}</strong>
+          <p>${exactPreviewError
+            ? escapeHtml(exactPreviewError)
+            : "Live Preview 只显示最终生成器产物，不再使用 CSS 模拟。"}</p>
+          ${exactPreviewSyncing
+            ? ""
+            : '<button class="button button-primary" type="button" data-action="refresh-exact-preview">生成并载入</button>'}
+        </div>
+      </div>`;
+    return;
+  }
+
+  const { constants } = model;
+  const pageCount = interactivePageCount();
+  pageIndex = Math.min(pageIndex, pageCount - 1);
+  const pageItems = interactivePageItems();
+  const itemHighlightVisible =
+    previewMenuOpen && previewHoverTarget >= 0 && previewHoverTarget < 6;
+  const itemHighlightOffset = constants.firstRowHighlightTop -
+    constants.sourceHighlightTop +
+    (Math.max(0, previewHoverTarget) * constants.rowSpacing);
+  const navigationHighlightVisible =
+    previewMenuOpen && previewHoverTarget >= 6 && previewHoverTarget <= 8;
+  const cursorXPercent =
+    ((previewCursorX - constants.canvasHalf) / constants.canvasSize) * 100;
+  const cursorYPercent =
+    ((previewCursorY - constants.canvasHalf) / constants.canvasSize) * 100;
+  const statusFile = `menu_page_status_${pageIndex + 1}.png`;
+  const itemLayers = pageItems.map((_, itemIndex) => {
+    const fileName = model.itemFileName(pageIndex, itemIndex);
+    return `<img alt="" src="${previewAssetUrl(fileName)}">`;
+  }).join("");
+
+  elements.preview.innerHTML = `
+    <div class="studio-exact-preview">
+      <div class="studio-menu-frame${previewMenuOpen ? "" : " is-closed"}"
+           data-exact-menu-frame
+           aria-label="真实 Source 2 粒子菜单图层预览">
+        <img class="studio-menu-layer" alt="" src="${previewAssetUrl("menu_shell.png")}">
+        <img class="studio-menu-layer studio-effect-layer${itemHighlightVisible ? " is-visible" : ""}"
+             alt=""
+             src="${previewAssetUrl("menu_highlight.png")}"
+             style="transform:translateY(${(itemHighlightOffset / constants.canvasSize) * 100}%)">
+        ${navigationHighlightVisible
+          ? `<img class="studio-menu-layer studio-effect-layer is-visible"
+                  alt=""
+                  src="${previewAssetUrl(`menu_navigation_highlight_${previewHoverTarget - 5}.png`)}">`
+          : ""}
+        <img class="studio-menu-layer" alt="" src="${previewAssetUrl(statusFile)}">
+        <img class="studio-menu-layer" alt="" src="${previewAssetUrl("menu_page_total.png")}">
+        <div class="studio-item-layers" aria-hidden="true">${itemLayers}</div>
+        <img class="studio-menu-layer studio-cursor-layer"
+             alt=""
+             src="${previewAssetUrl("menu_cursor.png")}"
+             style="transform:translate(${cursorXPercent}%, ${cursorYPercent}%)">
+        ${previewMenuOpen
+          ? ""
+          : `<div class="preview-closed-state">
+               <strong>${lastActivatedAction
+                 ? `已激活 ${escapeHtml(lastActivatedAction)}`
+                 : "菜单已关闭"}</strong>
+               <p>该状态与游戏内选中或关闭后的行为一致。</p>
+               <button class="button button-primary" type="button" data-action="reopen-exact-preview">重新打开 !pmenu</button>
+             </div>`}
+      </div>
+      ${exactPreviewSyncing || exactPreviewDirty
+        ? `<div class="preview-sync-state">${exactPreviewSyncing
+          ? "正在用最终生成器刷新 PNG / VTEX / VPCF…"
+          : "设计已变化，等待刷新真实图层…"}</div>`
+        : ""}
+    </div>`;
+}
+
+function renderExactInformationPreview() {
+  if (!exactPreviewReady) {
+    elements.preview.innerHTML = `
+      <div class="studio-exact-preview">
+        <div class="preview-unavailable-state">
+          <strong>${exactPreviewSyncing ? "正在生成信息面板" : "尚未生成信息面板"}</strong>
+          <p>${exactPreviewError
+            ? escapeHtml(exactPreviewError)
+            : "Live Preview 只显示最终生成器输出，不使用单独的 CSS 模拟。"}</p>
+          ${exactPreviewSyncing
+            ? ""
+            : '<button class="button button-primary" type="button" data-action="refresh-exact-preview">生成并载入</button>'}
+        </div>
+      </div>`;
+    return;
+  }
+
+  elements.preview.innerHTML = `
+    <div class="studio-exact-preview">
+      <img class="studio-information-output"
+           alt="最终生成器输出的信息面板"
+           src="/project/build/previews/particle_text_runtime.png?v=${exactPreviewAssetVersion}">
+      ${exactPreviewSyncing || exactPreviewDirty
+        ? `<div class="preview-sync-state">${exactPreviewSyncing
+          ? "正在按 rows[] 重新生成面板、图集和 VPCF…"
+          : "行设计已变化，等待刷新最终资源…"}</div>`
+        : ""}
+    </div>`;
+}
+
+function renderPreview() {
+  const activeTab = project.activeView === "interactive"
+    ? elements.interactiveTab
+    : elements.informationTab;
+  elements.interactiveTab.classList.toggle("is-active", activeTab === elements.interactiveTab);
+  elements.informationTab.classList.toggle("is-active", activeTab === elements.informationTab);
+
+  if (project.activeView === "interactive") {
+    const menu = project.interactive;
+    const pageCount = interactivePageCount();
+    renderExactInteractivePreview();
+    elements.canvasStatus.textContent =
+      `!${menu.command} · ${pageCount} 页 · 最终 PNG 图层`;
+    elements.caption.textContent = exactPreviewError
+      ? `真实图层刷新失败：${exactPreviewError}`
+      : exactPreviewSyncing
+        ? "正在调用与“生成工程”相同的资源生成链路；完成后自动替换为最新图层。"
+        : exactPreviewDirty
+          ? "内容已变化，真实图层正在排队刷新；当前显示的是上一批已生成资源。"
+          : previewTargetDescription();
+  } else {
+    const information = project.information;
+    const segmentCount = information.rows.reduce(
+      (total, row) => total + Math.ceil(row.maxCharacters / 7),
+      0
+    );
+    renderExactInformationPreview();
+    elements.canvasStatus.textContent =
+      `!${information.command} · ${information.rows.length} 行 · ${segmentCount} 个内部文字段`;
+    elements.caption.textContent = exactPreviewError
+      ? `最终资源刷新失败：${exactPreviewError}`
+      : exactPreviewSyncing
+        ? "正在调用与“生成工程”相同的资源链路；面板高度与每行文字段会根据 rows[] 自动生成。"
+        : exactPreviewDirty
+          ? "设计已变化，当前仍显示上一批生成资源。"
+          : "这是生成器实际输出的整张信息面板；每一行可独立选择数据来源、长度、对齐和刷新频率。";
+  }
+}
+
+function collectGlyphs() {
+  const information = project.information;
+  const values = information.rows.flatMap((row) => [
+    dataKindGlyphs[row.dataKind] ?? "",
+    row.extraGlyphs,
+    row.sample
+  ]);
+  const glyphs = new Set();
+  values.forEach((value) => {
+    Array.from(String(value ?? "")).forEach((rune) => {
+      if (rune !== "\r" && rune !== "\n") {
+        glyphs.add(rune);
+      }
+    });
+  });
+  return glyphs;
+}
+
+function validateLocally() {
+  const messages = [];
+  let hasErrors = false;
+  const ids = new Set();
+  const actionIdPattern = /^[A-Za-z][A-Za-z0-9._-]*$/;
+  project.interactive.options.forEach((option) => {
+    if (!actionIdPattern.test(option.id)) {
+      messages.push(`Handle ID“${option.id}”格式无效。`);
+      hasErrors = true;
+    }
+    const key = option.id.toLowerCase();
+    if (ids.has(key)) {
+      messages.push(`Handle ID“${option.id}”重复。`);
+      hasErrors = true;
+    }
+    ids.add(key);
+  });
+  const characterPreset =
+    characterSetPresets[project.information.characterSetPreset] ??
+    characterSetPresets["full-common"];
+  const projectGlyphCount = collectGlyphs().size + 2;
+  const glyphIsEstimate =
+    project.information.characterSetPreset !== "project-subset";
+  const supplementalGlyphs = new Set();
+  project.information.rows.forEach((row) => {
+    Array.from(String(row.extraGlyphs ?? "")).forEach((rune) => {
+      if (rune !== "\r" && rune !== "\n") {
+        supplementalGlyphs.add(rune);
+      }
+    });
+  });
+  const glyphCount = glyphIsEstimate
+    ? characterPreset.estimatedGlyphCount + supplementalGlyphs.size
+    : projectGlyphCount;
+  const glyphLimit = characterPreset.maximumSequences;
+  if (glyphCount > glyphLimit) {
+    messages.push(
+      `动态图集预计需要 ${glyphCount} 个 sequence，超过当前字符包的 ${glyphLimit} 个上限。`
+    );
+    hasErrors = true;
+  }
+  if (project.information.rows.length > 8) {
+    messages.push("信息面板最多支持 8 行。");
+    hasErrors = true;
+  }
+  const rowIds = new Set();
+  project.information.rows.forEach((row, index) => {
+    if (!actionIdPattern.test(row.id)) {
+      messages.push(`第 ${index + 1} 行字段 ID“${row.id}”格式无效。`);
+      hasErrors = true;
+    }
+    const key = row.id.toLowerCase();
+    if (rowIds.has(key)) {
+      messages.push(`信息行字段 ID“${row.id}”重复。`);
+      hasErrors = true;
+    }
+    rowIds.add(key);
+    const runeCount = Array.from(row.sample).length;
+    if (runeCount > row.maxCharacters) {
+      messages.push(
+        `“${row.label}”示例有 ${runeCount} 个字符，运行时会截断为 ${row.maxCharacters} 个。`
+      );
+    }
+    if (
+      project.information.characterSetPreset === "project-subset" &&
+      row.dataKind === "text" &&
+      row.extraGlyphs.length === 0
+    ) {
+      messages.push(
+        `“${row.label}”使用精简字符包，请填写运行时还可能出现的字符；未收录字符会显示为 ?。`
+      );
+    }
+  });
+  return { glyphCount, glyphLimit, glyphIsEstimate, messages, hasErrors };
+}
+
+function renderMeta() {
+  const validation = validateLocally();
+  const pages = Math.ceil(project.interactive.options.length / 6);
+  const rowCount = project.information.rows.length;
+  elements.projectSummary.textContent =
+    `${project.projectName} · ${project.interactive.options.length} actions / ${pages} pages · ${rowCount} info rows · ${validation.glyphIsEstimate ? "~" : ""}${validation.glyphCount}/${validation.glyphLimit} glyphs`;
+  elements.generate.disabled = busy || exactPreviewSyncing || validation.hasErrors;
+}
+
+function renderAll() {
+  renderProperties();
+  renderContent();
+  renderPreview();
+  renderMeta();
+}
+
+function setBusy(isBusy, title, message, isError = false) {
+  busy = isBusy;
+  elements.save.disabled = isBusy;
+  elements.generate.disabled =
+    isBusy || exactPreviewSyncing || validateLocally().hasErrors;
+  elements.buildTitle.textContent = title;
+  elements.buildMessage.textContent = message;
+  elements.stateDot.classList.toggle("is-busy", isBusy);
+  elements.stateDot.classList.toggle("is-error", isError);
+}
+
+async function request(path, options = {}) {
+  const response = await fetch(path, {
+    ...options,
+    headers: {
+      "Content-Type": "application/json",
+      ...(options.headers ?? {})
+    }
+  });
+  const result = await response.json();
+  if (!response.ok || result.ok === false) {
+    throw new Error(result.error ?? `HTTP ${response.status}`);
+  }
+  return result;
+}
+
+function scheduleExactPreviewSync(delay = 700) {
+  exactPreviewDirty = true;
+  exactPreviewRevision += 1;
+  if (exactPreviewTimer !== null) {
+    window.clearTimeout(exactPreviewTimer);
+  }
+  exactPreviewTimer = window.setTimeout(() => {
+    exactPreviewTimer = null;
+    syncExactPreview();
+  }, delay);
+}
+
+async function syncExactPreview() {
+  if (busy) {
+    exactPreviewSyncRequested = true;
+    return;
+  }
+  if (exactPreviewSyncing) {
+    exactPreviewSyncRequested = true;
+    return;
+  }
+
+  const revision = exactPreviewRevision;
+  exactPreviewSyncing = true;
+  exactPreviewError = "";
+  renderPreview();
+  renderMeta();
+  try {
+    await request("/api/preview", {
+      method: "POST",
+      body: JSON.stringify(project)
+    });
+    exactPreviewAssetVersion = Date.now();
+    exactPreviewReady = true;
+    if (revision === exactPreviewRevision) {
+      exactPreviewDirty = false;
+    }
+  } catch (error) {
+    exactPreviewError = error.message;
+  } finally {
+    exactPreviewSyncing = false;
+    renderPreview();
+    renderMeta();
+  }
+
+  if (exactPreviewSyncRequested || revision !== exactPreviewRevision) {
+    exactPreviewSyncRequested = false;
+    scheduleExactPreviewSync(0);
+  }
+}
+
+async function saveProject() {
+  setBusy(true, "正在保存", "校验并写入 menu_studio_project.json…");
+  try {
+    const result = await request("/api/save", {
+      method: "POST",
+      body: JSON.stringify(project)
+    });
+    setBusy(
+      false,
+      "设计已保存",
+      result.warnings.length > 0
+        ? result.warnings.join(" ")
+        : "项目模型已保存，可以继续编辑或生成工程。"
+    );
+  } catch (error) {
+    setBusy(false, "保存失败", error.message, true);
+  }
+}
+
+async function generateProject() {
+  setBusy(true, "正在生成工程", "正在输出 JSON、PNG、VTEX/VPCF 源和 handle stub…");
+  elements.buildLog.textContent = "生成器运行中…";
+  try {
+    const result = await request("/api/generate", {
+      method: "POST",
+      body: JSON.stringify(project)
+    });
+    if (exactPreviewTimer !== null) {
+      window.clearTimeout(exactPreviewTimer);
+      exactPreviewTimer = null;
+    }
+    exactPreviewSyncRequested = false;
+    exactPreviewDirty = false;
+    exactPreviewReady = true;
+    exactPreviewError = "";
+    exactPreviewAssetVersion = Date.now();
+    elements.buildLog.textContent = result.output || "生成完成。";
+    elements.generatedLinks.hidden = false;
+    const sources = result.generatedSources;
+    setBusy(
+      false,
+      "工程生成完成",
+      sources
+        ? `已生成 ${sources.png} PNG、${sources.mks} MKS、${sources.vtex} VTEX、${sources.vpcf} VPCF 源；游戏用 *_c 仍需部署编译。`
+        : `已生成 ${result.glyphCount} 个 Particle Text sequence；资源源文件已更新，游戏用 *_c 仍需部署编译。`
+    );
+    renderPreview();
+  } catch (error) {
+    elements.buildLog.textContent = error.message;
+    elements.buildOutput.open = true;
+    setBusy(false, "生成失败", "请展开构建输出查看具体错误。", true);
+  }
+}
+
+function downloadProject() {
+  const content = `${JSON.stringify(project, null, 2)}\n`;
+  const url = URL.createObjectURL(new Blob([content], { type: "application/json" }));
+  const anchor = document.createElement("a");
+  anchor.href = url;
+  anchor.download = "menu_studio_project.json";
+  anchor.click();
+  URL.revokeObjectURL(url);
+}
+
+function move(array, index, direction) {
+  const target = index + direction;
+  if (target < 0 || target >= array.length) {
+    return;
+  }
+  [array[index], array[target]] = [array[target], array[index]];
+}
+
+function handleAction(action, index) {
+  let generatedResourcesChanged = false;
+  switch (action) {
+    case "move-option-up":
+      move(project.interactive.options, index, -1);
+      generatedResourcesChanged = true;
+      break;
+    case "move-option-down":
+      move(project.interactive.options, index, 1);
+      generatedResourcesChanged = true;
+      break;
+    case "remove-option":
+      if (project.interactive.options.length > 1) {
+        project.interactive.options.splice(index, 1);
+        generatedResourcesChanged = true;
+      }
+      break;
+    case "move-row-up":
+      move(project.information.rows, index, -1);
+      generatedResourcesChanged = true;
+      break;
+    case "move-row-down":
+      move(project.information.rows, index, 1);
+      generatedResourcesChanged = true;
+      break;
+    case "remove-row":
+      if (project.information.rows.length > 1) {
+        project.information.rows.splice(index, 1);
+        generatedResourcesChanged = true;
+      }
+      break;
+    case "refresh-exact-preview":
+      scheduleExactPreviewSync(0);
+      renderPreview();
+      renderMeta();
+      return;
+    case "reopen-exact-preview":
+      previewMenuOpen = true;
+      lastActivatedAction = "";
+      previewHoverTarget = 0;
+      previewCursorX = globalThis.MenuPreviewModel?.constants.canvasHalf ?? 512;
+      previewCursorY =
+        globalThis.MenuPreviewModel?.constants.firstRowCenterY ?? 301;
+      break;
+    default:
+      return;
+  }
+  if (generatedResourcesChanged) {
+    scheduleExactPreviewSync();
+  }
+  renderAll();
+}
+
+function clamp(value, minimum, maximum) {
+  return Math.min(maximum, Math.max(minimum, value));
+}
+
+function updateExactPreviewPointer(event, frame) {
+  const model = globalThis.MenuPreviewModel;
+  if (!model || !previewMenuOpen || !exactPreviewReady) {
+    return;
+  }
+  const { constants } = model;
+  const bounds = frame.getBoundingClientRect();
+  const rawX =
+    ((event.clientX - bounds.left) / bounds.width) * constants.canvasSize;
+  const rawY =
+    ((event.clientY - bounds.top) / bounds.height) * constants.canvasSize;
+  const horizontalLimit = constants.cursorXLimit * constants.canvasHalf;
+  previewCursorX = clamp(
+    rawX,
+    constants.canvasHalf - horizontalLimit,
+    constants.canvasHalf + horizontalLimit
+  );
+  previewCursorY = clamp(
+    rawY,
+    constants.firstRowCenterY + (constants.cursorRowMin * constants.rowSpacing),
+    constants.firstRowCenterY + (constants.cursorRowMax * constants.rowSpacing)
+  );
+  previewHoverTarget = model.hitTest(
+    previewCursorX,
+    previewCursorY,
+    pageIndex,
+    interactivePageCount(),
+    interactivePageItems().map((item) => item !== null)
+  );
+  renderPreview();
+}
+
+function activateExactPreviewTarget() {
+  if (!previewMenuOpen || previewHoverTarget < 0) {
+    return;
+  }
+  if (previewHoverTarget === 6) {
+    pageIndex = Math.max(0, pageIndex - 1);
+    renderPreview();
+    return;
+  }
+  if (previewHoverTarget === 7) {
+    pageIndex = Math.min(interactivePageCount() - 1, pageIndex + 1);
+    renderPreview();
+    return;
+  }
+  if (previewHoverTarget === 8) {
+    previewMenuOpen = false;
+    lastActivatedAction = "";
+    renderPreview();
+    return;
+  }
+
+  const option = interactivePageItems()[previewHoverTarget];
+  if (!option) {
+    return;
+  }
+  lastActivatedAction = option.id;
+  previewMenuOpen = false;
+  renderPreview();
+}
+
+document.addEventListener("pointermove", (event) => {
+  const target = event.target;
+  if (!(target instanceof Element)) {
+    return;
+  }
+  const frame = target.closest("[data-exact-menu-frame]");
+  if (frame) {
+    updateExactPreviewPointer(event, frame);
+  }
+});
+
+document.addEventListener("pointerdown", (event) => {
+  if (event.button !== 0) {
+    return;
+  }
+  const target = event.target;
+  if (!(target instanceof Element) || target.closest("button")) {
+    return;
+  }
+  const frame = target.closest("[data-exact-menu-frame]");
+  if (!frame) {
+    return;
+  }
+  event.preventDefault();
+  updateExactPreviewPointer(event, frame);
+  activateExactPreviewTarget();
+});
+
+document.addEventListener("input", (event) => {
+  const target = event.target;
+  if (!(target instanceof HTMLInputElement ||
+        target instanceof HTMLTextAreaElement ||
+        target instanceof HTMLSelectElement)) {
+    return;
+  }
+  let generatedResourcesChanged = false;
+  if (target.dataset.bind) {
+    const value = target.type === "number" ? Number(target.value) : target.value;
+    writePath(target.dataset.bind, value);
+    generatedResourcesChanged =
+      target.dataset.bind.startsWith("interactive.") ||
+      target.dataset.bind.startsWith("information.");
+  } else if (target.dataset.optionIndex !== undefined) {
+    const option = project.interactive.options[Number(target.dataset.optionIndex)];
+    option[target.dataset.optionKey] = target.value;
+    generatedResourcesChanged = true;
+  } else if (target.dataset.rowIndex !== undefined) {
+    const row = project.information.rows[Number(target.dataset.rowIndex)];
+    row[target.dataset.rowKey] =
+      target.type === "number" ? Number(target.value) : target.value;
+    generatedResourcesChanged = true;
+  } else {
+    return;
+  }
+  if (generatedResourcesChanged) {
+    scheduleExactPreviewSync();
+  }
+  renderPreview();
+  renderMeta();
+});
+
+document.addEventListener("change", (event) => {
+  const target = event.target;
+  if (!(target instanceof HTMLSelectElement)) {
+    return;
+  }
+  if (target.dataset.bind) {
+    writePath(target.dataset.bind, target.value);
+    scheduleExactPreviewSync();
+  } else if (target.dataset.rowIndex !== undefined) {
+    const row = project.information.rows[Number(target.dataset.rowIndex)];
+    row[target.dataset.rowKey] = target.value;
+    scheduleExactPreviewSync();
+  } else {
+    return;
+  }
+  renderAll();
+});
+
+document.addEventListener("click", (event) => {
+  const button = event.target.closest("button");
+  if (!button) {
+    return;
+  }
+  if (button.dataset.view) {
+    project.activeView = button.dataset.view;
+    pageIndex = 0;
+    renderAll();
+    return;
+  }
+  if (button.dataset.action) {
+    handleAction(button.dataset.action, Number(button.dataset.index));
+  }
+});
+
+elements.addContent.addEventListener("click", () => {
+  if (project.activeView === "interactive") {
+    const index = project.interactive.options.length + 1;
+    project.interactive.options.push({
+      id: `action_${index}`,
+      title: `New action ${index}`,
+      subtitle: "Describe this action",
+      accent: ""
+    });
+    scheduleExactPreviewSync();
+  } else {
+    const index = project.information.rows.length + 1;
+    project.information.rows.push({
+      id: `custom_${index}`,
+      label: `自定义信息 ${index}`,
+      source: "custom",
+      dataKind: "text",
+      sample: "示例",
+      labelFontSize: 24,
+      labelAlignment: "Left",
+      maxCharacters: 7,
+      alignment: "Left",
+      extraGlyphs: "",
+      refreshMode: "Push",
+      updateIntervalMs: 1000
+    });
+    scheduleExactPreviewSync();
+  }
+  renderAll();
+});
+
+elements.save.addEventListener("click", saveProject);
+elements.generate.addEventListener("click", generateProject);
+elements.exportProject.addEventListener("click", downloadProject);
+elements.importProject.addEventListener("change", async () => {
+  const [file] = elements.importProject.files;
+  if (!file) {
+    return;
+  }
+  try {
+    const imported = JSON.parse(await file.text());
+    await request("/api/save", {
+      method: "POST",
+      body: JSON.stringify(imported)
+    });
+    const loaded = await request("/api/project");
+    project = loaded.project;
+    exactPreviewReady = loaded.previewReady === true;
+    exactPreviewDirty = !exactPreviewReady;
+    exactPreviewError = "";
+    exactPreviewAssetVersion = Date.now();
+    renderAll();
+    if (!exactPreviewReady) {
+      scheduleExactPreviewSync(0);
+    }
+    setBusy(false, "项目已导入", file.name);
+  } catch (error) {
+    setBusy(false, "导入失败", error.message, true);
+  } finally {
+    elements.importProject.value = "";
+  }
+});
+
+try {
+  const result = await request("/api/project");
+  project = result.project;
+  exactPreviewReady = result.previewReady === true;
+  exactPreviewDirty = !exactPreviewReady;
+  renderAll();
+  if (!exactPreviewReady) {
+    scheduleExactPreviewSync(0);
+  }
+  if (result.warnings.length > 0) {
+    setBusy(false, "项目已载入", result.warnings.join(" "));
+  }
+} catch (error) {
+  setBusy(false, "设计器初始化失败", error.message, true);
+  elements.properties.innerHTML = `<p>${escapeHtml(error.message)}</p>`;
+}

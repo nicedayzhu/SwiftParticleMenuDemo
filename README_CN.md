@@ -57,6 +57,11 @@ ScreenLocked 模式只创建一个网络根粒子。根粒子直接挂载静态�
 | `swift_particle_menu_confirm` | 调试：确认当前目标 |
 | `swift_particle_menu_close` | 关闭当前菜单 |
 | `swift_particle_menu_test` / `swift_particle_menu_overlay_test` | 粒子和 overlay 定位测试 |
+| `!patlas` / `patlas` | 独立 sequence-atlas PoC；运行时循环切换同一 VTEX 中的数字和空白 sequence |
+| `patlas_layout [x y scale\|reload]` | 查看、实时调节或重新加载 atlas PoC 的位置和缩放 |
+| `!ptext` / `ptext` | 打开独立的可配置信息面板 |
+| `ptext_set <rowId> <文字>` / `ptext_auto [rowId]` | 覆盖指定现有行，或恢复一行/全部行的数据源 |
+| `ptext_layout [x y scale\|reload]` | 查看、实时调节或重新加载 Particle Text 的位置和缩放 |
 
 ## 配置分层
 
@@ -68,6 +73,7 @@ ScreenLocked 模式只创建一个网络根粒子。根粒子直接挂载静态�
 | 高级烘焙样式和生成页面 | `menu_config.json` | 高级路径；需要重新生成并部署资源 |
 | 菜单位置、尺寸、光标灵敏度、W/S、网络阈值 | SwiftlyS2 插件目录中的 `config.jsonc` | 自动热重载；部分布局值需关闭并重开菜单 |
 | item 被选中后执行的功能 | `src/MenuActions.cs` 的 `HandleMenuAction` | 需要重新构建并部署插件 |
+| 动态文字面板和字符包 | `particle_text_ui.json` | 重新生成、编译和部署资源；生成的 manifest 随插件发布 |
 | 新的粒子行为或渲染器结构 | `tools/templates` 和生成脚本 | 需要生成、编译并部署资源 |
 
 日常增加 item、换文案或增加页面时，不要手改 `resources_src` 下的 MKS、VTEX、VPCF；这些都是可再生输出。也不需要修改粒子模板。
@@ -122,12 +128,52 @@ ScreenLocked 模式只创建一个网络根粒子。根粒子直接挂载静态�
 
 灵敏度、活动范围、输入和网络阈值会在下一次 tick 应用于已经打开的菜单。HUD 布局和 World 参数在打开菜单时保存为会话快照，修改后需要关闭并重新输入 `!pmenu`。
 
+## 独立动态文字 Demo
+
+输入 `!pspeed` 打开只向当前玩家传输的独立 overlay，实时显示玩家水平速度；再次输入 `!pspeed`，或按 `R`/`Esc` 关闭。
+
+该 Demo 有意与 `!pmenu` 分离：它在 `src/DynamicTextDemo.cs` 中拥有自己的命令、会话字典、粒子根、生成面板/数字资源、Tick 更新、传输过滤和清理生命周期。普通菜单不会创建或更新任何速度实体。
+
+服务端每 100 毫秒采样一次，将结果四舍五入并限制为 `0–9999`，而且只有显示整数变化时才更新四个控制点分量。固定 VPCF 树包含“4 个数字位 × 10 个可复用数字选择器”；更新数值不会创建新实体。详见 [独立动态文字 Demo](docs/dynamic-text-demo_CN.md)。
+
+信息面板没有鼠标、hover 或选择行为。独立的 `dynamic_text_demo.json` 控制屏幕位置、缩放、采样间隔和最大值。可用 `pspeed_layout <x> <y> <scale>` 实时调节已打开的面板；编辑文件后执行 `pspeed_layout reload` 重新加载。
+
+## Sequence Atlas 技术验证
+
+输入 `!patlas` 打开独立图集 PoC。面板会每 750ms 循环显示 `0123`、`1234`、……、`9012` 和一个全空白步骤，而且整个过程不会重建粒子实体。
+
+该 PoC 使用一个共享数字 VTEX 和四个字形槽。每个槽通过 `C_OP_SetFloat` 将 CP 分量写入 `PARTICLE_ATTRIBUTE_SEQUENCE_NUMBER`（属性 9）。资源拓扑从 `!pspeed` 的 41 个粒子系统缩减为 5 个。完整成功/失败判定见 [Particle Sequence Atlas 技术验证](docs/particle-atlas-poc_CN.md)。
+
+独立的 `particle_atlas_poc.json` 控制位置与缩放，默认 `X=0、Y=0、Scale=0.45`，即屏幕居中。面板打开时可执行 `patlas_layout <x> <y> <scale>` 实时调整；编辑 JSON 后执行 `patlas_layout reload`。这些设置不读取也不修改 `dynamic_text_demo.json`。
+
+## 通用 Particle Text Runtime
+
+输入 `!ptext` 打开独立的可配置信息面板。开发者可以自由新增、删除和排序
+`Rows`；速度、名称、等级和 SteamID 只是示例。`ptext_set <rowId> <文字>` 覆盖
+指定现有行，`ptext_auto [rowId]` 恢复一行或全部行的数据源。
+
+生成器根据行数计算面板高度。每个内部文字根提供 7 个字形槽；一行可配置
+1–21 个 Unicode 字形，并自动拆成 1–3 个文字根。运行时只更新已有实体的控制点，
+不会按刷新频率重建实体。完整流程见
+[Particle Text Runtime](docs/particle-text-runtime_CN.md)。
+
+默认完整字符包会把 `All-Chinese-Character-Set` 的 3500 常用汉字及英文、数字、
+中英文标点和常用符号生成到 57 个自动分片、每个 64-sequence 的字形 bank。运行时
+按“文字段 + bank”稳定批处理，不会每个字形创建实体。开发者只需为生僻字或特殊符号
+填写补充字符；插件仍直接传入普通字符串。
+
 ## 客制化菜单
+
+内容优先的开发建议直接运行或双击 `menu-studio.cmd`。本地可视化设计器同时覆盖可交互 `!pmenu` 和非交互 `!ptext` 信息面板，提供实时预览、自动分页/字形收集、安全主题预设、约束校验、一键生成工程和 C# handle stub。详见 [Swift Particle Menu Studio](docs/menu-studio_CN.md)。
 
 开发者从这里开始：
 
+- [Swift Particle Menu Studio](docs/menu-studio_CN.md)：无需编辑布局、PNG、VTEX 或 VPCF，直观设计交互菜单和动态信息面板。
 - [菜单客制化教程](docs/menu-customization-guide_CN.md)：改文案/样式、增加页面、接入 item 动作、调光标、生成和部署。
 - [离线菜单预览](docs/menu-preview_CN.md)：不启动 CS2，直接检查生成菜单、分页、hover、cursor 和场景对比度。
+- [独立动态文字 Demo](docs/dynamic-text-demo_CN.md)：在不耦合普通菜单的前提下验证限频更新的运行时数字内容。
+- [Particle Sequence Atlas 技术验证](docs/particle-atlas-poc_CN.md)：验证一个共享图集和四个字形槽能否在粒子存活期间动态切换 sequence。
+- [Particle Text Runtime](docs/particle-text-runtime_CN.md)：配置完整常用字符包、调用运行时编码器，并按需补充生僻字符。
 - [Workshop 正式部署](docs/workshop-deployment_CN.md)：通过 CS2 Workshop Tools 发布资源，搭配 SwiftlyS2 AddonsManager 分发，不为本菜单修改 `gameinfo.gi`。
 - [菜单资源生成器](docs/menu-resource-generator_CN.md)：PNG、MKS、VTEX、VPCF 的生成规则和运行时拓扑。
 - [Source 2 模板说明](tools/templates/README_CN.md)：只有增加粒子行为时才需要阅读。
@@ -135,10 +181,10 @@ ScreenLocked 模式只创建一个网络根粒子。根粒子直接挂载静态�
 最快的开发流程是：
 
 ```powershell
-# 1. 修改 menu_definition.json，通常只填 title 和 options
-# 2. 自动生成分页/资源/action case，并打开预览
-pwsh -NoProfile -ExecutionPolicy Bypass -File .\tools\build_menu.ps1
-# 3. 在 src/MenuActions.cs 中实现 case
+# 1. 打开 Menu Studio，可视化编辑内容
+.\menu-studio.cmd
+# 2. 在浏览器中点击“生成工程”
+# 3. 实现生成的交互菜单/动态文字 stub
 # 4. 发布/编译，但不安装本地 override VPK，也不写 gameinfo.gi
 pwsh -NoProfile -ExecutionPolicy Bypass -File .\build_and_deploy.ps1 -SkipLocalVpk -SkipGameInfo -SkipServerVpk -SkipServerGameInfo
 # 5. 用 CS2 Workshop Manager 发布 addon，并把 ID 加入 AddonsManager
@@ -229,6 +275,9 @@ pwsh -NoProfile -ExecutionPolicy Bypass -File .\build_and_deploy.ps1 -IncludeLeg
 ## 当前边界
 
 - 这不是真正的 Panorama UI，没有 DOM 和客户端布局引擎；光标是由服务端虚拟坐标驱动的粒子。
+- Particle Text Runtime 最多支持 8 个开发者行、每行 21 个 Unicode 字形，并使用
+  构建期项目字形子集。无界任意字符串、运行时新纹理、段落和自动换行仍不属于
+  Particle 方案的能力范围。
 - 运行时粒子拓扑仍固定每页 6 个槽位，但 `build_menu.ps1` 会自动分页并添加透明禁用补位，普通开发者无需处理该约束。
 - 运行时使用稳定 item ID，并统一从 `src/MenuActions.cs` 分发。字符串选项会自动派生 ID；显示标题可能改名时应使用显式对象 `id`。
 - 当前资源命名空间只代表一个自定义菜单。命名配置可以替换这套菜单，但多个可同时寻址的独立菜单需要新的资源命名空间、粒子常量、预缓存项和命令路由。

@@ -109,6 +109,18 @@ pwsh -NoProfile -ExecutionPolicy Bypass -File .\tools\generate_menu_assets.ps1 -
 
 与页面无关的 shell、总页数、高亮和 cursor 会按内容更新。追加页面时，现有 item 资源不会因为编号未变而被无意义重写；只会新增该页资源，并更新 root、总页数层和前一末页的 Next 状态。
 
+同一个生成器还会输出独立动态文字 Demo 的资源命名空间：1 张面板、10 张可复用数字纹理、40 个“数字位/数字值”选择粒子，以及 `dynamic_text_demo_root.vpcf`。这些资源不是 `menu_hud_root.vpcf` 的子粒子。
+
+生成器还会输出 `!patlas` 技术验证资源：1 张 PoC 面板、1 个包含 `0–9 + blank` 共 11 个 sequence 的共享 VTEX、4 个字形槽粒子和 `particle_ui_atlas_poc_root.vpcf`。它用于验证 sequence atlas，不属于普通菜单或 `!pspeed` 会话。
+
+生成器还会调用 `generate_particle_text_assets.ps1`。Version 2
+`particle_text_ui.json` 中的开发者 `Rows` 决定面板高度和字符容量。生成器输出
+1 张固定面板、每 bank 64 个 sequence 的 micro-bank（当前 3630 字形完整包实际为
+57 个）、每个 bank 1 个可复用的七槽 live segment/bank VPCF、面板 root、整板预览和
+manifest。每行按最大长度自动拆成 1–3 个逻辑七槽文字段。运行时以“文字段 + bank”
+批处理：一个稳定 live 实体拥有该组合的全部槽位，只接收 sequence/可见性 CP 更新，
+不会每个字形创建一个实体。该命名空间只属于 `!ptext`。
+
 `resources_src` 是可重复生成的输出。正常客制化不要直接编辑其中的 MKS、VTEX 或 VPCF；下一次生成会覆盖这些修改。
 
 ## 运行时 VPCF 拓扑
@@ -134,6 +146,17 @@ pwsh -NoProfile -ExecutionPolicy Bypass -File .\tools\generate_menu_assets.ps1 -
 | CP34.z | 连续光标 Y |
 
 页 item 和 page-status 都只有一个真实纹理帧。页可见性通过比较 CP17.z 得到 0/1 alpha mask，不通过切换纹理帧或重启粒子实现。切页只更新 root 控制点，不创建额外网络实体。
+
+`dynamic_text_demo_root.vpcf` 属于独立的 `!pspeed` Demo，不属于菜单会话。CP16.xyz 选择千/百/十位，CP33.z 选择个位，CP17.xy 继续承担生命周期/透明度清理，CP34.x 表示 Demo 缩放。前导空位使用哨兵值 `10`，它不会命中任何 `0..9` 子粒子，因此保持透明。独立服务端会话每 100 毫秒采样水平速度，并且只在四舍五入后的整数变化时写入控制点。
+
+`particle_ui_atlas_poc_root.vpcf` 使用相同的四个 CP 数据分量，但每个槽只有一个粒子。槽粒子的 `C_OP_SetFloat` 把对应 CP 分量写入输出字段 9，也就是 `PARTICLE_ATTRIBUTE_SEQUENCE_NUMBER`。MKS 将 11 个单帧 sequence 编译为一张共享图集；运行时每 750ms 改变 CP，不创建新实体。
+
+`particle_text_runtime_root.vpcf` 只绘制固定面板。插件通过
+`ParticleGlyphAtlas` 把 Unicode scalar 映射为 sequence，并按 7 字符段与实际字库
+使用稳定的 `particle_text_runtime_segment_live_bank_M.vpcf` 批次。每个“文字段 +
+bank”组合只有一个实体；实体内的 7 个粒子读取 CP16.xyz、CP17.z、CP33.z、CP34.yz。
+CP33.xy 表示逻辑文字段中心，CP34.x 表示缩放，CP17.xy 继续用于清理。批次会复用到
+面板关闭，空白或不属于该 bank 的槽通过 radius 0 隐藏，不再因每个字形变化反复重建。
 
 overlay renderer 必须保留 `m_bOnlyRenderInEffecsGameOverlay`、`m_flMinSize` 和 `m_flMaxSize`。生成器会验证它们；缺少尺寸字段时，粒子虽然已联网且输入正常，sprite 仍可能以零尺寸不可见。
 

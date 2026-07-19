@@ -1,0 +1,10 @@
+		{
+			_class = "C_OP_SetFloat"
+			m_InputValue =
+			{
+				m_nType = "PF_TYPE_CONTROL_POINT_COMPONENT"
+				m_nControlPoint = {{SEQUENCE_CONTROL_POINT}}
+				m_nVectorComponent = {{SEQUENCE_VECTOR_COMPONENT}}
+			}
+			m_nOutputField = 9
+		},

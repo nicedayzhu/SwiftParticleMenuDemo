@@ -2,6 +2,7 @@ param(
     [string]$OutputDir = (Join-Path $PSScriptRoot "..\resources_src\materials\swift_particle_menu"),
     [string]$NativeDotTexturePath = (Join-Path $PSScriptRoot "assets\bluedots_large.png"),
     [string]$ConfigPath = (Join-Path $PSScriptRoot "..\menu_config.json"),
+    [string]$ParticleTextDefinitionPath = (Join-Path $PSScriptRoot "..\particle_text_ui.json"),
     [string]$PreviewDir = (Join-Path $PSScriptRoot "..\build\previews")
 )
 
@@ -20,6 +21,7 @@ if ($PSVersionTable.PSEdition -ne "Core" -or $PSVersionTable.PSVersion.Major -lt
         -OutputDir $OutputDir `
         -NativeDotTexturePath $NativeDotTexturePath `
         -ConfigPath $ConfigPath `
+        -ParticleTextDefinitionPath $ParticleTextDefinitionPath `
         -PreviewDir $PreviewDir
     exit $LASTEXITCODE
 }
@@ -196,6 +198,57 @@ function Expand-MenuSpriteParticle {
     return Expand-MenuTemplate `
         -RelativePath "particles/sprite.vpcf.tmpl" `
         -Values $values
+}
+
+function Expand-DynamicTextDemoSpriteParticle {
+    param(
+        [Parameter(Mandatory)]
+        [string]$TextureResource,
+        [string]$VisibilityOperator = "",
+        [double]$CenterXOffset = 0.0,
+        [double]$CenterYOffset = 0.0
+    )
+
+    $culture = [System.Globalization.CultureInfo]::InvariantCulture
+    $values = @{
+        TEXTURE_RESOURCE = $TextureResource
+        VISIBILITY_OPERATOR = ""
+        CENTER_X_OUTPUT0 = (-5.0 + $CenterXOffset).ToString("0.000000", $culture)
+        CENTER_X_OUTPUT1 = (5.0 + $CenterXOffset).ToString("0.000000", $culture)
+        CENTER_Y_OUTPUT0 = (-5.0 + $CenterYOffset).ToString("0.000000", $culture)
+        CENTER_Y_OUTPUT1 = (5.0 + $CenterYOffset).ToString("0.000000", $culture)
+    }
+
+    if (![string]::IsNullOrEmpty($VisibilityOperator)) {
+        $values.VISIBILITY_OPERATOR = $VisibilityOperator.TrimEnd("`r", "`n") + "`r`n"
+    }
+
+    return Expand-MenuTemplate `
+        -RelativePath "particles/dynamic_text_demo_sprite.vpcf.tmpl" `
+        -Values $values
+}
+
+function Expand-ParticleAtlasPocSpriteParticle {
+    param(
+        [Parameter(Mandatory)]
+        [string]$TextureResource,
+        [Parameter(Mandatory)]
+        [string]$SequenceOperator,
+        [double]$CenterXOffset = 0.0,
+        [double]$CenterYOffset = 0.0
+    )
+
+    $culture = [System.Globalization.CultureInfo]::InvariantCulture
+    return Expand-MenuTemplate `
+        -RelativePath "particles/particle_ui_atlas_sprite.vpcf.tmpl" `
+        -Values @{
+            TEXTURE_RESOURCE = $TextureResource
+            SEQUENCE_OPERATOR = $SequenceOperator.TrimEnd("`r", "`n") + "`r`n"
+            CENTER_X_OUTPUT0 = (-5.0 + $CenterXOffset).ToString("0.000000", $culture)
+            CENTER_X_OUTPUT1 = (5.0 + $CenterXOffset).ToString("0.000000", $culture)
+            CENTER_Y_OUTPUT0 = (-5.0 + $CenterYOffset).ToString("0.000000", $culture)
+            CENTER_Y_OUTPUT1 = (5.0 + $CenterYOffset).ToString("0.000000", $culture)
+        }
 }
 
 function Save-TextFileIfChanged {
@@ -574,6 +627,226 @@ function New-MenuCursorBitmap {
     $shadowPointer.Dispose()
     $shadowMatrix.Dispose()
     $pointer.Dispose()
+    Save-MenuBitmapIfChanged -Bitmap $bitmap -Path $Path
+    $graphics.Dispose()
+    $bitmap.Dispose()
+}
+
+function New-DynamicTextDemoPanelBitmap {
+    param([string]$Path)
+
+    $bitmap = [System.Drawing.Bitmap]::new(1024, 1024, [System.Drawing.Imaging.PixelFormat]::Format32bppArgb)
+    $graphics = [System.Drawing.Graphics]::FromImage($bitmap)
+    $graphics.SmoothingMode = [System.Drawing.Drawing2D.SmoothingMode]::AntiAlias
+    $graphics.TextRenderingHint = [System.Drawing.Text.TextRenderingHint]::AntiAliasGridFit
+    $graphics.Clear([System.Drawing.Color]::Transparent)
+
+    $shadowBrush = [System.Drawing.SolidBrush]::new(
+        [System.Drawing.Color]::FromArgb(100, 0, 0, 0))
+    $panelBrush = [System.Drawing.SolidBrush]::new(
+        [System.Drawing.Color]::FromArgb(246, 43, 45, 43))
+    $accentBrush = [System.Drawing.SolidBrush]::new(
+        [System.Drawing.Color]::FromArgb(255, 228, 174, 57))
+    $titleFont = [System.Drawing.Font]::new(
+        "Segoe UI Semibold",
+        24,
+        [System.Drawing.FontStyle]::Bold,
+        [System.Drawing.GraphicsUnit]::Pixel)
+    $subtitleFont = [System.Drawing.Font]::new(
+        "Segoe UI",
+        15,
+        [System.Drawing.FontStyle]::Regular,
+        [System.Drawing.GraphicsUnit]::Pixel)
+    $labelFont = [System.Drawing.Font]::new(
+        "Segoe UI Semibold",
+        18,
+        [System.Drawing.FontStyle]::Bold,
+        [System.Drawing.GraphicsUnit]::Pixel)
+    $unitFont = [System.Drawing.Font]::new(
+        "Segoe UI Semibold",
+        18,
+        [System.Drawing.FontStyle]::Bold,
+        [System.Drawing.GraphicsUnit]::Pixel)
+    $titleBrush = [System.Drawing.SolidBrush]::new(
+        [System.Drawing.Color]::FromArgb(255, 247, 248, 246))
+    $mutedBrush = [System.Drawing.SolidBrush]::new(
+        [System.Drawing.Color]::FromArgb(220, 190, 186, 176))
+    $dividerPen = [System.Drawing.Pen]::new(
+        [System.Drawing.Color]::FromArgb(92, 228, 174, 57),
+        1)
+
+    $graphics.FillRectangle($shadowBrush, 293, 309, 454, 230)
+    $graphics.FillRectangle($panelBrush, 285, 300, 454, 230)
+    $graphics.FillRectangle($accentBrush, 285, 300, 6, 230)
+    $graphics.DrawString("PLAYER SPEED", $titleFont, $titleBrush, 320, 326)
+    $graphics.DrawString(
+        "HORIZONTAL VELOCITY",
+        $subtitleFont,
+        $mutedBrush,
+        322,
+        364)
+    $graphics.DrawLine($dividerPen, 320, 397, 704, 397)
+    $graphics.DrawString("U/S", $unitFont, $accentBrush, 660, 433)
+    $graphics.FillEllipse($accentBrush, 321, 495, 8, 8)
+    $graphics.DrawString("LIVE", $labelFont, $mutedBrush, 338, 486)
+
+    $mutedBrush.Dispose()
+    $titleBrush.Dispose()
+    $dividerPen.Dispose()
+    $unitFont.Dispose()
+    $labelFont.Dispose()
+    $subtitleFont.Dispose()
+    $titleFont.Dispose()
+    $accentBrush.Dispose()
+    $panelBrush.Dispose()
+    $shadowBrush.Dispose()
+    Save-MenuBitmapIfChanged -Bitmap $bitmap -Path $Path
+    $graphics.Dispose()
+    $bitmap.Dispose()
+}
+
+function New-DynamicTextDemoDigitBitmap {
+    param(
+        [ValidateRange(0, 9)]
+        [int]$Digit,
+        [string]$Path
+    )
+
+    $bitmap = [System.Drawing.Bitmap]::new(1024, 1024, [System.Drawing.Imaging.PixelFormat]::Format32bppArgb)
+    $graphics = [System.Drawing.Graphics]::FromImage($bitmap)
+    $graphics.TextRenderingHint = [System.Drawing.Text.TextRenderingHint]::AntiAliasGridFit
+    $graphics.Clear([System.Drawing.Color]::Transparent)
+
+    $font = [System.Drawing.Font]::new(
+        "Consolas",
+        78,
+        [System.Drawing.FontStyle]::Bold,
+        [System.Drawing.GraphicsUnit]::Pixel)
+    $brush = [System.Drawing.SolidBrush]::new(
+        [System.Drawing.Color]::FromArgb(255, 247, 248, 246))
+    $text = $Digit.ToString([System.Globalization.CultureInfo]::InvariantCulture)
+    $size = $graphics.MeasureString($text, $font)
+    $graphics.DrawString(
+        $text,
+        $font,
+        $brush,
+        512.0 - ($size.Width * 0.5),
+        512.0 - ($size.Height * 0.5))
+
+    $brush.Dispose()
+    $font.Dispose()
+    Save-MenuBitmapIfChanged -Bitmap $bitmap -Path $Path
+    $graphics.Dispose()
+    $bitmap.Dispose()
+}
+
+function New-ParticleAtlasPocPanelBitmap {
+    param([string]$Path)
+
+    $bitmap = [System.Drawing.Bitmap]::new(1024, 1024, [System.Drawing.Imaging.PixelFormat]::Format32bppArgb)
+    $graphics = [System.Drawing.Graphics]::FromImage($bitmap)
+    $graphics.SmoothingMode = [System.Drawing.Drawing2D.SmoothingMode]::AntiAlias
+    $graphics.TextRenderingHint = [System.Drawing.Text.TextRenderingHint]::AntiAliasGridFit
+    $graphics.Clear([System.Drawing.Color]::Transparent)
+
+    $shadowBrush = [System.Drawing.SolidBrush]::new(
+        [System.Drawing.Color]::FromArgb(100, 0, 0, 0))
+    $panelBrush = [System.Drawing.SolidBrush]::new(
+        [System.Drawing.Color]::FromArgb(246, 31, 36, 42))
+    $accentBrush = [System.Drawing.SolidBrush]::new(
+        [System.Drawing.Color]::FromArgb(255, 70, 201, 170))
+    $titleBrush = [System.Drawing.SolidBrush]::new(
+        [System.Drawing.Color]::FromArgb(255, 247, 250, 252))
+    $mutedBrush = [System.Drawing.SolidBrush]::new(
+        [System.Drawing.Color]::FromArgb(220, 177, 188, 199))
+    $dividerPen = [System.Drawing.Pen]::new(
+        [System.Drawing.Color]::FromArgb(100, 70, 201, 170),
+        1)
+    $titleFont = [System.Drawing.Font]::new(
+        "Segoe UI Semibold",
+        23,
+        [System.Drawing.FontStyle]::Bold,
+        [System.Drawing.GraphicsUnit]::Pixel)
+    $subtitleFont = [System.Drawing.Font]::new(
+        "Segoe UI",
+        15,
+        [System.Drawing.FontStyle]::Regular,
+        [System.Drawing.GraphicsUnit]::Pixel)
+    $statusFont = [System.Drawing.Font]::new(
+        "Segoe UI Semibold",
+        15,
+        [System.Drawing.FontStyle]::Bold,
+        [System.Drawing.GraphicsUnit]::Pixel)
+
+    $graphics.FillRectangle($shadowBrush, 293, 309, 454, 230)
+    $graphics.FillRectangle($panelBrush, 285, 300, 454, 230)
+    $graphics.FillRectangle($accentBrush, 285, 300, 6, 230)
+    $graphics.DrawString("SEQUENCE ATLAS POC", $titleFont, $titleBrush, 320, 326)
+    $graphics.DrawString(
+        "1 VTEX  /  4 LIVE GLYPH SLOTS",
+        $subtitleFont,
+        $mutedBrush,
+        322,
+        364)
+    $graphics.DrawLine($dividerPen, 320, 397, 704, 397)
+    $graphics.FillEllipse($accentBrush, 321, 495, 8, 8)
+    $graphics.DrawString(
+        "CP  ->  PARTICLE ATTRIBUTE 9",
+        $statusFont,
+        $mutedBrush,
+        338,
+        486)
+
+    $statusFont.Dispose()
+    $subtitleFont.Dispose()
+    $titleFont.Dispose()
+    $dividerPen.Dispose()
+    $mutedBrush.Dispose()
+    $titleBrush.Dispose()
+    $accentBrush.Dispose()
+    $panelBrush.Dispose()
+    $shadowBrush.Dispose()
+    Save-MenuBitmapIfChanged -Bitmap $bitmap -Path $Path
+    $graphics.Dispose()
+    $bitmap.Dispose()
+}
+
+function New-ParticleAtlasPocGlyphBitmap {
+    param(
+        [ValidateRange(0, 10)]
+        [int]$Sequence,
+        [string]$Path
+    )
+
+    # Preserve the proven !pspeed normalized glyph geometry while using a 2x
+    # supersampled atlas frame: 78 px on 1024 is 39 px on 512. This keeps CP34
+    # and slot offsets unchanged while giving DXT5/bilinear sampling more edge
+    # detail than the earlier 19.5 px glyphs on 256 px frames.
+    $bitmap = [System.Drawing.Bitmap]::new(512, 512, [System.Drawing.Imaging.PixelFormat]::Format32bppArgb)
+    $graphics = [System.Drawing.Graphics]::FromImage($bitmap)
+    $graphics.TextRenderingHint = [System.Drawing.Text.TextRenderingHint]::AntiAliasGridFit
+    $graphics.Clear([System.Drawing.Color]::Transparent)
+
+    if ($Sequence -le 9) {
+        $font = [System.Drawing.Font]::new(
+            "Consolas",
+            39,
+            [System.Drawing.FontStyle]::Bold,
+            [System.Drawing.GraphicsUnit]::Pixel)
+        $brush = [System.Drawing.SolidBrush]::new(
+            [System.Drawing.Color]::FromArgb(255, 247, 250, 252))
+        $text = $Sequence.ToString([System.Globalization.CultureInfo]::InvariantCulture)
+        $size = $graphics.MeasureString($text, $font)
+        $graphics.DrawString(
+            $text,
+            $font,
+            $brush,
+            256.0 - ($size.Width * 0.5),
+            256.0 - ($size.Height * 0.5))
+        $brush.Dispose()
+        $font.Dispose()
+    }
+
     Save-MenuBitmapIfChanged -Bitmap $bitmap -Path $Path
     $graphics.Dispose()
     $bitmap.Dispose()
@@ -1110,6 +1383,76 @@ function New-CompositeMenuPreview {
     $bitmap.Dispose()
 }
 
+function New-DynamicTextDemoPreview {
+    param(
+        [string]$OutputDir,
+        [string]$Path
+    )
+
+    $bitmap = [System.Drawing.Bitmap]::new(1024, 1024, [System.Drawing.Imaging.PixelFormat]::Format32bppArgb)
+    $graphics = [System.Drawing.Graphics]::FromImage($bitmap)
+    $graphics.Clear([System.Drawing.Color]::Transparent)
+
+    $panel = [System.Drawing.Image]::FromFile(
+        (Join-Path $OutputDir "dynamic_text_demo_panel.png"))
+    $graphics.DrawImageUnscaled($panel, 0, 0)
+    $panel.Dispose()
+
+    $previewDigits = @($null, 2, 4, 5)
+    $digitCentersX = @(435, 495, 555, 615)
+    for ($slot = 0; $slot -lt $previewDigits.Count; $slot++) {
+        if ($null -eq $previewDigits[$slot]) {
+            continue
+        }
+
+        $digitImage = [System.Drawing.Image]::FromFile(
+            (Join-Path $OutputDir ("dynamic_text_demo_digit_{0}.png" -f $previewDigits[$slot])))
+        $graphics.DrawImageUnscaled(
+            $digitImage,
+            $digitCentersX[$slot] - 512,
+            445 - 512)
+        $digitImage.Dispose()
+    }
+
+    Save-MenuBitmapIfChanged -Bitmap $bitmap -Path $Path
+    $graphics.Dispose()
+    $bitmap.Dispose()
+}
+
+function New-ParticleAtlasPocPreview {
+    param(
+        [string]$OutputDir,
+        [string]$Path
+    )
+
+    $bitmap = [System.Drawing.Bitmap]::new(1024, 1024, [System.Drawing.Imaging.PixelFormat]::Format32bppArgb)
+    $graphics = [System.Drawing.Graphics]::FromImage($bitmap)
+    $graphics.Clear([System.Drawing.Color]::Transparent)
+
+    $panel = [System.Drawing.Image]::FromFile(
+        (Join-Path $OutputDir "particle_ui_atlas_poc_panel.png"))
+    $graphics.DrawImageUnscaled($panel, 0, 0)
+    $panel.Dispose()
+
+    $previewDigits = @(0, 1, 2, 3)
+    $digitCentersX = @(435, 495, 555, 615)
+    for ($slot = 0; $slot -lt $previewDigits.Count; $slot++) {
+        $digitImage = [System.Drawing.Image]::FromFile(
+            (Join-Path $OutputDir ("particle_ui_atlas_poc_glyph_{0}.png" -f $previewDigits[$slot])))
+        $graphics.DrawImage(
+            $digitImage,
+            $digitCentersX[$slot] - 64,
+            445 - 64,
+            128,
+            128)
+        $digitImage.Dispose()
+    }
+
+    Save-MenuBitmapIfChanged -Bitmap $bitmap -Path $Path
+    $graphics.Dispose()
+    $bitmap.Dispose()
+}
+
 function Assert-MenuOverlayRenderer {
     param([string]$Content)
 
@@ -1166,6 +1509,152 @@ function New-MenuRootParticleDefinition {
         '\r?\n}\s*$',
         "`r`n$($childrenBlock.TrimEnd("`r", "`n"))`r`n}",
         1)
+
+    $content = Remove-TrailingWhitespace -Content $content
+    Assert-MenuOverlayRenderer -Content $content
+    Save-TextFileIfChanged -Content $content -Path $Path
+}
+
+function New-DynamicTextDemoRootParticleDefinition {
+    param([string]$Path)
+
+    $childRefs = @(
+        for ($slot = 1; $slot -le 4; $slot++) {
+            for ($digit = 0; $digit -le 9; $digit++) {
+                $childResource = "dynamic_text_demo_slot_{0}_digit_{1}.vpcf" -f $slot, $digit
+                (Expand-MenuTemplate `
+                    -RelativePath "particles/child_ref.vpcf.fragment" `
+                    -Values @{ CHILD_RESOURCE = $childResource }).TrimEnd("`r", "`n")
+            }
+        }
+    ) -join "`r`n"
+
+    $childrenBlock = Expand-MenuTemplate `
+        -RelativePath "particles/children.vpcf.fragment" `
+        -Values @{ CHILD_REFS = $childRefs }
+    $content = Expand-DynamicTextDemoSpriteParticle `
+        -TextureResource "materials/swift_particle_menu/dynamic_text_demo_panel.vtex"
+
+    if (![regex]::IsMatch($content, '\r?\n}\s*$')) {
+        throw "Dynamic-text demo sprite particle template is missing its closing brace."
+    }
+    $content = [regex]::Replace(
+        $content,
+        '\r?\n}\s*$',
+        "`r`n$($childrenBlock.TrimEnd("`r", "`n"))`r`n}",
+        1)
+
+    $content = Remove-TrailingWhitespace -Content $content
+    Assert-MenuOverlayRenderer -Content $content
+    Save-TextFileIfChanged -Content $content -Path $Path
+}
+
+function New-DynamicTextDemoDigitParticleDefinition {
+    param(
+        [ValidateRange(0, 3)]
+        [int]$SlotIndex,
+        [ValidateRange(0, 9)]
+        [int]$Digit,
+        [string]$Path
+    )
+
+    # Slot 1..3 use CP16.xyz; slot 4 uses CP33.z so CP33.xy remains the
+    # independent demo overlay origin.
+    $controlPoint = if ($SlotIndex -lt 3) { 16 } else { 33 }
+    $vectorComponent = if ($SlotIndex -lt 3) { $SlotIndex } else { 2 }
+    $culture = [System.Globalization.CultureInfo]::InvariantCulture
+    $digitValue = [double]$Digit
+    $visibilityOperator = Expand-MenuTemplate `
+        -RelativePath "particles/dynamic_text_demo_digit_visibility.vpcf.fragment" `
+        -Values @{
+            DIGIT_CONTROL_POINT = $controlPoint
+            DIGIT_VECTOR_COMPONENT = $vectorComponent
+            DIGIT = $digitValue.ToString("0.000000", $culture)
+            DIGIT_MIN = ($digitValue - 0.25).ToString("0.000000", $culture)
+            DIGIT_MAX = ($digitValue + 0.25).ToString("0.000000", $culture)
+        }
+
+    $digitCentersX = @(435.0, 495.0, 555.0, 615.0)
+    $digitCenterY = 445.0
+    $centerXOffset = ($digitCentersX[$SlotIndex] - 512.0) / 512.0
+    $centerYOffset = (512.0 - $digitCenterY) / 512.0
+    $content = Expand-DynamicTextDemoSpriteParticle `
+        -TextureResource "materials/swift_particle_menu/dynamic_text_demo_digit_$Digit.vtex" `
+        -VisibilityOperator $visibilityOperator `
+        -CenterXOffset $centerXOffset `
+        -CenterYOffset $centerYOffset
+
+    $content = Remove-TrailingWhitespace -Content $content
+    Assert-MenuOverlayRenderer -Content $content
+    Save-TextFileIfChanged -Content $content -Path $Path
+}
+
+function New-ParticleAtlasPocRootParticleDefinition {
+    param([string]$Path)
+
+    $childRefs = @(
+        for ($slot = 1; $slot -le 4; $slot++) {
+            (Expand-MenuTemplate `
+                -RelativePath "particles/child_ref.vpcf.fragment" `
+                -Values @{
+                    CHILD_RESOURCE = "particle_ui_atlas_poc_slot_{0}.vpcf" -f $slot
+                }).TrimEnd("`r", "`n")
+        }
+    ) -join "`r`n"
+
+    $childrenBlock = Expand-MenuTemplate `
+        -RelativePath "particles/children.vpcf.fragment" `
+        -Values @{ CHILD_REFS = $childRefs }
+    $content = Expand-DynamicTextDemoSpriteParticle `
+        -TextureResource "materials/swift_particle_menu/particle_ui_atlas_poc_panel.vtex"
+
+    if (![regex]::IsMatch($content, '\r?\n}\s*$')) {
+        throw "Particle atlas PoC root template is missing its closing brace."
+    }
+    $content = [regex]::Replace(
+        $content,
+        '\r?\n}\s*$',
+        "`r`n$($childrenBlock.TrimEnd("`r", "`n"))`r`n}",
+        1)
+
+    $content = Remove-TrailingWhitespace -Content $content
+    Assert-MenuOverlayRenderer -Content $content
+    Save-TextFileIfChanged -Content $content -Path $Path
+}
+
+function New-ParticleAtlasPocSlotParticleDefinition {
+    param(
+        [ValidateRange(0, 3)]
+        [int]$SlotIndex,
+        [string]$Path
+    )
+
+    # Slot 1..3 use CP16.xyz. Slot 4 uses CP33.z so CP33.xy remains
+    # available for runtime overlay placement.
+    $controlPoint = if ($SlotIndex -lt 3) { 16 } else { 33 }
+    $vectorComponent = if ($SlotIndex -lt 3) { $SlotIndex } else { 2 }
+    $sequenceOperator = Expand-MenuTemplate `
+        -RelativePath "particles/particle_ui_atlas_sequence.vpcf.fragment" `
+        -Values @{
+            SEQUENCE_CONTROL_POINT = $controlPoint
+            SEQUENCE_VECTOR_COMPONENT = $vectorComponent
+        }
+
+    $digitCentersX = @(435.0, 495.0, 555.0, 615.0)
+    $digitCenterY = 445.0
+    $centerXOffset = ($digitCentersX[$SlotIndex] - 512.0) / 512.0
+    $centerYOffset = (512.0 - $digitCenterY) / 512.0
+    $content = Expand-ParticleAtlasPocSpriteParticle `
+        -TextureResource "materials/swift_particle_menu/particle_ui_atlas_poc_digits.vtex" `
+        -SequenceOperator $sequenceOperator `
+        -CenterXOffset $centerXOffset `
+        -CenterYOffset $centerYOffset
+
+    if (!$content.Contains(
+            'm_nOutputField = 9',
+            [System.StringComparison]::Ordinal)) {
+        throw "Particle atlas PoC slot lost sequence-number output field 9."
+    }
 
     $content = Remove-TrailingWhitespace -Content $content
     Assert-MenuOverlayRenderer -Content $content
@@ -1315,6 +1804,23 @@ function New-MenuPanelSequenceDefinition {
     Save-TextFileIfChanged -Content $builder.ToString() -Path $Path
 }
 
+function New-ParticleAtlasPocSequenceDefinition {
+    param([string]$Path)
+
+    $builder = [System.Text.StringBuilder]::new()
+    for ($sequence = 0; $sequence -le 10; $sequence++) {
+        [void]$builder.AppendLine(("sequence {0}" -f $sequence))
+        [void]$builder.AppendLine()
+        [void]$builder.AppendLine(
+            ("frame particle_ui_atlas_poc_glyph_{0}.png 1" -f $sequence))
+        if ($sequence -lt 10) {
+            [void]$builder.AppendLine()
+        }
+    }
+
+    Save-TextFileIfChanged -Content $builder.ToString() -Path $Path
+}
+
 for ($i = 0; $i -lt $items.Count; $i++) {
     $legacyTextureName = "menu_item_{0}" -f ($i + 1)
     for ($pageIndex = 0; $pageIndex -lt $pageCount; $pageIndex++) {
@@ -1415,11 +1921,58 @@ New-MenuSequenceDefinition `
     -TextureName "menu_cursor" `
     -Path (Join-Path $OutputDir "menu_cursor.mks")
 
+New-DynamicTextDemoPanelBitmap -Path (Join-Path $OutputDir "dynamic_text_demo_panel.png")
+New-MenuTextureDefinition `
+    -TextureName "dynamic_text_demo_panel" `
+    -Path (Join-Path $OutputDir "dynamic_text_demo_panel.vtex")
+New-SingleFrameSequenceDefinition `
+    -FrameName "dynamic_text_demo_panel.png" `
+    -Path (Join-Path $OutputDir "dynamic_text_demo_panel.mks")
+
+for ($digit = 0; $digit -le 9; $digit++) {
+    $digitTextureName = "dynamic_text_demo_digit_{0}" -f $digit
+    New-DynamicTextDemoDigitBitmap `
+        -Digit $digit `
+        -Path (Join-Path $OutputDir "$digitTextureName.png")
+    New-MenuTextureDefinition `
+        -TextureName $digitTextureName `
+        -Path (Join-Path $OutputDir "$digitTextureName.vtex")
+    New-SingleFrameSequenceDefinition `
+        -FrameName "$digitTextureName.png" `
+        -Path (Join-Path $OutputDir "$digitTextureName.mks")
+}
+
+New-ParticleAtlasPocPanelBitmap `
+    -Path (Join-Path $OutputDir "particle_ui_atlas_poc_panel.png")
+New-MenuTextureDefinition `
+    -TextureName "particle_ui_atlas_poc_panel" `
+    -Path (Join-Path $OutputDir "particle_ui_atlas_poc_panel.vtex")
+New-SingleFrameSequenceDefinition `
+    -FrameName "particle_ui_atlas_poc_panel.png" `
+    -Path (Join-Path $OutputDir "particle_ui_atlas_poc_panel.mks")
+
+for ($sequence = 0; $sequence -le 10; $sequence++) {
+    New-ParticleAtlasPocGlyphBitmap `
+        -Sequence $sequence `
+        -Path (Join-Path $OutputDir ("particle_ui_atlas_poc_glyph_{0}.png" -f $sequence))
+}
+New-MenuTextureDefinition `
+    -TextureName "particle_ui_atlas_poc_digits" `
+    -Path (Join-Path $OutputDir "particle_ui_atlas_poc_digits.vtex")
+New-ParticleAtlasPocSequenceDefinition `
+    -Path (Join-Path $OutputDir "particle_ui_atlas_poc_digits.mks")
+
 $previewDir = $PreviewDir
 New-Item -ItemType Directory -Force -Path $previewDir | Out-Null
 New-CompositeMenuPreview `
     -SelectedIndex -1 `
     -Path (Join-Path $previewDir "menu_idle.png")
+New-DynamicTextDemoPreview `
+    -OutputDir $OutputDir `
+    -Path (Join-Path $previewDir "dynamic_text_demo.png")
+New-ParticleAtlasPocPreview `
+    -OutputDir $OutputDir `
+    -Path (Join-Path $previewDir "particle_ui_atlas_poc.png")
 New-CompositeMenuPreview `
     -SelectedIndex 0 `
     -Path (Join-Path $previewDir "menu_item_1_selected.png")
@@ -1435,6 +1988,33 @@ if ($pageCount -gt 1) {
 
 $particleDir = Join-Path (Split-Path -Parent (Split-Path -Parent $OutputDir)) "particles\swift_particle_menu"
 New-Item -ItemType Directory -Force -Path $particleDir | Out-Null
+
+for ($slotIndex = 0; $slotIndex -lt 4; $slotIndex++) {
+    for ($digit = 0; $digit -le 9; $digit++) {
+        $demoParticleName = "dynamic_text_demo_slot_{0}_digit_{1}" -f ($slotIndex + 1), $digit
+        New-DynamicTextDemoDigitParticleDefinition `
+            -SlotIndex $slotIndex `
+            -Digit $digit `
+            -Path (Join-Path $particleDir "$demoParticleName.vpcf")
+    }
+}
+New-DynamicTextDemoRootParticleDefinition `
+    -Path (Join-Path $particleDir "dynamic_text_demo_root.vpcf")
+
+for ($slotIndex = 0; $slotIndex -lt 4; $slotIndex++) {
+    New-ParticleAtlasPocSlotParticleDefinition `
+        -SlotIndex $slotIndex `
+        -Path (Join-Path $particleDir ("particle_ui_atlas_poc_slot_{0}.vpcf" -f ($slotIndex + 1)))
+}
+New-ParticleAtlasPocRootParticleDefinition `
+    -Path (Join-Path $particleDir "particle_ui_atlas_poc_root.vpcf")
+
+& (Join-Path $PSScriptRoot "generate_particle_text_assets.ps1") `
+    -OutputDir $OutputDir `
+    -ParticleDir $particleDir `
+    -DefinitionPath $ParticleTextDefinitionPath `
+    -ManifestPath (Join-Path $PSScriptRoot "..\particle_text_ui_manifest.json") `
+    -PreviewPath (Join-Path $PreviewDir "particle_text_runtime.png")
 
 # These particles are not children of the paginated HUD root, but they remain
 # live compatibility resources for custom Fixed and FollowPosition menus. Build

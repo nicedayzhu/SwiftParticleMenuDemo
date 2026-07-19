@@ -1,0 +1,240 @@
+# Particle Text Runtime v2：可配置信息面板
+
+## 设计目标
+
+`!ptext` 是独立于 `!pmenu`、`!pspeed` 和 Panorama XML/VSS/VJS 的非交互
+Particle HUD。开发者设计的是一个逻辑面板和任意 `rows[]`，不是“一个槽对应一张
+菜单”，也不是固定四行：
+
+- 可以新增、删除和排序信息行；
+- 每行有固定标签、稳定字段 ID、数据来源和独立刷新策略；
+- 面板高度、行间距、动态文字实体和控制点位置由生成器计算；
+- 固定标签烘焙进面板 PNG，动态值使用 sequence atlas；
+- 每个内部文字段支持 7 个 Unicode 字形，一行可配置 1–21 字符，生成器自动拆成
+  1–3 个段。
+
+因此速度、名称、等级和 SteamID 只是默认示例。开发者可以删掉它们，换成积分、
+连杀、队伍、服务器状态或其他业务字段。
+
+## 推荐工作流
+
+运行 `menu-studio.cmd`，选择“信息面板”：
+
+1. 编辑固定标题、说明、底部文案和主题。
+2. 用右侧 `＋` 增加行，或删除、排序现有行。
+3. 为每行配置：
+   - `字段 ID`：插件代码使用的稳定键；
+   - `插件数据来源`：速度、玩家名称、SteamID64、固定值或自定义；
+   - 标签字号、标签对齐；
+   - `预览内容`：用于 Live Preview；固定值直接使用它，自定义插件无返回值时把它
+     作为默认内容；
+   - `数据类型`、`最大字符数`、内容对齐、刷新方式；只有“按间隔轮询”才使用
+     刷新毫秒；
+   - `字符包外的补充字符（可选）`：只填写完整常用字符包没有覆盖的生僻字或
+     特殊符号。
+4. 中央 Live Preview 会调用与“生成工程”相同的生成器，直接显示
+   `build/previews/particle_text_runtime.png`，不是 CSS 仿真。
+5. 点击“生成工程”，再编译、部署 Source 2 `*_c` 与插件 DLL。
+
+命令行也可以直接运行：
+
+```powershell
+pwsh -NoProfile -ExecutionPolicy Bypass -File .\tools\generate_particle_text_assets.ps1
+```
+
+## v2 配置模型
+
+`particle_text_ui.json` 由 Studio 生成。关键结构如下：
+
+```json
+{
+  "Version": 2,
+  "ResourceName": "particle_text_runtime",
+  "CharacterSetPreset": "full-common",
+  "GlyphCorpusFiles": [
+    "../All-Chinese-Character-Set/source/symbols.txt",
+    "../All-Chinese-Character-Set/source/3500.txt"
+  ],
+  "MaximumSequences": 4096,
+  "Layout": { "X": 0, "Y": 0, "Scale": 0.45 },
+  "Panel": {
+    "Title": "PLAYER INFORMATION",
+    "Subtitle": "LIVE PLAYER DATA",
+    "Footer": "PARTICLE HUD · SERVER CONTROLLED",
+    "StylePreset": "midnight-blue"
+  },
+  "Rows": [
+    {
+      "Id": "speed",
+      "Label": "速度",
+      "Source": "player_speed",
+      "DataKind": "integer",
+      "Sample": "250",
+      "LabelFontSize": 24,
+      "LabelAlignment": "Left",
+      "MaxCharacters": 4,
+      "SegmentCount": 1,
+      "Alignment": "Right",
+      "ExtraGlyphs": "",
+      "RefreshMode": "Poll",
+      "UpdateIntervalMs": 250
+    },
+    {
+      "Id": "player_name",
+      "Label": "玩家名称",
+      "Source": "player_name",
+      "DataKind": "text",
+      "Sample": "PlayerA",
+      "LabelFontSize": 24,
+      "LabelAlignment": "Left",
+      "MaxCharacters": 14,
+      "SegmentCount": 2,
+      "Alignment": "Right",
+      "ExtraGlyphs": "",
+      "RefreshMode": "Once",
+      "UpdateIntervalMs": 1000
+    }
+  ]
+}
+```
+
+`SegmentCount` 由 Studio 根据 `MaxCharacters` 自动生成，不需要开发者计算。
+当前限制为最多 8 行、每行最多 21 个 Unicode 字形、最多 4096 个全局字形 ID。
+生成器使用 64×64 的带透明边界字形帧，**每个物理 bank 固定 64 个 sequence**；
+当前 3630 字形的完整常用包实际生成 **57 个 bank**，不是 5 个大 bank。插件和
+业务代码仍只处理普通字符串。小 bank 能控制活动 sequence 表和纹理成本，避免旧版
+512×512 帧令客户端展开超大纹理并显著降低 FPS。
+
+JSON 中 `Sample` 对应 Studio 的“预览内容”，`ExtraGlyphs` 对应“字符包外的
+补充字符”。`LabelAlignment` 控制固定标签，`Alignment` 控制右侧动态内容，
+两者互不影响。固定标签下方不会再烘焙字段 ID、字符上限等开发调试信息；这些内容
+只在 Studio 的内容结构区域显示。
+
+每行的 `RefreshMode` 控制数据源调用：
+
+| RefreshMode | 行为 |
+| --- | --- |
+| `Once` | 面板打开时读取一次，之后保持不变 |
+| `Poll` | 按 `UpdateIntervalMs` 轮询；新字符串不变时不写任何粒子控制点 |
+| `Push` | 打开时显示 `Sample`，之后只接受 `ptext_set` 或插件主动更新 |
+
+默认速度行使用 `Poll/250ms`，玩家名和 SteamID 使用 `Once`，自定义行使用
+`Push`。因此一个打开后内容不再变化的信息菜单不会持续刷新粒子。
+
+## 插件端数据绑定
+
+内置 `Source`：
+
+| Source | 运行时值 |
+| --- | --- |
+| `player_speed` | 玩家水平速度 |
+| `player_name` | `IPlayer.Name` |
+| `steamid64` | `IPlayer.SteamID` |
+| `literal` | 配置中的 `Sample` |
+| `custom` | `BuildCustomParticleTextRowValue(player, rowId)` |
+
+Studio 会输出：
+
+```text
+build/menu-authoring/ParticleTextBinding.generated.cs.txt
+```
+
+开发者只需把自定义字段的 switch case 实现到
+`src/ParticleTextRowValues.cs`。面板实体、每行的 1–3 个文字段实体、控制点编码、
+更新节流、owner-only transmit、断线/卸载清理都由
+`src/ParticleTextDemo.cs` 处理。
+
+运行时命令：
+
+```text
+!ptext
+ptext_set <rowId> <text>
+ptext_auto [rowId]
+ptext_layout
+ptext_layout <x> <y> <scale>
+ptext_layout reload
+```
+
+`ptext_layout reload` 会重载全局 manifest 契约。它会先原子关闭所有已打开的信息
+面板，再重新打开执行命令者的面板，避免任何会话继续使用旧 manifest 的 VPCF/字库映射。
+
+`ptext_set` 只覆盖指定行，不会重建面板；`ptext_auto` 恢复该行或全部行的数据源。
+插件事件可以在游戏线程调用
+`TryPushParticleTextRowValue(playerSlot, rowId, text)` 主动更新 `Push` 行。
+
+## 运行时粒子拓扑
+
+一个逻辑面板会话包含：
+
+- 1 个 `${ResourceName}_root.vpcf`：只绘制固定面板；
+- 每个 7 字符逻辑文字段按实际使用的字库创建并复用稳定的
+  `${ResourceName}_segment_live_bank_M.vpcf` 批次；一个批次对应一个
+  “文字段 + bank”组合；
+- 每个批处理 VPCF 只含 7 个粒子和 1 个 renderer，空白槽或不属于该 bank 的槽位
+  通过 radius 0 隐藏；
+- 当前完整常用包共享 57 个、每个 64-sequence 的字形 VTEX bank。
+
+这是一种“每文字段 / 每 bank”的批处理结构，**不是每个字形创建一个网络实体**。
+文字变化只更新批次控制点，不会因每个字符变化而创建、停止或替换粒子实体。
+
+一个 `CParticleSystem` 的 CP 契约仍只有 7 个字形：
+
+| 数据 | CP 分量 |
+| --- | --- |
+| 字形 1–3 | CP16.xyz |
+| 字形 4 | CP17.z |
+| 字形 5 | CP33.z |
+| 字形 6–7 | CP34.yz |
+| HUD X/Y | CP33.xy（文字段中心） |
+| HUD 缩放 | CP34.x |
+| 生命周期/alpha 清理 | CP17.xy |
+
+Particle Text VPCF 先在客户端本地把生命周期初始化为持久值、alpha 初始化为 1；
+服务端配置 CP 后等待 0.1 秒才发送 `Start`，保证 CP17 的稳态值先到达客户端。
+关闭时发送负生命周期/alpha，让已发射粒子立即 decay，再延迟清理服务端实体。
+
+超过 7 字的行仍按逻辑文字段计算位置与 CP 映射。一个文字段可以命中多个 atlas
+bank，但只为当前值真正使用到的 bank 保留 live batch；后续会更新保留 batch 的
+sequence/可见性 CP，并移除已不再使用的 bank。这样玩家依次输入不同 CJK bank 的
+文本时，会话实体不会持续增长，也不会触发每字 Stop/Start。每个粒子的稳定槽位偏移
+在 VPCF 内初始化，CP33.xy 只移动整个文字段。
+
+## 完整中英文常用字符包
+
+默认 `full-common` 包会读取相邻项目的 `source/symbols.txt` 与 `source/3500.txt`，
+生成 3630 个去重字形：空白和 fallback、大小写英文字母、数字、中英文标点、常用
+符号以及 3500 常用汉字。任意英文单词和这些常用汉字的任意组合都可直接由插件
+`SetText` 显示，不需要开发者逐行列字。
+
+生僻字或项目专用符号放进 `ExtraGlyphs`，生成器会追加到稳定字符包之后。仍未收录
+的 Unicode 标量显示为 `?`。更改面板行、标签或预览值时，字形指纹缓存会复用现有
+3630 张 PNG；只有字符包、字体、颜色或补充字符改变时才重画字形并重编译 bank。
+旧版每个 bank 包含最多 1024 张 512×512 帧，客户端展开成本过高，而且
+ResourceCompiler 会因无法装入透明边界而强制 alpha crop。当前 64×64 / 64-sequence
+的 micro-bank 保留正常透明边界，运行时按逻辑 512px 画布补偿缩放，避免文字覆盖并
+大幅降低 overlay 纹理成本。
+
+当前 3630 张 64×64 源码 PNG 合计约 2.4 MB。发布这些字表或相关字体前仍应由
+项目维护者确认上游资源的再分发授权。
+
+## 生成结果
+
+- `particle_text_ui_manifest.json`：字形映射、面板布局和每行坐标；
+- `${ResourceName}_panel.png/.vtex`：固定面板；
+- `${ResourceName}_glyphs_bank_1..57.vtex`：当前完整常用包的分片动态字形图集，
+  每个 bank 64 个 sequence；
+- `${ResourceName}_root.vpcf`：固定面板根；
+- 57 个可复用的 `${ResourceName}_segment_live_bank_M.vpcf`；
+- `build/previews/particle_text_runtime.png`：包含全部行示例的最终生成预览。
+
+这些 `resources_src` 文件是可重复生成的产物，不应手工修改。
+
+## 客制化建议
+
+- `MaxCharacters` 应贴近真实上限：1–7 字为 1 段、8–14 字为 2 段、15–21 字为 3 段。
+- 只有会变化的字段才选 `Poll` 或 `Push`，并设定合理周期；字符串未变化时不会发送
+  新的批次 CP 数据。
+- 面向玩家姓名等开放文本优先选完整字符包；项目子集模式必须把所有可能出现的
+  运行时字符补入 `ExtraGlyphs`，否则显示为 `?`。
+- `MaximumSequences` 是全局字形预算，不是单张纹理容量；生成器会按每 bank 64 个
+  sequence 自动分片。

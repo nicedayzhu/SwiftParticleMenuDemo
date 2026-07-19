@@ -109,6 +109,20 @@ For each page, the generator creates:
 
 The page-independent shell, total-page layer, highlights, and cursor are updated by content. Appending a page does not needlessly rewrite existing item resources whose content did not change; it adds the new page resources and updates the root, total-page layer, and the previous final page's Next state.
 
+The same generator also emits the separate dynamic-text demo namespace: one panel, ten reusable digit textures, forty slot/digit selector particles, and `dynamic_text_demo_root.vpcf`. These resources are not children of `menu_hud_root.vpcf`.
+
+The generator also emits the isolated `!patlas` validation resources: one PoC panel, one shared VTEX containing eleven `0–9 + blank` sequences, four glyph-slot particles, and `particle_ui_atlas_poc_root.vpcf`. They validate sequence-atlas behavior and are not part of either the normal menu or `!pspeed` session.
+
+The generator also invokes `generate_particle_text_assets.ps1`. Version 2
+developer `Rows` determine panel height and glyph capacity. It emits one baked
+panel, 64-sequence micro-banks (57 for the current 3630-glyph full pack), one
+reusable seven-slot live segment/bank VPCF per bank, a panel root, a whole-panel
+preview, and the runtime manifest. Each row is automatically split into one to
+three logical seven-glyph segments. Runtime text is batched by `(segment, bank)`:
+one stable live entity owns all slots for that pair and receives sequence and
+visibility CP updates. It does not create one entity per glyph. This namespace
+belongs to `!ptext`.
+
 `resources_src` is reproducible output. Do not directly edit its MKS, VTEX, or VPCF files for normal customization; the next generator run will replace those edits.
 
 ## Runtime VPCF Topology
@@ -134,6 +148,19 @@ Control-point contract:
 | CP34.z | Continuous cursor Y |
 
 Page items and page-status resources each contain one real texture frame. Page visibility comes from comparing CP17.z and producing a 0/1 alpha mask, not from changing texture frames or restarting particles. Changing pages updates only the root control point and creates no additional network entity.
+
+`dynamic_text_demo_root.vpcf` belongs to the independent `!pspeed` demo, not to the menu session. CP16.xyz select thousands/hundreds/tens, CP33.z selects ones, CP17.xy retain lifetime/alpha teardown semantics, and CP34.x carries the demo scale. Leading positions use the sentinel value `10`, which matches no `0..9` child and therefore renders transparent. Its standalone server session samples horizontal velocity every 100 ms and writes these control points only when the rounded integer changes.
+
+`particle_ui_atlas_poc_root.vpcf` uses the same four CP data components, but each slot owns only one particle. Its `C_OP_SetFloat` copies the selected CP component into output field 9, `PARTICLE_ATTRIBUTE_SEQUENCE_NUMBER`. The MKS compiles eleven single-frame sequences into one shared sheet; runtime changes update CPs every 750ms without creating another entity.
+
+`particle_text_runtime_root.vpcf` renders only the baked panel. The plugin maps
+Unicode scalars through `ParticleGlyphAtlas`, then uses one stable
+`particle_text_runtime_segment_live_bank_M.vpcf` batch per seven-character
+segment and actually used bank. Seven particles read CP16.xyz, CP17.z, CP33.z,
+and CP34.yz; CP33.xy carry the segment center, CP34.x carries scale, and CP17.xy
+retain teardown semantics. The per-segment/per-bank batch persists until panel
+close; blank or non-matching slots become radius zero, avoiding per-glyph entity
+churn.
 
 Overlay renderers must retain `m_bOnlyRenderInEffecsGameOverlay`, `m_flMinSize`, and `m_flMaxSize`. The generator validates these fields. Without the size fields, a valid networked particle can still render as an invisible zero-sized sprite while input and sounds continue to work.
 

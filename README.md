@@ -57,6 +57,11 @@ The chat hook also accepts `!pmenu`, `.pmenu`, `pmenu`, `!swift_particle_menu`, 
 | `swift_particle_menu_confirm` | Debug command that activates the current target |
 | `swift_particle_menu_close` | Closes the active menu |
 | `swift_particle_menu_test` / `swift_particle_menu_overlay_test` | Particle and overlay-position tests |
+| `!patlas` / `patlas` | Isolated sequence-atlas PoC that cycles digit and blank sequences from one VTEX at runtime |
+| `patlas_layout [x y scale\|reload]` | Inspect, live-tune, or reload the atlas PoC placement and scale |
+| `!ptext` / `ptext` | Open the independent configurable information panel |
+| `ptext_set <rowId> <text>` / `ptext_auto [rowId]` | Override one existing row, or resume one/all configured data providers |
+| `ptext_layout [x y scale\|reload]` | Inspect, live-tune, or reload Particle Text placement and scale |
 
 ## Configuration Layers
 
@@ -68,6 +73,7 @@ Keep these responsibilities separate:
 | Advanced baked appearance and generated pages | `menu_config.json` | Advanced path; regenerate and deploy resources |
 | Menu position/scale, cursor sensitivity, W/S, and network thresholds | SwiftlyS2 plugin `config.jsonc` | Hot-reloaded; some layout values require closing and reopening the menu |
 | What an item actually does | `HandleMenuAction` in `src/MenuActions.cs` | Rebuild and redeploy the plugin |
+| Dynamic Particle Text panel/character pack | `particle_text_ui.json` | Regenerate, compile, and deploy resources; the generated manifest ships with the plugin |
 | New particle behavior or renderer structure | `tools/templates` and the generator | Regenerate, compile, and deploy resources |
 
 Do not manually edit generated MKS, VTEX, or VPCF files under `resources_src` for ordinary item, page, text, or style changes. They are reproducible outputs, and no particle-template edit is required for those changes.
@@ -122,12 +128,54 @@ Cursor feel is primarily controlled by:
 
 Sensitivity, range, input, and network values apply to open menus on the next tick. HUD layout and World values are captured as a session snapshot; close the menu and enter `!pmenu` again after changing them.
 
+## Standalone Dynamic Text Demo
+
+Enter `!pspeed` to open a separate owner-only overlay that displays the player's live horizontal speed. Enter `!pspeed` again, or press `R`/`Esc`, to close it.
+
+This demo is intentionally independent from `!pmenu`: it has its own command, session dictionary, particle root, generated panel/digit assets, tick/update path, transmit filtering, and cleanup lifecycle in `src/DynamicTextDemo.cs`. The normal menu does not create or update any speed entity.
+
+The server samples every 100 ms, rounds the value to `0–9999`, and updates four control-point components only when the displayed integer changes. The fixed VPCF tree contains four digit positions × ten reusable digit selectors; a value update does not create a new entity. See [Standalone Dynamic Text Demo](docs/dynamic-text-demo.md).
+
+The information panel has no mouse, hover, or selection behavior. Its independent `dynamic_text_demo.json` controls screen position, scale, sampling interval, and maximum value. Use `pspeed_layout <x> <y> <scale>` to tune an open panel live, or `pspeed_layout reload` after editing the file.
+
+## Sequence-atlas proof of concept
+
+Enter `!patlas` to open the isolated atlas PoC. It cycles every 750ms through `0123`, `1234`, …, `9012`, and one all-blank step without respawning its particle entity.
+
+The PoC uses one shared digit VTEX and four glyph slots. Each slot copies a CP component into `PARTICLE_ATTRIBUTE_SEQUENCE_NUMBER` (attribute 9) through `C_OP_SetFloat`, reducing the resource topology from the current speed demo's 41 particle systems to 5. See [Particle sequence-atlas proof of concept](docs/particle-atlas-poc.md) for exact pass/fail criteria.
+
+The standalone `particle_atlas_poc.json` controls placement and scale. Its centered defaults are `X=0`, `Y=0`, and `Scale=0.45`. Run `patlas_layout <x> <y> <scale>` while the panel is open for live tuning, or edit the JSON and run `patlas_layout reload`. It neither reads nor modifies `dynamic_text_demo.json`.
+
+## Reusable Particle Text Runtime
+
+Enter `!ptext` to open the independent configurable information panel. Its
+developer-defined `Rows` may be added, removed, or reordered; speed, name, level,
+and SteamID are only examples. `ptext_set <rowId> <text>` overrides one existing
+row and `ptext_auto [rowId]` resumes one or all configured data providers.
+
+The generator derives panel height and row layout. Each internal text root exposes
+seven glyph slots; a row may request 1–21 Unicode glyphs and is automatically split
+into one to three roots. Runtime updates mutate their existing control points
+without respawning. See [Particle Text Runtime](docs/particle-text-runtime.md).
+
+The default full character pack turns the sibling `All-Chinese-Character-Set`
+corpus into 57 automatically sharded 64-sequence glyph banks covering 3500 common
+Chinese characters plus English, digits, punctuation, and common symbols. Runtime
+updates are stable per-segment/per-bank batches, not per-glyph entities. Developers
+only list rare supplemental glyphs; plugin code still passes ordinary strings.
+
 ## Customizing the Menu
+
+For content-first authoring, run or double-click `menu-studio.cmd`. The local visual designer covers both interactive `!pmenu` screens and non-interactive `!ptext` information panels, with live previews, automatic pagination/glyph collection, safe theme presets, validation, one-click project generation, and C# handler stubs. See [Swift Particle Menu Studio](docs/menu-studio.md).
 
 Start with these documents:
 
+- [Swift Particle Menu Studio](docs/menu-studio.md): visually design interactive menus and dynamic information panels without editing layout, PNG, VTEX, or VPCF files.
 - [Menu Customization Guide](docs/menu-customization-guide.md): change content/style, add pages, implement actions, tune the cursor, and deploy.
 - [Offline Menu Preview](docs/menu-preview.md): inspect the generated menu, pagination, hover, cursor, and contrast without starting CS2.
+- [Standalone Dynamic Text Demo](docs/dynamic-text-demo.md): validate rate-limited runtime numeric content without coupling it to the normal menu.
+- [Particle sequence-atlas proof of concept](docs/particle-atlas-poc.md): validate live sequence selection using one shared atlas and four glyph slots.
+- [Particle Text Runtime](docs/particle-text-runtime.md): configure the full common character pack, use the runtime encoder, and add rare supplemental glyphs when needed.
 - [Workshop Deployment](docs/workshop-deployment.md): publish resources through CS2 Workshop Tools and distribute them with SwiftlyS2 AddonsManager without a menu-specific `gameinfo.gi` edit.
 - [Menu Resource Generator](docs/menu-resource-generator.md): PNG, MKS, VTEX, and VPCF generation rules and runtime topology.
 - [Source 2 Template Reference](tools/templates/README.md): needed only when adding particle behavior.
@@ -135,10 +183,10 @@ Start with these documents:
 The fastest development flow is:
 
 ```powershell
-# 1. Edit menu_definition.json: normally only title and options
-# 2. Generate pages/resources, an action-case stub, and open the preview
-pwsh -NoProfile -ExecutionPolicy Bypass -File .\tools\build_menu.ps1
-# 3. Implement cases in src/MenuActions.cs
+# 1. Open Menu Studio and edit content visually
+.\menu-studio.cmd
+# 2. Click Generate project in the browser
+# 3. Implement the generated interactive/dynamic-text stubs
 # 4. Publish/compile without installing a local override VPK or gameinfo.gi entry
 pwsh -NoProfile -ExecutionPolicy Bypass -File .\build_and_deploy.ps1 -SkipLocalVpk -SkipGameInfo -SkipServerVpk -SkipServerGameInfo
 # 5. Publish the addon with CS2 Workshop Manager and add its ID to AddonsManager
@@ -229,6 +277,10 @@ Restart the dedicated server/client after changing a local override VPK or its `
 ## Current Boundaries
 
 - This is not real Panorama UI. There is no DOM or client-side layout engine; a server-side virtual cursor drives a particle.
+- The Particle Text runtime supports up to eight developer rows, 21 Unicode glyphs
+  per row, and a build-time project-specific atlas. Arbitrary unbounded strings,
+  runtime-generated textures, paragraphs, and automatic wrapping remain outside
+  the Particle approach.
 - The runtime particle topology remains fixed at six slots per page, but `build_menu.ps1` hides this constraint by paginating and adding disabled transparent padding automatically.
 - Runtime actions use stable item IDs and dispatch through `src/MenuActions.cs`. String options receive derived IDs; use an explicit object `id` when a visible title may be renamed.
 - The current resource namespace represents one custom menu. A named config can replace that menu, but multiple independently addressable menus require separate resource namespaces, particle constants, precache entries, and command routing.

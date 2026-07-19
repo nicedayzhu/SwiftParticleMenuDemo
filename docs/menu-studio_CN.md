@@ -1,0 +1,140 @@
+# Swift Particle Menu Studio
+
+## 它解决什么问题
+
+Menu Studio 是项目的统一可视化设计入口，覆盖两类已经验证的 Particle UI：
+
+- **交互菜单**：鼠标瞄准、hover、高亮、选择、分页和关闭。
+- **信息面板**：显示速度、名称、等级、SteamID 或自定义短文字，不需要鼠标。
+
+开发者只编辑界面内容、操作 ID、动态字段类型和少量主题选择。以下内容由工具和现有生成器负责：
+
+- 菜单布局、六项分页和禁用补位；
+- 面板、行、按钮、高亮和 cursor 的 PNG；
+- MKS、VTEX、VPCF 及粒子层级；
+- 中文、英文、数字和符号的动态字形收集；
+- sequence 数量、七槽长度和 Handle ID 校验；
+- `menu_definition.json`、`particle_text_ui.json` 和运行时 manifest；
+- 交互 action 与动态文字的 C# handle stub。
+
+它不会生成业务逻辑。开发者仍然在插件端决定点击某个 action 后做什么，以及速度、等级、名称等数据从哪里读取。
+
+## 启动
+
+在项目根目录双击：
+
+```text
+menu-studio.cmd
+```
+
+或执行：
+
+```powershell
+.\menu-studio.cmd
+```
+
+设计器只监听本机 `127.0.0.1:41737`，不依赖 npm 安装或外部网络。再次启动会复用已经运行的本地服务。
+
+## 交互菜单工作流
+
+1. 选择“交互菜单”。
+2. 修改菜单标题、顶部标签、底部品牌和操作提示。
+3. 增加、删除或排序 action。
+4. 为每个 action 填写显示标题、副标题和稳定的 Handle ID。
+5. 在中央 Live Preview 中测试 hover、点击和分页。这里直接组合生成器产出的
+   `menu_shell`、item、highlight、分页、导航和 cursor PNG 图层，不使用 CSS 仿真菜单。
+6. 点击“生成工程”。
+7. 打开生成的 `MenuActions.generated.cs.txt`，把需要的 case 放入 `src/MenuActions.cs`。
+
+每页固定六项，但开发者不需要处理分页。工具根据 action 数量自动计算页面并生成透明补位。
+
+## 信息面板工作流
+
+1. 选择“信息面板”。
+2. 填写固定标题、说明和底部文案；这些内容烘焙进面板，不占动态图集。
+3. “动态文字字符包”默认选择“完整中英文常用字符包”。它包含 3500 常用汉字、
+   大小写英文、数字、中英文标点和常用符号。
+4. 在右侧自由新增、删除和排序信息行；默认的速度、名称、等级和 SteamID 只是示例。
+5. 每行分别配置固定标签、标签字号/对齐、稳定字段 ID、插件数据来源、预览内容、
+   数据类型、最大字符数、内容对齐和刷新周期。
+6. 只有生僻字或特殊符号不在完整包中时，才填写“字符包外的补充字符（可选）”。
+7. 观察预计字形数、行数和自动文字段数量。完整包通常为约 `3630/4096`；每个内部
+   段支持 7 字，一行可按最大
+   字符数自动拆成 1–3 段。
+8. 点击“生成工程”，然后实现 `ParticleTextBinding.generated.cs.txt` 中
+   `Source=custom` 行的 TODO 数据读取。
+
+“预览内容”用于 Live Preview；固定值会直接使用它，自定义插件没有返回内容时也
+会用它作为默认值。“字符包外的补充字符”只处理完整包没有覆盖的例外，未收录字符
+显示为 `?`。
+
+面板高度随开发者行数自动变化。预览内容中的 Unicode 字符会自动收集；数字类型也
+会自动加入数字、负号或小数点。未知字符仍按 Particle Text Runtime 的 fallback
+规则显示为 `?`。
+
+## 保存和生成
+
+“保存设计”只更新统一项目文件：
+
+```text
+menu_studio_project.json
+```
+
+“生成工程”会：
+
+1. 校验项目模型；
+2. 输出 `menu_definition.json`；
+3. 输出 `particle_text_ui.json`；
+4. 调用现有 `tools/build_menu.ps1 -NoOpen`；
+5. 生成 PNG/MKS/VTEX/VPCF 源、manifest 和离线菜单预览；
+6. 生成两个 C# stub：
+   - `build/menu-authoring/MenuActions.generated.cs.txt`
+   - `build/menu-authoring/ParticleTextBinding.generated.cs.txt`
+
+设计器底部会显示完整构建输出和三个可直接打开的结果链接。
+
+PNG、MKS、VTEX 和 VPCF 都是 Source 2 **源资源**。它们会随“生成工程”一起更新；
+游戏实际加载的 `*_c` 编译资源仍由 `tools/build_source2_assets.ps1` 调用
+ResourceCompiler 生成并部署。Studio 底部会明确显示这两个阶段。
+
+交互菜单或信息面板内容变化后，Live Preview 会短暂防抖并自动调用同一套
+`build_menu.ps1 -NoOpen` 生成链路。在新图层完成前，画布明确显示“正在刷新”，
+不会用 HTML/CSS 文案冒充最终资源。完成后通过 cache-busting 重新加载真实 PNG，
+因此交互预览使用真实 PNG 图层，信息面板直接显示生成器输出的整张最终预览。
+
+## 主题和样式
+
+当前提供四个安全预设：
+
+- Carbon Gold
+- Midnight Blue
+- Signal Red
+- Emerald
+
+预设直接控制实际生成资源使用的主色/面板色；Live Preview 加载生成结果。
+开发者无需编辑颜色值、PNG 或粒子模板。
+
+## 当前边界
+
+- v1 直接管理当前项目的一套 `!pmenu` 和一套 `!ptext` 资源命名空间。
+- 同时部署多套完全独立的交互菜单仍需要生成多个资源命名空间、命令路由和会话字典；这适合作为下一阶段的“多界面项目”功能。
+- 信息面板最多 8 个开发者行；每行最多 21 个 Unicode 字形并自动拆成 1–3 个
+  七槽文字段。它不提供段落、自动换行或任意运行时字体。
+- 每个字形 bank 固定 64 个 sequence。当前 3630 字形的完整字符包会自动拆为
+  57 个 bank（全局预算最多 4096 字形），插件调用方不需要处理 bank；运行时按
+  “文字段 + bank”批处理，只更新控制点而不为每个字形创建实体。
+- 字形、字体或固定面板变化后仍需编译并部署 Source 2 `*_c` 资源。
+- 交互菜单中央 Live Preview 和独立预览都使用真实生成 PNG layer；二者不是游戏
+  ResourceCompiler 的像素级渲染器，但资源内容、层级位置和鼠标命中模型一致。
+
+## 工具实现
+
+工具本身没有第三方前端依赖：
+
+- `tools/menu_designer/index.html`
+- `tools/menu_designer/studio.js`
+- `tools/menu_designer/studio.css`
+- `tools/menu_designer/server.mjs`
+- `tools/menu_designer/designer-core.mjs`
+
+本地服务只允许写入项目固定的 authoring 输出文件，构建命令也固定为现有 `build_menu.ps1`，不会执行浏览器传入的任意命令或路径。

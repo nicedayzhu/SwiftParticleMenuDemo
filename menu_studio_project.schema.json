@@ -1,0 +1,134 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "Swift Particle Menu Studio Project",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["version", "projectName", "interactive", "information"],
+  "properties": {
+    "$schema": { "type": "string" },
+    "version": { "const": 1 },
+    "projectName": { "type": "string", "minLength": 1 },
+    "activeView": { "enum": ["interactive", "information"] },
+    "interactive": {
+      "type": "object",
+      "required": ["title", "theme", "options"],
+      "properties": {
+        "active": { "type": "boolean" },
+        "command": { "const": "pmenu" },
+        "title": { "type": "string", "minLength": 1 },
+        "eyebrow": { "type": "string" },
+        "footer": { "type": "string" },
+        "hint": { "type": "string" },
+        "closeGlyph": { "type": "string" },
+        "theme": { "$ref": "#/definitions/theme" },
+        "options": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 384,
+          "items": { "$ref": "#/definitions/option" }
+        }
+      }
+    },
+    "information": {
+      "type": "object",
+      "required": ["title", "theme", "rows"],
+      "properties": {
+        "active": { "type": "boolean" },
+        "command": { "const": "ptext" },
+        "title": { "type": "string", "minLength": 1 },
+        "subtitle": { "type": "string" },
+        "footer": { "type": "string" },
+        "theme": { "$ref": "#/definitions/theme" },
+        "fontFamily": { "type": "string", "minLength": 1 },
+        "characterSetPreset": {
+          "enum": ["full-common", "latin-symbols", "project-subset"]
+        },
+        "rows": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 8,
+          "items": { "$ref": "#/definitions/informationRow" }
+        },
+        "coverageFile": { "type": "string" }
+      }
+    }
+  },
+  "definitions": {
+    "theme": {
+      "enum": ["carbon-gold", "midnight-blue", "signal-red", "emerald"]
+    },
+    "option": {
+      "type": "object",
+      "required": ["id", "title"],
+      "properties": {
+        "id": {
+          "type": "string",
+          "pattern": "^[A-Za-z][A-Za-z0-9._-]*$"
+        },
+        "title": { "type": "string", "minLength": 1 },
+        "subtitle": { "type": "string" },
+        "accent": {
+          "oneOf": [
+            { "const": "" },
+            { "type": "string", "pattern": "^#[0-9A-Fa-f]{6}$" }
+          ]
+        }
+      }
+    },
+    "informationRow": {
+      "type": "object",
+      "required": [
+        "id",
+        "label",
+        "source",
+        "dataKind",
+        "sample",
+        "labelFontSize",
+        "labelAlignment",
+        "maxCharacters",
+        "alignment",
+        "refreshMode",
+        "updateIntervalMs"
+      ],
+      "properties": {
+        "id": {
+          "type": "string",
+          "pattern": "^[A-Za-z][A-Za-z0-9._-]*$"
+        },
+        "label": { "type": "string", "minLength": 1 },
+        "source": {
+          "enum": [
+            "player_speed",
+            "player_name",
+            "steamid64",
+            "literal",
+            "custom"
+          ]
+        },
+        "dataKind": {
+          "enum": ["integer", "decimal", "steamid64", "text"]
+        },
+        "sample": { "type": "string" },
+        "labelFontSize": {
+          "type": "integer",
+          "minimum": 14,
+          "maximum": 36
+        },
+        "labelAlignment": { "enum": ["Left", "Center", "Right"] },
+        "maxCharacters": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 21
+        },
+        "alignment": { "enum": ["Left", "Center", "Right"] },
+        "extraGlyphs": { "type": "string" },
+        "refreshMode": { "enum": ["Once", "Poll", "Push"] },
+        "updateIntervalMs": {
+          "type": "integer",
+          "minimum": 50,
+          "maximum": 60000
+        }
+      }
+    }
+  }
+}

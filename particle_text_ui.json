@@ -1,0 +1,91 @@
+{
+  "Version": 2,
+  "ResourceName": "particle_text_runtime",
+  "FontFamily": "Microsoft YaHei UI",
+  "FrameSize": 64,
+  "FontSize": 39,
+  "Glyphs": "0123456789-PlayerA示例",
+  "GlyphCorpusFiles": [
+    "../All-Chinese-Character-Set/source/symbols.txt",
+    "../All-Chinese-Character-Set/source/3500.txt"
+  ],
+  "CharacterSetPreset": "full-common",
+  "BlankGlyph": " ",
+  "FallbackGlyph": "?",
+  "MaximumSequences": 4096,
+  "SlotCount": 7,
+  "CoverageFile": "../All-Chinese-Character-Set/source/3500.txt",
+  "Layout": {
+    "X": 0,
+    "Y": 0,
+    "Scale": 0.45
+  },
+  "Panel": {
+    "Title": "PLAYER INFORMATION",
+    "Subtitle": "LIVE PLAYER DATA",
+    "Footer": "PARTICLE HUD · SERVER CONTROLLED",
+    "StylePreset": "midnight-blue"
+  },
+  "Rows": [
+    {
+      "Id": "speed",
+      "Label": "速度",
+      "Source": "player_speed",
+      "DataKind": "integer",
+      "Sample": "250",
+      "LabelFontSize": 24,
+      "LabelAlignment": "Left",
+      "MaxCharacters": 4,
+      "SegmentCount": 1,
+      "Alignment": "Right",
+      "ExtraGlyphs": "",
+      "RefreshMode": "Poll",
+      "UpdateIntervalMs": 250
+    },
+    {
+      "Id": "player_name",
+      "Label": "玩家名称",
+      "Source": "player_name",
+      "DataKind": "text",
+      "Sample": "PlayerA",
+      "LabelFontSize": 24,
+      "LabelAlignment": "Left",
+      "MaxCharacters": 14,
+      "SegmentCount": 2,
+      "Alignment": "Right",
+      "ExtraGlyphs": "",
+      "RefreshMode": "Once",
+      "UpdateIntervalMs": 996
+    },
+    {
+      "Id": "level",
+      "Label": "等级",
+      "Source": "custom",
+      "DataKind": "integer",
+      "Sample": "45",
+      "LabelFontSize": 24,
+      "LabelAlignment": "Left",
+      "MaxCharacters": 4,
+      "SegmentCount": 1,
+      "Alignment": "Right",
+      "ExtraGlyphs": "",
+      "RefreshMode": "Push",
+      "UpdateIntervalMs": 1000
+    },
+    {
+      "Id": "custom_4",
+      "Label": "自定义信息 4",
+      "Source": "custom",
+      "DataKind": "text",
+      "Sample": "示例",
+      "LabelFontSize": 24,
+      "LabelAlignment": "Left",
+      "MaxCharacters": 7,
+      "SegmentCount": 1,
+      "Alignment": "Right",
+      "ExtraGlyphs": "",
+      "RefreshMode": "Push",
+      "UpdateIntervalMs": 1000
+    }
+  ]
+}

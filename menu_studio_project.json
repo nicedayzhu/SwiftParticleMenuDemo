@@ -1,0 +1,159 @@
+{
+  "$schema": "./menu_studio_project.schema.json",
+  "version": 1,
+  "projectName": "Swift Particle UI",
+  "activeView": "information",
+  "interactive": {
+    "active": true,
+    "command": "pmenu",
+    "title": "Swift Particle Menu",
+    "eyebrow": "SERVER MENU",
+    "footer": "SWIFT MENU",
+    "hint": "MOUSE AIM   E SELECT   R / ESC CLOSE",
+    "closeGlyph": "X",
+    "theme": "carbon-gold",
+    "options": [
+      {
+        "id": "inventory",
+        "title": "Inventory",
+        "subtitle": "Browse player items",
+        "accent": ""
+      },
+      {
+        "id": "loadout",
+        "title": "Loadout",
+        "subtitle": "Equip saved presets",
+        "accent": ""
+      },
+      {
+        "id": "market",
+        "title": "Market",
+        "subtitle": "Open trade actions",
+        "accent": ""
+      },
+      {
+        "id": "craft",
+        "title": "Craft",
+        "subtitle": "Combine materials",
+        "accent": ""
+      },
+      {
+        "id": "settings",
+        "title": "Settings",
+        "subtitle": "Tune menu options",
+        "accent": ""
+      },
+      {
+        "id": "help",
+        "title": "Help",
+        "subtitle": "View menu guidance",
+        "accent": ""
+      },
+      {
+        "id": "profile",
+        "title": "Profile",
+        "subtitle": "View player profile",
+        "accent": ""
+      },
+      {
+        "id": "collection",
+        "title": "Collection",
+        "subtitle": "Browse saved collection",
+        "accent": ""
+      },
+      {
+        "id": "favorites",
+        "title": "Favorites",
+        "subtitle": "Open favorite items",
+        "accent": ""
+      },
+      {
+        "id": "trade_offers",
+        "title": "Trade Offers",
+        "subtitle": "Review active offers",
+        "accent": ""
+      },
+      {
+        "id": "history",
+        "title": "History",
+        "subtitle": "View recent activity",
+        "accent": ""
+      },
+      {
+        "id": "about",
+        "title": "About",
+        "subtitle": "Plugin information",
+        "accent": ""
+      }
+    ]
+  },
+  "information": {
+    "active": true,
+    "command": "ptext",
+    "title": "PLAYER INFORMATION",
+    "subtitle": "LIVE PLAYER DATA",
+    "footer": "PARTICLE HUD · SERVER CONTROLLED",
+    "theme": "midnight-blue",
+    "fontFamily": "Microsoft YaHei UI",
+    "characterSetPreset": "full-common",
+    "rows": [
+      {
+        "id": "speed",
+        "label": "速度",
+        "source": "player_speed",
+        "dataKind": "integer",
+        "sample": "250",
+      "labelFontSize": 24,
+        "labelAlignment": "Left",
+        "maxCharacters": 4,
+        "alignment": "Right",
+        "extraGlyphs": "",
+        "refreshMode": "Poll",
+        "updateIntervalMs": 250
+      },
+      {
+        "id": "player_name",
+        "label": "玩家名称",
+        "source": "player_name",
+        "dataKind": "text",
+        "sample": "PlayerA",
+      "labelFontSize": 24,
+        "labelAlignment": "Left",
+        "maxCharacters": 14,
+        "alignment": "Right",
+        "extraGlyphs": "",
+        "refreshMode": "Once",
+        "updateIntervalMs": 996
+      },
+      {
+        "id": "level",
+        "label": "等级",
+        "source": "custom",
+        "dataKind": "integer",
+        "sample": "45",
+      "labelFontSize": 24,
+        "labelAlignment": "Left",
+        "maxCharacters": 4,
+        "alignment": "Right",
+        "extraGlyphs": "",
+        "refreshMode": "Push",
+        "updateIntervalMs": 1000
+      },
+      {
+        "id": "custom_4",
+        "label": "自定义信息 4",
+        "source": "custom",
+        "dataKind": "text",
+        "sample": "示例",
+      "labelFontSize": 24,
+        "labelAlignment": "Left",
+        "maxCharacters": 7,
+        "alignment": "Right",
+        "extraGlyphs": "",
+        "refreshMode": "Push",
+        "updateIntervalMs": 1000
+      }
+    ],
+    "coverageFile": "../All-Chinese-Character-Set/source/3500.txt"
+  }
+}

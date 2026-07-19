@@ -198,8 +198,33 @@ $obsoleteCompiledOutputs = @(
     (Join-Path $gameParticleDir "menu_header.vpcf_c"),
     (Join-Path $gameParticleDir "menu_panel.vpcf_c"),
     (Join-Path $gameParticleDir "menu_item_1_overlay_test.vpcf_c"),
-    (Join-Path $gameParticleDir "menu_item_1_overlay_lifetime_test.vpcf_c")
+    (Join-Path $gameParticleDir "menu_item_1_overlay_lifetime_test.vpcf_c"),
+    (Join-Path $gameMaterialDir "particle_text_runtime_glyphs.vtex_c"),
+    (Join-Path $gameMaterialDir "particle_text_runtime_anchor.vtex_c"),
+    (Join-Path $gameParticleDir "particle_text_runtime_text_root.vpcf_c")
 )
+for ($legacyParticleTextSlot = 1; $legacyParticleTextSlot -le 7; $legacyParticleTextSlot++) {
+    $obsoleteCompiledOutputs += Join-Path $gameParticleDir (
+        "particle_text_runtime_slot_{0}.vpcf_c" -f $legacyParticleTextSlot)
+    for ($legacyParticleTextBank = 1; $legacyParticleTextBank -le 5; $legacyParticleTextBank++) {
+        $obsoleteCompiledOutputs += Join-Path $gameParticleDir (
+            "particle_text_runtime_slot_{0}_bank_{1}.vpcf_c" -f
+            $legacyParticleTextSlot,
+            $legacyParticleTextBank)
+    }
+}
+for ($retiredDigit = 0; $retiredDigit -le 9; $retiredDigit++) {
+    $obsoleteCompiledOutputs += Join-Path $gameMaterialDir (
+        "menu_speed_digit_{0}.vtex_c" -f $retiredDigit)
+}
+$obsoleteCompiledOutputs += Join-Path $gameMaterialDir "menu_speed_label.vtex_c"
+$obsoleteCompiledOutputs += Join-Path $gameParticleDir "menu_speed_root.vpcf_c"
+for ($retiredSlot = 1; $retiredSlot -le 4; $retiredSlot++) {
+    for ($retiredDigit = 0; $retiredDigit -le 9; $retiredDigit++) {
+        $obsoleteCompiledOutputs += Join-Path $gameParticleDir (
+            "menu_speed_slot_{0}_digit_{1}.vpcf_c" -f $retiredSlot, $retiredDigit)
+    }
+}
 for ($legacyPanelIndex = 1; $legacyPanelIndex -le 6; $legacyPanelIndex++) {
     $obsoleteCompiledOutputs += Join-Path $gameParticleDir ("menu_panel_{0}.vpcf_c" -f $legacyPanelIndex)
 }

@@ -14,7 +14,7 @@
     "panelLeftAccentWidth": 5,
     "rowBackgroundAlpha": 30,
     "rowBackgroundColor": "#F1EEE7",
-    "backgroundTextureOpacity": 0.0,
+    "backgroundTextureOpacity": 0,
     "backgroundTextureTileSize": 576,
     "backgroundTextureTint": "#D6D0C4"
   },

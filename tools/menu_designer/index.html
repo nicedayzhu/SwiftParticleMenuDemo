@@ -1,0 +1,107 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Swift Particle Menu Studio</title>
+  <link rel="stylesheet" href="./studio.css">
+</head>
+<body>
+  <div class="studio-shell">
+    <header class="studio-header">
+      <div class="brand">
+        <span class="brand-mark" aria-hidden="true">S</span>
+        <div>
+          <p class="kicker">SWIFT PARTICLE UI</p>
+          <h1>Menu Studio</h1>
+        </div>
+      </div>
+      <div class="header-actions">
+        <label class="button button-ghost" for="project-import">导入项目</label>
+        <input id="project-import" type="file" accept="application/json" hidden>
+        <button class="button button-ghost" id="export-project" type="button">导出项目</button>
+        <button class="button button-secondary" id="save-project" type="button">保存设计</button>
+        <button class="button button-primary" id="generate-project" type="button">生成工程</button>
+      </div>
+    </header>
+
+    <nav class="view-switcher" aria-label="界面类型">
+      <button class="view-tab" id="interactive-tab" type="button" data-view="interactive">
+        <span class="view-icon" aria-hidden="true">↗</span>
+        <span><strong>交互菜单</strong><small>鼠标瞄准、选择、分页</small></span>
+      </button>
+      <button class="view-tab" id="information-tab" type="button" data-view="information">
+        <span class="view-icon" aria-hidden="true">i</span>
+        <span><strong>信息面板</strong><small>实时文字、无需鼠标</small></span>
+      </button>
+      <div class="project-summary" id="project-summary" aria-live="polite"></div>
+    </nav>
+
+    <main class="studio-workspace">
+      <aside class="inspector inspector-left" aria-labelledby="properties-title">
+        <div class="panel-heading">
+          <p class="kicker">CONTENT</p>
+          <h2 id="properties-title">界面内容</h2>
+        </div>
+        <div id="properties-panel"></div>
+      </aside>
+
+      <section class="canvas-column" aria-labelledby="canvas-title">
+        <div class="canvas-toolbar">
+          <div>
+            <p class="kicker">LIVE PREVIEW</p>
+            <h2 id="canvas-title">游戏内效果</h2>
+          </div>
+          <div class="canvas-status" id="canvas-status"></div>
+        </div>
+        <div class="game-canvas">
+          <div class="scene-light" aria-hidden="true"></div>
+          <div class="scene-building scene-building-left" aria-hidden="true"></div>
+          <div class="scene-building scene-building-right" aria-hidden="true"></div>
+          <div class="scene-road" aria-hidden="true"></div>
+          <div class="crosshair" aria-hidden="true"></div>
+          <div class="particle-preview" id="particle-preview"></div>
+        </div>
+        <div class="preview-caption" id="preview-caption" aria-live="polite"></div>
+      </section>
+
+      <aside class="inspector inspector-right" aria-labelledby="content-title">
+        <div class="panel-heading panel-heading-row">
+          <div>
+            <p class="kicker">STRUCTURE</p>
+            <h2 id="content-title">内容结构</h2>
+          </div>
+          <button class="icon-button" id="add-content" type="button" aria-label="增加内容">＋</button>
+        </div>
+        <div id="content-panel"></div>
+      </aside>
+    </main>
+
+    <footer class="build-drawer">
+      <div class="build-state">
+        <span class="state-dot" id="state-dot" aria-hidden="true"></span>
+        <div>
+          <strong id="build-title">设计器已就绪</strong>
+          <p id="build-message">修改内容后保存，确认效果后生成工程。</p>
+        </div>
+      </div>
+      <div class="generated-links" id="generated-links" hidden>
+        <a href="/project/build/menu-preview/index.html" target="_blank" rel="noreferrer">打开独立真实图层预览</a>
+        <a href="/project/build/menu-authoring/MenuActions.generated.cs.txt" target="_blank" rel="noreferrer">交互 handle stub</a>
+        <a href="/project/build/menu-authoring/ParticleTextBinding.generated.cs.txt" target="_blank" rel="noreferrer">动态文字 stub</a>
+      </div>
+      <div class="asset-pipeline" aria-label="资源生成阶段">
+        <span><strong>生成工程</strong> PNG · MKS · VTEX · VPCF 源</span>
+        <span aria-hidden="true">→</span>
+        <span><strong>部署编译</strong> ResourceCompiler · <code>*_c</code></span>
+      </div>
+      <details class="build-output" id="build-output">
+        <summary>构建输出</summary>
+        <pre id="build-log">尚未运行生成器。</pre>
+      </details>
+    </footer>
+  </div>
+  <script src="/project/tools/menu_preview/preview_model.js"></script>
+  <script type="module" src="./studio.js"></script>
+</body>
+</html>

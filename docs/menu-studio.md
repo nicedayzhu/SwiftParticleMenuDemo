@@ -1,0 +1,87 @@
+# Swift Particle Menu Studio
+
+Menu Studio is the unified visual authoring surface for the project's two validated Particle UI types:
+
+- interactive menus with hover, selection, pagination, and close behavior;
+- non-interactive information panels with live short text.
+
+Developers edit content, stable action IDs, dynamic data type, samples, and a theme preset. The tool owns layout, paging, glyph collection, PNG layers, Source 2 resource sources, manifests, validation, and C# handler stubs.
+
+## Start
+
+Run or double-click from the project root:
+
+```text
+menu-studio.cmd
+```
+
+The dependency-free local service listens only on `127.0.0.1:41737`.
+
+## Interactive menu
+
+Edit the fixed labels and action list, reorder actions, and test hover/click/paging in the central preview. The interactive Live Preview composes the actual generated shell, item, highlight, pagination, navigation, and cursor PNG layers; it does not draw a CSS approximation. Selecting **Generate project** writes `menu_definition.json`, invokes the existing authoring pipeline, and produces:
+
+```text
+build/menu-authoring/MenuActions.generated.cs.txt
+```
+
+Pagination and transparent padding remain automatic at six items per page.
+
+## Information panel
+
+Add, remove, and reorder developer-defined rows. Each row owns a baked label,
+stable ID, source, sample/fallback, data type, maximum length, alignment, glyph
+subset, label font size/alignment, and update interval. The default
+speed/name/level/SteamID rows are only
+examples. Panel height changes with row count, and a row requesting 8–21 glyphs
+is automatically split into two or three internal seven-glyph segments.
+
+The default **Full common Chinese/English pack** contains 3500 common Chinese
+characters, uppercase/lowercase English, digits, Chinese/English punctuation,
+and common symbols. Samples and data presets contribute their Unicode glyphs
+automatically. Use **Supplemental characters outside the pack** only for rare
+characters or project-specific symbols. Generating writes `particle_text_ui.json` and:
+
+```text
+build/menu-authoring/ParticleTextBinding.generated.cs.txt
+```
+
+The generated TODO covers only rows whose source is `custom`. Built-in speed,
+player-name, SteamID64, and literal providers are already wired. The central
+preview loads the generated whole-panel PNG rather than a CSS approximation.
+Studio calls `Sample` **Preview content** and calls `ExtraGlyphs`
+**Supplemental characters outside the pack**. Unlisted runtime characters
+render as `?`.
+
+## Outputs
+
+**Save design** updates `menu_studio_project.json`. **Generate project** validates and exports both authoring formats, runs `tools/build_menu.ps1 -NoOpen`, and exposes links to:
+
+- the exact generated-layer menu preview;
+- the interactive action stub;
+- the dynamic text binding stub.
+
+Edits to either UI type trigger a debounced run of that same generator. While
+new layers are building, the canvas explicitly reports that it is showing the
+previous generated set. When the build completes, cache-busted PNG URLs replace it
+automatically. The central and standalone previews therefore share both source
+assets and the same 1024×1024 hit-test model.
+
+**Generate project** writes Source 2 source assets: PNG, MKS, VTEX, and VPCF.
+Game-loadable `*_c` files remain a separate deployment step performed by
+`tools/build_source2_assets.ps1` through ResourceCompiler. The Studio footer shows
+this boundary explicitly.
+
+Four safe presets—Carbon Gold, Midnight Blue, Signal Red, and Emerald—control the
+actual generated resource colors, which are then loaded by Live Preview.
+
+## Current boundary
+
+v1 manages the current single `!pmenu` namespace and single `!ptext` namespace. Concurrently deployed, independently named menu families still require multiple generated resource namespaces and runtime routing; that is the logical next phase for a multi-screen project model.
+
+An information panel currently supports up to eight developer rows and 21 Unicode
+glyphs per row. It does not provide paragraph flow, automatic wrapping, or an
+unbounded runtime font. Studio packs a glyph bank at 64 sequences; the
+3630-glyph full preset therefore emits 57 banks. Runtime text is batched by
+segment and bank, so normal updates change control points rather than creating a
+server entity for every glyph.

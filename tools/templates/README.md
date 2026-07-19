@@ -12,7 +12,11 @@ Normal title, option, style, and page changes do not require edits in this direc
 - `materials/sequence_single.mks.tmpl`: standard single-frame sequence.
 - `materials/sequence_legacy_item.mks.tmpl`: duplicate terminal frame required by legacy item particles.
 - `particles/sprite.vpcf.tmpl`: minimal sprite-particle skeleton shared by items, status, shell, highlights, and cursor resources.
+- `particles/dynamic_text_demo_sprite.vpcf.tmpl`: overlay sprite skeleton for the standalone dynamic-text panel and digit selectors; unlike normal menu sprites, CP16 is reserved for digit values.
 - `particles/*_visibility.vpcf.fragment`: page, hover, and highlight visibility operators.
+- `particles/dynamic_text_demo_digit_visibility.vpcf.fragment`: exact digit/slot alpha selector used by the independent demo root.
+- `particles/particle_ui_atlas_sprite.vpcf.tmpl`: shared glyph-slot sprite for the sequence-atlas PoC, with a smaller glyph scale and retained overlay placement CPs.
+- `particles/particle_ui_atlas_sequence.vpcf.fragment`: continuously copies one CP component into particle attribute 9 (`PARTICLE_ATTRIBUTE_SEQUENCE_NUMBER`).
 - `particles/child_ref.vpcf.fragment` and `children.vpcf.fragment`: dynamic root child-particle lists.
 
 Placeholders use `{{UPPER_SNAKE_CASE}}`. `generate_menu_assets.ps1` fails immediately when a template is missing, a renderer override is unknown, or an unresolved placeholder remains in generated output.

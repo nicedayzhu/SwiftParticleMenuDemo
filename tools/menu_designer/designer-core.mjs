@@ -1,0 +1,566 @@
+const ACTION_ID_PATTERN = /^[A-Za-z][A-Za-z0-9._-]*$/;
+const HEX_COLOR_PATTERN = /^#[0-9A-Fa-f]{6}$/;
+
+export const themePresets = Object.freeze({
+  "carbon-gold": Object.freeze({
+    label: "Carbon Gold",
+    accent: "#E4AE39",
+    panelTopColor: "#343532",
+    panelBottomColor: "#282927",
+    rowBackgroundColor: "#F1EEE7",
+    backgroundTextureTint: "#D6D0C4"
+  }),
+  "midnight-blue": Object.freeze({
+    label: "Midnight Blue",
+    accent: "#4EA4FF",
+    panelTopColor: "#222B35",
+    panelBottomColor: "#171E26",
+    rowBackgroundColor: "#EAF4FF",
+    backgroundTextureTint: "#B8CDE2"
+  }),
+  "signal-red": Object.freeze({
+    label: "Signal Red",
+    accent: "#EF625F",
+    panelTopColor: "#382727",
+    panelBottomColor: "#261B1B",
+    rowBackgroundColor: "#FFF0EE",
+    backgroundTextureTint: "#E0BAB6"
+  }),
+  "emerald": Object.freeze({
+    label: "Emerald",
+    accent: "#43C9A3",
+    panelTopColor: "#20332F",
+    panelBottomColor: "#172521",
+    rowBackgroundColor: "#E9FFF8",
+    backgroundTextureTint: "#ACD6C9"
+  })
+});
+
+export const dataKindGlyphs = Object.freeze({
+  integer: "0123456789-",
+  decimal: "0123456789.-",
+  steamid64: "0123456789",
+  text: ""
+});
+
+export const informationSources = Object.freeze([
+  "player_speed",
+  "player_name",
+  "steamid64",
+  "literal",
+  "custom"
+]);
+
+export const informationRefreshModes = Object.freeze([
+  "Once",
+  "Poll",
+  "Push"
+]);
+
+export const characterSetPresets = Object.freeze({
+  "full-common": Object.freeze({
+    label: "完整中英文常用字符包",
+    description: "3500 常用汉字、大小写英文、数字、中英文标点和常用符号。",
+    estimatedGlyphCount: 3630,
+    maximumSequences: 4096,
+    glyphCorpusFiles: Object.freeze([
+      "../All-Chinese-Character-Set/source/symbols.txt",
+      "../All-Chinese-Character-Set/source/3500.txt"
+    ])
+  }),
+  "latin-symbols": Object.freeze({
+    label: "英文、数字与符号",
+    description: "大小写英文、数字、中英文标点和常用符号，不包含常用汉字。",
+    estimatedGlyphCount: 128,
+    maximumSequences: 512,
+    glyphCorpusFiles: Object.freeze([
+      "../All-Chinese-Character-Set/source/symbols.txt"
+    ])
+  }),
+  "project-subset": Object.freeze({
+    label: "仅项目实际字符",
+    description: "只收录预览内容和补充字符，资源最小，但不适合任意玩家名称。",
+    estimatedGlyphCount: 2,
+    maximumSequences: 4096,
+    glyphCorpusFiles: Object.freeze([])
+  })
+});
+
+const defaultInformationRows = Object.freeze([
+  Object.freeze({
+    id: "speed",
+    label: "玩家速度",
+    source: "player_speed",
+    dataKind: "integer",
+    sample: "250",
+    labelFontSize: 24,
+    labelAlignment: "Left",
+    maxCharacters: 4,
+    alignment: "Right",
+    extraGlyphs: "",
+    refreshMode: "Poll",
+    updateIntervalMs: 250
+  }),
+  Object.freeze({
+    id: "player_name",
+    label: "玩家名称",
+    source: "player_name",
+    dataKind: "text",
+    sample: "PlayerA",
+    labelFontSize: 24,
+    labelAlignment: "Left",
+    maxCharacters: 14,
+    alignment: "Left",
+    extraGlyphs: "",
+    refreshMode: "Once",
+    updateIntervalMs: 1000
+  }),
+  Object.freeze({
+    id: "level",
+    label: "玩家等级",
+    source: "custom",
+    dataKind: "integer",
+    sample: "45",
+    labelFontSize: 24,
+    labelAlignment: "Left",
+    maxCharacters: 4,
+    alignment: "Right",
+    extraGlyphs: "",
+    refreshMode: "Push",
+    updateIntervalMs: 1000
+  }),
+  Object.freeze({
+    id: "steamid",
+    label: "SteamID64",
+    source: "steamid64",
+    dataKind: "steamid64",
+    sample: "76561198000000000",
+    labelFontSize: 24,
+    labelAlignment: "Left",
+    maxCharacters: 17,
+    alignment: "Left",
+    extraGlyphs: "",
+    refreshMode: "Once",
+    updateIntervalMs: 5000
+  })
+]);
+
+function clone(value) {
+  return JSON.parse(JSON.stringify(value));
+}
+
+function text(value, fallback = "") {
+  return typeof value === "string" ? value : fallback;
+}
+
+function boundedNumber(value, fallback, minimum, maximum) {
+  const parsed = Number(value);
+  return Number.isFinite(parsed)
+    ? Math.min(maximum, Math.max(minimum, parsed))
+    : fallback;
+}
+
+function slugify(value, fallback) {
+  const normalized = text(value)
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, "_")
+    .replace(/^_+|_+$/g, "");
+  const candidate = normalized || fallback;
+  return /^[a-z]/.test(candidate) ? candidate : `item_${candidate}`;
+}
+
+function uniqueRunes(values) {
+  const seen = new Set();
+  const result = [];
+  for (const value of values) {
+    for (const rune of Array.from(text(value))) {
+      if (rune === "\r" || rune === "\n" || seen.has(rune)) {
+        continue;
+      }
+      seen.add(rune);
+      result.push(rune);
+    }
+  }
+  return result;
+}
+
+function normalizeTheme(value) {
+  return Object.hasOwn(themePresets, value) ? value : "carbon-gold";
+}
+
+function normalizeCharacterSetPreset(value) {
+  return Object.hasOwn(characterSetPresets, value)
+    ? value
+    : "full-common";
+}
+
+function normalizeOptions(rawOptions) {
+  const options = Array.isArray(rawOptions) ? rawOptions : [];
+  const result = [];
+  const usedIds = new Set();
+
+  options.forEach((rawOption, index) => {
+    const title = text(rawOption?.title, `Option ${index + 1}`).trim();
+    let id = text(rawOption?.id).trim() || slugify(title, `item_${index + 1}`);
+    const baseId = id;
+    let suffix = 2;
+    while (usedIds.has(id.toLowerCase())) {
+      id = `${baseId}_${suffix}`;
+      suffix += 1;
+    }
+    usedIds.add(id.toLowerCase());
+    result.push({
+      id,
+      title,
+      subtitle: text(rawOption?.subtitle).trim(),
+      accent: HEX_COLOR_PATTERN.test(text(rawOption?.accent))
+        ? rawOption.accent.toUpperCase()
+        : ""
+    });
+  });
+
+  if (result.length === 0) {
+    result.push({
+      id: "first_action",
+      title: "First action",
+      subtitle: "Describe what this action does",
+      accent: ""
+    });
+  }
+  return result;
+}
+
+function normalizeInformationRows(rawRows) {
+  const rows = Array.isArray(rawRows) && rawRows.length > 0
+    ? rawRows
+    : defaultInformationRows;
+  const usedIds = new Set();
+  return rows.map((rawRow, index) => {
+    const label = text(rawRow?.label, `信息 ${index + 1}`).trim() ||
+      `信息 ${index + 1}`;
+    let id = text(rawRow?.id).trim() || slugify(label, `row_${index + 1}`);
+    const baseId = id;
+    let suffix = 2;
+    while (usedIds.has(id.toLowerCase())) {
+      id = `${baseId}_${suffix}`;
+      suffix += 1;
+    }
+    usedIds.add(id.toLowerCase());
+    const dataKind = Object.hasOwn(dataKindGlyphs, rawRow?.dataKind)
+      ? rawRow.dataKind
+      : "text";
+    const source = informationSources.includes(rawRow?.source)
+      ? rawRow.source
+      : "custom";
+    const defaultRefreshMode = source === "player_speed"
+      ? "Poll"
+      : source === "custom"
+        ? "Push"
+        : "Once";
+    const defaultMaximum = dataKind === "steamid64"
+      ? 17
+      : dataKind === "text"
+        ? 14
+        : 7;
+    return {
+      id,
+      label,
+      source,
+      dataKind,
+      sample: text(rawRow?.sample, dataKind === "text" ? "示例" : "0"),
+      labelFontSize: Math.round(boundedNumber(
+        rawRow?.labelFontSize,
+        24,
+        14,
+        36
+      )),
+      labelAlignment:
+        ["Left", "Center", "Right"].includes(rawRow?.labelAlignment)
+          ? rawRow.labelAlignment
+          : "Left",
+      maxCharacters: Math.round(boundedNumber(
+        rawRow?.maxCharacters,
+        defaultMaximum,
+        1,
+        21
+      )),
+      alignment: ["Left", "Center", "Right"].includes(rawRow?.alignment)
+        ? rawRow.alignment
+        : "Left",
+      extraGlyphs: text(rawRow?.extraGlyphs),
+      refreshMode: informationRefreshModes.includes(rawRow?.refreshMode)
+        ? rawRow.refreshMode
+        : defaultRefreshMode,
+      updateIntervalMs: Math.round(boundedNumber(
+        rawRow?.updateIntervalMs,
+        source === "player_speed" ? 250 : 1000,
+        50,
+        60000
+      ))
+    };
+  });
+}
+
+export function normalizeProject(rawProject) {
+  const project = rawProject && typeof rawProject === "object" ? rawProject : {};
+  const interactive = project.interactive ?? {};
+  const information = project.information ?? {};
+
+  return {
+    $schema: "./menu_studio_project.schema.json",
+    version: 1,
+    projectName: text(project.projectName, "Swift Particle UI").trim() || "Swift Particle UI",
+    activeView: information.active === true && interactive.active !== true
+      ? "information"
+      : text(project.activeView) === "information"
+        ? "information"
+        : "interactive",
+    interactive: {
+      active: interactive.active !== false,
+      command: "pmenu",
+      title: text(interactive.title, "Swift Particle Menu").trim() || "Swift Particle Menu",
+      eyebrow: text(interactive.eyebrow, "SERVER MENU"),
+      footer: text(interactive.footer, "SWIFT MENU"),
+      hint: text(interactive.hint, "MOUSE AIM   E SELECT   R / ESC CLOSE"),
+      closeGlyph: text(interactive.closeGlyph, "X") || "X",
+      theme: normalizeTheme(interactive.theme),
+      options: normalizeOptions(interactive.options)
+    },
+    information: {
+      active: information.active !== false,
+      command: "ptext",
+      title: text(information.title, "PLAYER INFORMATION").trim() || "PLAYER INFORMATION",
+      subtitle: text(information.subtitle, "LIVE PLAYER DATA"),
+      footer: text(information.footer, "DYNAMIC PARTICLE INFORMATION"),
+      theme: normalizeTheme(information.theme ?? "midnight-blue"),
+      fontFamily: text(information.fontFamily, "Microsoft YaHei UI").trim() || "Microsoft YaHei UI",
+      characterSetPreset: normalizeCharacterSetPreset(
+        information.characterSetPreset
+      ),
+      rows: normalizeInformationRows(information.rows),
+      coverageFile: text(
+        information.coverageFile,
+        "../All-Chinese-Character-Set/source/3500.txt"
+      )
+    }
+  };
+}
+
+export function collectInformationGlyphs(information) {
+  const normalized = normalizeProject({ information }).information;
+  return uniqueRunes(normalized.rows.flatMap((row) => [
+    dataKindGlyphs[row.dataKind],
+    row.extraGlyphs,
+    row.sample
+  ])).join("");
+}
+
+export function countRunes(value) {
+  return Array.from(text(value)).length;
+}
+
+export function validateProject(rawProject) {
+  const project = normalizeProject(rawProject);
+  const errors = [];
+  const warnings = [];
+
+  if (project.interactive.options.length > 384) {
+    errors.push("交互菜单最多支持 384 个选项（64 页）。");
+  }
+
+  const usedIds = new Set();
+  project.interactive.options.forEach((option, index) => {
+    if (!option.title) {
+      errors.push(`交互菜单第 ${index + 1} 项缺少标题。`);
+    }
+    if (!ACTION_ID_PATTERN.test(option.id)) {
+      errors.push(`操作 ID“${option.id}”格式无效。`);
+    }
+    const key = option.id.toLowerCase();
+    if (usedIds.has(key)) {
+      errors.push(`操作 ID“${option.id}”重复。`);
+    }
+    usedIds.add(key);
+  });
+
+  const characterPreset =
+    characterSetPresets[project.information.characterSetPreset];
+  const projectGlyphCount =
+    countRunes(collectInformationGlyphs(project.information)) + 2;
+  const supplementalGlyphCount = countRunes(uniqueRunes(
+    project.information.rows.map((row) => row.extraGlyphs)
+  ).join(""));
+  const glyphCount = project.information.characterSetPreset === "project-subset"
+    ? projectGlyphCount
+    : characterPreset.estimatedGlyphCount + supplementalGlyphCount;
+  if (glyphCount > characterPreset.maximumSequences) {
+    errors.push(
+      `动态字形预计需要 ${glyphCount} 个 sequence，超过字符包的 ` +
+      `${characterPreset.maximumSequences} 个上限。`
+    );
+  }
+
+  if (project.information.rows.length > 8) {
+    errors.push("信息面板最多支持 8 行，以保证面板仍处于 1024×1024 HUD 画布内。");
+  }
+  const rowIds = new Set();
+  project.information.rows.forEach((row, index) => {
+    if (!ACTION_ID_PATTERN.test(row.id)) {
+      errors.push(`第 ${index + 1} 行字段 ID“${row.id}”格式无效。`);
+    }
+    const rowKey = row.id.toLowerCase();
+    if (rowIds.has(rowKey)) {
+      errors.push(`信息行字段 ID“${row.id}”重复。`);
+    }
+    rowIds.add(rowKey);
+    const runeCount = countRunes(row.sample);
+    if (runeCount > row.maxCharacters) {
+      warnings.push(
+        `“${row.label}”示例有 ${runeCount} 个字符，运行时会截断为 ${row.maxCharacters} 个。`
+      );
+    }
+    if (
+      project.information.characterSetPreset === "project-subset" &&
+      row.dataKind === "text" &&
+      row.extraGlyphs.length === 0
+    ) {
+      warnings.push(
+        `“${row.label}”使用精简字符包，请填写运行时还可能出现的字符；未收录字符会显示为 ?。`
+      );
+    }
+  });
+
+  return {
+    project,
+    errors,
+    warnings,
+    glyphCount,
+    glyphLimit: characterPreset.maximumSequences
+  };
+}
+
+export function toMenuDefinition(rawProject) {
+  const { project, errors } = validateProject(rawProject);
+  if (errors.length > 0) {
+    throw new Error(errors.join("\n"));
+  }
+
+  const preset = themePresets[project.interactive.theme];
+  return {
+    $schema: "./menu_definition.schema.json",
+    title: project.interactive.title,
+    eyebrow: project.interactive.eyebrow,
+    closeGlyph: project.interactive.closeGlyph,
+    hint: project.interactive.hint,
+    footer: project.interactive.footer,
+    accent: preset.accent,
+    options: project.interactive.options.map((option) => ({
+      id: option.id,
+      title: option.title,
+      subtitle: option.subtitle,
+      ...(option.accent ? { accent: option.accent } : {})
+    })),
+    style: {
+      panelTopAlpha: 248,
+      panelBottomAlpha: 245,
+      panelTopColor: preset.panelTopColor,
+      panelBottomColor: preset.panelBottomColor,
+      panelShadowAlpha: 0,
+      panelLeftAccentWidth: 5,
+      rowBackgroundAlpha: 30,
+      rowBackgroundColor: preset.rowBackgroundColor,
+      backgroundTextureOpacity: 0,
+      backgroundTextureTileSize: 576,
+      backgroundTextureTint: preset.backgroundTextureTint
+    }
+  };
+}
+
+export function toParticleTextDefinition(rawProject) {
+  const { project, errors } = validateProject(rawProject);
+  if (errors.length > 0) {
+    throw new Error(errors.join("\n"));
+  }
+
+  const characterPreset =
+    characterSetPresets[project.information.characterSetPreset];
+  return {
+    Version: 2,
+    ResourceName: "particle_text_runtime",
+    FontFamily: project.information.fontFamily,
+    FrameSize: 64,
+    FontSize: 39,
+    Glyphs: collectInformationGlyphs(project.information),
+    GlyphCorpusFiles: [...characterPreset.glyphCorpusFiles],
+    CharacterSetPreset: project.information.characterSetPreset,
+    BlankGlyph: " ",
+    FallbackGlyph: "?",
+    MaximumSequences: characterPreset.maximumSequences,
+    SlotCount: 7,
+    CoverageFile: project.information.coverageFile,
+    Layout: {
+      X: 0,
+      Y: 0,
+      Scale: 0.45
+    },
+    Panel: {
+      Title: project.information.title,
+      Subtitle: project.information.subtitle,
+      Footer: project.information.footer,
+      StylePreset: project.information.theme
+    },
+    Rows: project.information.rows.map((row) => ({
+      Id: row.id,
+      Label: row.label,
+      Source: row.source,
+      DataKind: row.dataKind,
+      Sample: row.sample,
+      LabelFontSize: row.labelFontSize,
+      LabelAlignment: row.labelAlignment,
+      MaxCharacters: row.maxCharacters,
+      SegmentCount: Math.ceil(row.maxCharacters / 7),
+      Alignment: row.alignment,
+      ExtraGlyphs: row.extraGlyphs,
+      RefreshMode: row.refreshMode,
+      UpdateIntervalMs: row.updateIntervalMs
+    }))
+  };
+}
+
+export function buildInformationBindingStub(rawProject) {
+  const { project, errors } = validateProject(rawProject);
+  if (errors.length > 0) {
+    throw new Error(errors.join("\n"));
+  }
+
+  const customRows = project.information.rows.filter((row) =>
+    row.source === "custom");
+  const cases = customRows.length > 0
+    ? customRows.map((row) => {
+      const sample = row.sample
+        .replaceAll("\\", "\\\\")
+        .replaceAll("\"", "\\\"");
+      return `        "${row.id}" => "${sample}", // TODO: ${row.label}`;
+    }).join("\n")
+    : "";
+  return `// Generated by Swift Particle Menu Studio.
+// Built-in sources (speed, player name, SteamID64, literal) are handled by the demo.
+// Implement only rows whose Source is "custom", keyed by stable row ID.
+private static string? BuildCustomParticleTextRowValue(IPlayer player, string rowId)
+{
+    return rowId switch
+    {
+${cases}
+        _ => null
+    };
+}
+`;
+}
+
+export function createDefaultProject() {
+  return normalizeProject({});
+}
+
+export function cloneProject(project) {
+  return clone(normalizeProject(project));
+}
