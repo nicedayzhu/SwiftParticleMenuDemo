@@ -154,8 +154,13 @@ Long rows still use logical seven-slot segments. A segment may address more than
 one atlas bank, but only the banks required by its current value have a live
 batch. Later values update sequence and visibility CPs in retained batches and
 remove batches for banks no longer present, preventing a session from growing
-as a player enters names from many CJK banks. Stable per-particle slot offsets
-are initialized inside the VPCF, while CP33.xy moves the whole segment.
+as a player enters names from many CJK banks. Per-slot X offsets are baked
+into the VPCF during generation and share the same text-space coordinate
+system as CP33.xy. The panel root, each segment, and every VPCF slot offset
+all divide by `TextScale` (typically ~0.045) so they move in lockstep when
+the panel is repositioned. `TextScale` governs both the CP34.x per-particle
+size multiplier and the coordinate scale for all positions, but never causes
+drift because it is applied uniformly across panel, segment, and VPCF.
 
 ## Full common character pack
 

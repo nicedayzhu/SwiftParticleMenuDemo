@@ -201,7 +201,11 @@ VPCF 会把 CP17.x = `1` 映射为持久生命周期，其他激活值会使根 
 bank，但只为当前值真正使用到的 bank 保留 live batch；后续会更新保留 batch 的
 sequence/可见性 CP，并移除已不再使用的 bank。这样玩家依次输入不同 CJK bank 的
 文本时，会话实体不会持续增长，也不会触发每字 Stop/Start。每个粒子的稳定槽位偏移
-在 VPCF 内初始化，CP33.xy 只移动整个文字段。
+在 VPCF 生成时烘焙，面板、文字段、VPCF 槽三者统一除以 `TextScale`（通常约 0.045），
+共享同一套 text-space 坐标体系。面板根 VPCF 直接使用 CP33.xy，字形槽 VPCF 通过 REMAP
+将烘焙的槽偏移加上 CP33.x 得到最终渲染位置。`ptext_layout` 重定位面板时，面板和所有
+文字段同步更新相同的 text-space 值到 CP33.xy —— 位置和槽偏移同除 TextScale，不会漂移。
+`TextScale` 同时控制 CP34.x 的单粒子尺寸倍率和全部位置坐标的缩放。
 
 ## 完整中英文常用字符包
 

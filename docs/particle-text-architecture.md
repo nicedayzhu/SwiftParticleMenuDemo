@@ -46,7 +46,10 @@ non-matching slots. Glyph children are rendered above the intact panel via cross
 `m_flDepthSortBias` ordering: the panel root VPCF uses `+10` (drawn first,
 backmost), each bank root uses `-10` (drawn last, frontmost). Within a bank
 root the seven direct children share one `CParticleCollection`, giving their
-group a stable internal draw relationship. Updating a changed value writes the same
+group a stable internal draw relationship. Per-slot X offsets are baked at
+generation time and share the same text-space coordinate system as CP33.xy
+(all three — panel, segment, VPCF slot — divide by `TextScale` uniformly);
+`TextScale` governs both particle size (CP34.x) and the coordinate scale. Updating a changed value writes the same
 replicated CP contract and does not Stop/Start per digit.
 
 ## Why 64 sequences per bank remains the default

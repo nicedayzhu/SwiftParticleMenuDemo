@@ -35,7 +35,9 @@ VPCF 或 manifest 坐标。
 挖空。字形子粒子经 CP16/17/33/34 获得全局字形 ID，只把属于自身 64-sequence bank 的 ID 映射
 到本地 frame；空白或不属于该 bank 的槽位保持透明。字形子粒子通过跨 collection 的 `m_flDepthSortBias` 排序渲染在完整面板之上：
 面板根 VPCF 使用 `+10`（先绘制、在底层），银行根使用 `-10`（后绘制、在上层）。
-同一银行根的 7 个直接子粒子共用一个 `CParticleCollection`，保证组内绘制关系稳定。值变化时只写同一份复制 CP 契约，
+同一银行根的 7 个直接子粒子共用一个 `CParticleCollection`，保证组内绘制关系稳定。
+每个槽的 X 偏移在生成时烘焙进 VPCF，面板、文字段、VPCF 槽三者统一除以 `TextScale`
+共享同一套 text-space 坐标体系；`TextScale` 同时控制 CP34.x 的粒子尺寸和所有位置坐标缩放。值变化时只写同一份复制 CP 契约，
 不会对每一位数字执行 Stop/Start。
 
 ## 为什么保持每 bank 64 个 sequence

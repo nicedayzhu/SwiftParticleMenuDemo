@@ -89,7 +89,7 @@ export const characterSetPresets = Object.freeze({
 const defaultInformationRows = Object.freeze([
   Object.freeze({
     id: "speed",
-    label: "玩家速度",
+    label: "速度",
     source: "player_speed",
     dataKind: "integer",
     sample: "250",
@@ -110,14 +110,14 @@ const defaultInformationRows = Object.freeze([
     labelFontSize: 24,
     labelAlignment: "Left",
     maxCharacters: 14,
-    alignment: "Left",
+    alignment: "Right",
     extraGlyphs: "",
     refreshMode: "Once",
-    updateIntervalMs: 1000
+    updateIntervalMs: 996
   }),
   Object.freeze({
     id: "level",
-    label: "玩家等级",
+    label: "等级",
     source: "custom",
     dataKind: "integer",
     sample: "45",
@@ -130,18 +130,18 @@ const defaultInformationRows = Object.freeze([
     updateIntervalMs: 1000
   }),
   Object.freeze({
-    id: "steamid",
-    label: "SteamID64",
-    source: "steamid64",
-    dataKind: "steamid64",
-    sample: "76561198000000000",
+    id: "custom_4",
+    label: "自定义信息 4",
+    source: "custom",
+    dataKind: "text",
+    sample: "示例",
     labelFontSize: 24,
     labelAlignment: "Left",
-    maxCharacters: 17,
-    alignment: "Left",
+    maxCharacters: 7,
+    alignment: "Right",
     extraGlyphs: "",
-    refreshMode: "Once",
-    updateIntervalMs: 5000
+    refreshMode: "Push",
+    updateIntervalMs: 1000
   })
 ]);
 
@@ -331,7 +331,7 @@ export function normalizeProject(rawProject) {
       command: "ptext",
       title: text(information.title, "PLAYER INFORMATION").trim() || "PLAYER INFORMATION",
       subtitle: text(information.subtitle, "LIVE PLAYER DATA"),
-      footer: text(information.footer, "DYNAMIC PARTICLE INFORMATION"),
+      footer: text(information.footer, "PARTICLE HUD · SERVER CONTROLLED"),
       theme: normalizeTheme(information.theme ?? "midnight-blue"),
       fontFamily: text(information.fontFamily, "Microsoft YaHei UI").trim() || "Microsoft YaHei UI",
       characterSetPreset: normalizeCharacterSetPreset(
