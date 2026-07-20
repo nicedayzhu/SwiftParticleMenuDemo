@@ -16,8 +16,8 @@
 	[
 		{
 			_class = "C_INIT_CreateWithinBox"
-			m_vecMin = { m_nType = "PVEC_TYPE_LITERAL" m_vLiteralValue = [ 19000.000000, 0.000000, 0.000000 ] }
-			m_vecMax = { m_nType = "PVEC_TYPE_LITERAL" m_vLiteralValue = [ 19000.000000, 0.000000, 0.000000 ] }
+			m_vecMin = { m_nType = "PVEC_TYPE_LITERAL" m_vLiteralValue = [ 20000.000000, 0.000000, 0.000000 ] }
+			m_vecMax = { m_nType = "PVEC_TYPE_LITERAL" m_vLiteralValue = [ 20000.000000, 0.000000, 0.000000 ] }
 			m_bLocalSpace = true
 		},
 		{ _class = "C_INIT_InitFloat" m_InputValue = { m_nType = "PF_TYPE_LITERAL" m_flLiteralValue = 1000000000.000000 } m_nOutputField = 1 },
@@ -34,13 +34,13 @@
 		},
 		{
 			_class = "C_OP_SetFloat"
-			m_InputValue = { m_nType = "PF_TYPE_CONTROL_POINT_COMPONENT" m_nMapType = "PF_MAP_TYPE_REMAP" m_nControlPoint = 16 m_nVectorComponent = 0 m_flInput0 = {{BANK_GLOBAL_START}} m_flInput1 = {{BANK_GLOBAL_END}} m_flOutput0 = 0.000000 m_flOutput1 = {{BANK_LOCAL_END}} }
+			m_InputValue = { m_nType = "PF_TYPE_CONTROL_POINT_COMPONENT" m_nMapType = "PF_MAP_TYPE_REMAP" m_nControlPoint = {{GLYPH_CONTROL_POINT}} m_nVectorComponent = {{GLYPH_COMPONENT}} m_flInput0 = {{BANK_GLOBAL_START}} m_flInput1 = {{BANK_GLOBAL_END}} m_flOutput0 = 0.000000 m_flOutput1 = {{BANK_LOCAL_END}} }
 			m_nOutputField = 9
 			m_nSetMethod = "PARTICLE_SET_REPLACE_VALUE"
 		},
 		{
 			_class = "C_OP_SetFloat"
-			m_InputValue = { m_nType = "PF_TYPE_CONTROL_POINT_COMPONENT" m_nMapType = "PF_MAP_TYPE_NOTCHED" m_nControlPoint = 16 m_nVectorComponent = 0 m_flNotchedRangeMin = {{BANK_VISIBILITY_START}} m_flNotchedRangeMax = {{BANK_VISIBILITY_END}} m_flNotchedOutputOutside = 0.000000 m_flNotchedOutputInside = 1.000000 }
+			m_InputValue = { m_nType = "PF_TYPE_CONTROL_POINT_COMPONENT" m_nMapType = "PF_MAP_TYPE_NOTCHED" m_nControlPoint = {{GLYPH_CONTROL_POINT}} m_nVectorComponent = {{GLYPH_COMPONENT}} m_flNotchedRangeMin = {{BANK_VISIBILITY_START}} m_flNotchedRangeMax = {{BANK_VISIBILITY_END}} m_flNotchedOutputOutside = 0.000000 m_flNotchedOutputInside = 1.000000 }
 			m_nOutputField = 7
 			m_nSetMethod = "PARTICLE_SET_REPLACE_VALUE"
 		},
@@ -60,8 +60,14 @@
 			m_nAnimationType = "ANIMATION_TYPE_MANUAL_FRAMES"
 			m_bAnimateInFPS = false
 			m_flCenterYOffset = { m_nType = "PF_TYPE_CONTROL_POINT_COMPONENT" m_nControlPoint = 33 m_nVectorComponent = 1 }
-			m_flCenterXOffset = { m_nType = "PF_TYPE_CONTROL_POINT_COMPONENT" m_nControlPoint = 33 m_nVectorComponent = 0 }
-			m_flDepthBias = { m_nType = "PF_TYPE_LITERAL" m_flLiteralValue = 2.000000 }
+			m_flCenterXOffset = { m_nType = "PF_TYPE_CONTROL_POINT_COMPONENT" m_nMapType = "PF_MAP_TYPE_REMAP" m_nControlPoint = 33 m_nVectorComponent = 0 m_flInput0 = -5.000000 m_flInput1 = 5.000000 m_flOutput0 = {{SLOT_X_OUTPUT_MIN}} m_flOutput1 = {{SLOT_X_OUTPUT_MAX}} }
+		// Glyph depth bias (2.0) dominates within the bank root's own
+		// CParticleCollection. Cross-collection overlay ordering between the
+		// panel entity and bank-root entities is governed by
+		// CParticleSystemDefinition.m_flDepthSortBias (see
+		// particle_text_segment_root.vpcf.tmpl and
+		// particle_text_sprite.vpcf.tmpl), not by this renderer field.
+		m_flDepthBias = { m_nType = "PF_TYPE_LITERAL" m_flLiteralValue = 2.000000 }
 		},
 	]
 }

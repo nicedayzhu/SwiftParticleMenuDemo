@@ -20,30 +20,34 @@ PNG, MKS, VTEX, VPCF, or manifest layout coordinates by hand.
 ## Supported runtime topology
 
 ```text
-definition -> generator -> manifest + 57 shared 64-sequence VTEX/VPCFs
+definition -> generator -> manifest + 57 shared 64-sequence VTEX banks
                                   |
                                   v
-player session -> baked root + current (logical segment, bank) live batches
+player session -> full panel root + current (logical segment, bank) roots
                                   |
                                   v
-                       control-point updates only when a value changes
+                 control-point updates only when a value changes
 ```
 
 A logical segment contains seven glyph slots. At runtime there is one persistent
-`segment_live_bank_M` entity per *currently required* `(segment, bank)` pair,
-not one entity per character. A seven-character Chinese value normally needs
-one live batch; a value that spans banks needs one batch per bank. When a later
-value leaves a bank, that old batch is torn down, so a session cannot grow just
-because a player typed values from many CJK ranges.
+`${ResourceName}_segment_bank_M.vpcf` network entity per *currently required*
+`(segment, bank)` pair, not one entity per character. A bank root has no visible
+renderer; it owns exactly seven direct `segment_slot_N_bank_M` glyph children.
+A seven-character Chinese value normally needs one bank root; a value that spans
+banks needs one root per bank. When a later value leaves a bank, that root is
+torn down, so a session cannot grow merely because a player entered text from
+many CJK ranges.
 
-The renderer receives all seven global glyph IDs through CP16/17/33/34. It
-maps only IDs in its own 64-sequence bank to local frames; every other slot is
-fully transparent. Every glyph batch uses the same screen plane as the panel
-and a foreground renderer depth bias, so independent `info_particle_system`
-collections cannot be blended behind the translucent card. Updating a changed
-value writes the same replicated CP contract and does not Stop/Start per digit.
-This is why the panel should have the same steady visual behavior for speed as
-any other dynamic row.
+The complete `${ResourceName}_root.vpcf` panel remains the only background
+surface. There is intentionally no per-segment backdrop or panel cut-out. Each
+glyph child receives its global sequence through CP16/17/33/34, maps IDs in its
+own 64-sequence bank to a local frame, and remains transparent for blank or
+non-matching slots. Glyph children are rendered above the intact panel via cross-collection
+`m_flDepthSortBias` ordering: the panel root VPCF uses `+10` (drawn first,
+backmost), each bank root uses `-10` (drawn last, frontmost). Within a bank
+root the seven direct children share one `CParticleCollection`, giving their
+group a stable internal draw relationship. Updating a changed value writes the same
+replicated CP contract and does not Stop/Start per digit.
 
 ## Why 64 sequences per bank remains the default
 
@@ -61,9 +65,10 @@ outweighs doubling the resource count. Do not use one VTEX/VPCF per glyph.
 - `Once` samples when the panel opens; `Poll` compares at its configured
   interval; `Push` changes only through `TryPushParticleTextRowValue` or
   `ptext_set`. Equal values do not write CPs.
-- The server starts an entity only after its initial CP state has a short
-  replication grace period. Close writes the VPCF teardown signal before the
-  entity is removed.
+- The server assigns and replicates every initial CP before `Start`. Panel roots
+  receive the persistent lifetime value; bank roots receive CP17.x = `1`, an
+  activation marker that their VPCFs map to the persistent lifetime. Close uses
+  the shared particle cleanup path before entity removal.
 - Every panel entity is transmit-filtered to its owner. Round transitions,
   disconnects, explicit close, invalid handles, and manifest reload close the
   session through the same cleanup path.

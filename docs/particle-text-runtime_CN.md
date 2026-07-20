@@ -168,14 +168,17 @@ ptext_layout reload
 
 - 1 个 `${ResourceName}_root.vpcf`：只绘制固定面板；
 - 每个 7 字符逻辑文字段按实际使用的字库创建并复用稳定的
-  `${ResourceName}_segment_live_bank_M.vpcf` 批次；一个批次对应一个
-  “文字段 + bank”组合；
-- 每个批处理 VPCF 只含 7 个粒子和 1 个 renderer，空白槽或不属于该 bank 的槽位
-  通过 radius 0 隐藏；
+  `${ResourceName}_segment_bank_M.vpcf` 银行根；一个根对应一个“文字段 + bank”组合，
+  根本身没有可见 renderer；
+- 每个银行根有 7 个直接 `segment_slot_N_bank_M` 字形子粒子；空白槽或不属于该 bank 的
+  槽位保持透明；
 - 当前完整常用包共享 57 个、每个 64-sequence 的字形 VTEX bank。
 
 这是一种“每文字段 / 每 bank”的批处理结构，**不是每个字形创建一个网络实体**。
-文字变化只更新批次控制点，不会因每个字符变化而创建、停止或替换粒子实体。
+完整面板是唯一背景面：不再有 segment backdrop，也不在面板纹理中挖空。文字在面板之上
+稳定渲染，由跨 collection 的 `m_flDepthSortBias` 排序保证——面板根 VPCF 使用 `+10`
+（先绘制、在底层），银行根使用 `−10`（后绘制、在上层）。文字变化只更新保留银行根的
+控制点，不会因每个字符变化而创建、停止或替换粒子实体。
 
 一个 `CParticleSystem` 的 CP 契约仍只有 7 个字形：
 
@@ -187,11 +190,12 @@ ptext_layout reload
 | 字形 6–7 | CP34.yz |
 | HUD X/Y | CP33.xy（文字段中心） |
 | HUD 缩放 | CP34.x |
-| 生命周期/alpha 清理 | CP17.xy |
+| CP17.x | 面板：持久生命周期；银行根：激活标记 `1` |
+| CP17.y | 共享 alpha/清理分量 |
 
-Particle Text VPCF 先在客户端本地把生命周期初始化为持久值、alpha 初始化为 1；
-服务端配置 CP 后等待 0.1 秒才发送 `Start`，保证 CP17 的稳态值先到达客户端。
-关闭时发送负生命周期/alpha，让已发射粒子立即 decay，再延迟清理服务端实体。
+Particle Text 在 `Start` 前写入并复制服务端 CP。面板根直接使用持久生命周期；银行根和字形
+VPCF 会把 CP17.x = `1` 映射为持久生命周期，其他激活值会使根 decay。关闭时统一清理路径会
+先结束粒子，再删除服务端实体。
 
 超过 7 字的行仍按逻辑文字段计算位置与 CP 映射。一个文字段可以命中多个 atlas
 bank，但只为当前值真正使用到的 bank 保留 live batch；后续会更新保留 batch 的
@@ -223,8 +227,9 @@ ResourceCompiler 会因无法装入透明边界而强制 alpha crop。当前 64�
 - `${ResourceName}_panel.png/.vtex`：固定面板；
 - `${ResourceName}_glyphs_bank_1..57.vtex`：当前完整常用包的分片动态字形图集，
   每个 bank 64 个 sequence；
-- `${ResourceName}_root.vpcf`：固定面板根；
-- 57 个可复用的 `${ResourceName}_segment_live_bank_M.vpcf`；
+- `${ResourceName}_root.vpcf`：完整固定面板根；
+- 57 个无可见 renderer 的 `${ResourceName}_segment_bank_M.vpcf` 银行根，及其 7 槽字形
+  子粒子 VPCF；
 - `build/previews/particle_text_runtime.png`：包含全部行示例的最终生成预览。
 
 这些 `resources_src` 文件是可重复生成的产物，不应手工修改。

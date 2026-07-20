@@ -116,16 +116,21 @@ control points and calls their `Updated()` methods.
 One session contains:
 
 - one `${ResourceName}_root.vpcf` for the baked panel;
-- one stable `${ResourceName}_segment_live_bank_M.vpcf` batch for each active
-  `(seven-character segment, atlas bank)` pair; it owns the segment's slots for
-  that bank and is reused while the panel is open;
-- seven particles and one renderer per batch VPCF; blank or non-matching-bank
-  slots use radius zero;
+- one stable `${ResourceName}_segment_bank_M.vpcf` bank root for each active
+  `(seven-character segment, atlas bank)` pair; it is reused while the panel is
+  open and has no visible renderer of its own;
+- seven direct `segment_slot_N_bank_M` glyph children per bank root; blank or
+  non-matching-bank slots remain transparent;
 - 57 shared 64-sequence glyph VTEX banks for the current `full-common` preset.
 
 This is per-segment/per-bank batching, not one networked entity per glyph.
-Changing a value updates the batch control points; it does not create, stop, or
-replace a particle entity for each changed character.
+The full panel is the only background surface: there is no segment backdrop and
+no cut-out in the panel texture. Cross-collection overlay ordering is controlled
+by `m_flDepthSortBias`: the panel root VPCF uses `+10` (backmost, drawn first),
+each bank root uses `-10` (frontmost, drawn last), guaranteeing glyphs appear
+above the panel. Changing a value updates retained bank-root
+control points; it does not create, stop, or replace a particle entity for each
+changed character.
 
 The seven-slot CP contract is unchanged:
 
@@ -137,13 +142,13 @@ The seven-slot CP contract is unchanged:
 | Glyphs 6–7 | CP34.yz |
 | HUD X/Y | CP33.xy segment center |
 | HUD scale | CP34.x |
-| Lifetime/alpha teardown | CP17.xy |
+| CP17.x | Panel: persistent lifetime; bank root: activation marker `1` |
+| CP17.y | Shared alpha/cleanup component |
 
-Particle Text initializes persistent lifetime and alpha 1 locally, configures
-the server CPs, and waits 0.1 seconds before sending `Start`. This gives CP17's
-steady state a replication grace period before instantaneous emission.
-Teardown writes negative lifetime/alpha so emitted particles decay before the
-server entity is removed.
+Particle Text configures and replicates server CPs before sending `Start`.
+Panel roots use the persistent lifetime directly. Bank-root and glyph VPCFs map
+CP17.x = `1` to that persistent lifetime; any other activation value makes the
+root decay. The shared cleanup path ends particles before server entity removal.
 
 Long rows still use logical seven-slot segments. A segment may address more than
 one atlas bank, but only the banks required by its current value have a live
@@ -171,10 +176,11 @@ and runtime scale is compensated against the logical 512px canvas.
 
 ## Generated resources
 
-The generator writes the Version 2 manifest, baked panel texture, 64-sequence
-glyph banks (57 for the current full pack), the panel root VPCF, one reusable
-live segment/bank VPCF per bank, and the whole-panel preview. Files under
-`resources_src` are reproducible outputs and should not be edited by hand.
+The generator writes the Version 2 manifest, intact baked panel texture,
+64-sequence glyph banks (57 for the current full pack), the panel root VPCF,
+57 reusable renderer-less bank roots plus their seven-slot glyph-child VPCFs,
+and the whole-panel preview. Files under `resources_src` are reproducible
+outputs and should not be edited by hand.
 
 ### Authoring guidance
 

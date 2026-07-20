@@ -4,6 +4,9 @@
 	m_nBehaviorVersion = 12
 	m_nMaxParticles = 1
 	m_bInfiniteBounds = true
+	// Overlay renders larger depth sort bias FIRST (painter's algo from high to low).
+	// Panel must draw FIRST (larger value) so text banks paint OVER it (smaller value).
+	m_flDepthSortBias = 10.000000
 	m_PreEmissionOperators =
 	[
 		{
@@ -127,8 +130,8 @@
 			m_flDepthBias =
 			{
 				m_nType = "PF_TYPE_LITERAL"
-				// The panel is the rear overlay layer; glyph-bank particles use a
-				// larger bias so they cannot be blended beneath this sprite.
+				// The full panel is the rear overlay layer. Glyph children use a
+				// larger depth bias so they render over this intact surface.
 				m_flLiteralValue = 0.000000
 			}
 		},
