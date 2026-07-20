@@ -82,6 +82,7 @@ v1 manages the current single `!pmenu` namespace and single `!ptext` namespace. 
 An information panel currently supports up to eight developer rows and 21 Unicode
 glyphs per row. It does not provide paragraph flow, automatic wrapping, or an
 unbounded runtime font. Studio packs a glyph bank at 64 sequences; the
-3630-glyph full preset therefore emits 57 banks. Runtime text is batched by
-segment and bank, so normal updates change control points rather than creating a
-server entity for every glyph.
+3630-glyph full preset therefore emits 57 banks. Runtime creates only the used
+segment/bank roots; each renderer-less root owns seven direct glyph children, so
+normal updates change control points rather than creating a server entity for every
+glyph. The intact panel is the sole background, with no per-segment backdrop.

@@ -37,22 +37,9 @@ public static class ParticleTextControlPointCodec
         SetControlPoints(
             particle,
             sequences,
-            PersistentLifetime,
-            x,
-            y,
-            scale);
-    }
-
-    public static void SetGlyph(
-        CParticleSystem particle,
-        int sequence,
-        float x,
-        float y,
-        float scale)
-    {
-        SetControlPoints(
-            particle,
-            [sequence, 0, 0, 0, 0, 0, 0],
+            // Segment roots and their child glyphs use CP17.x as an
+            // activation marker. Their VPCFs convert exactly 1 to a long
+            // lifetime; passing the panel's 1e9 lifetime kills them instead.
             1f,
             x,
             y,
@@ -102,9 +89,9 @@ public static class ParticleTextControlPointCodec
             sequences[1],
             sequences[2]);
 
-        // Root/panel resources interpret CP17.x as lifetime. Segment resources
-        // interpret it as the one-shot emitter count and remap positive values
-        // to a persistent lifetime. A negative value is the shared close signal.
+        // Panel resources interpret CP17.x as lifetime. Segment-root children
+        // interpret 1 as persistent emission. A negative value remains the
+        // shared close signal for the panel and its segment roots.
         particle.ServerControlPointAssignments[1] = 17;
         particle.ServerControlPoints[1] = new Vector(
             lifetimeOrParticleCount,

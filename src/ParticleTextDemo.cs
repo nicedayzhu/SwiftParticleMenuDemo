@@ -417,14 +417,14 @@ public sealed partial class SwiftParticleMenuDemoPlugin
                 .ToArray();
             Logger.LogInformation(
                 "PARTICLE_TEXT_PANEL_OPEN slot={Slot} source={Source} panel={Panel} " +
-                "rows={Rows} textEntities={TextEntities} glyphParticles={GlyphParticles} " +
+                "rows={Rows} textEntities={TextEntities} segmentRoots={SegmentRoots} " +
                 "pollRows={PollRows} textEntityRange={TextEntityRange} x={X:F3} y={Y:F3} scale={Scale:F3}",
                 player.Slot,
                 source,
                 panelParticle.Index,
                 rowSessions.Count,
                 textEntityIndexes.Length,
-                rowSessions.Sum(row => row.EmittedParticleCount),
+                rowSessions.Sum(row => row.ActiveEntityCount),
                 rowSessions
                     .Count(row =>
                         row.Definition.RefreshMode == ParticleTextRefreshMode.Poll),
@@ -482,8 +482,18 @@ public sealed partial class SwiftParticleMenuDemoPlugin
         {
             @event.AddItem(
                 $"particles/swift_particle_menu/{resourceName}" +
-                $"_segment_live_bank_{bank}.vpcf");
+                $"_segment_bank_{bank}.vpcf");
             resourceCount++;
+        }
+        for (var slot = 1; slot <= ParticleTextControlPointSlotCount; slot++)
+        {
+            for (var bank = 1; bank <= bankCount; bank++)
+            {
+                @event.AddItem(
+                    $"particles/swift_particle_menu/{resourceName}" +
+                    $"_segment_slot_{slot}_bank_{bank}.vpcf");
+                resourceCount++;
+            }
         }
     }
 
@@ -603,13 +613,12 @@ public sealed partial class SwiftParticleMenuDemoPlugin
         row.LastValueCheckAtMs = Environment.TickCount64;
         Logger.LogDebug(
             "PARTICLE_TEXT_ROW_SET slot={Slot} row={Row} text={Text} " +
-            "textEntities={TextEntities} glyphParticles={GlyphParticles} " +
+            "segmentRoots={SegmentRoots} " +
             "missing={Missing} truncated={Truncated}",
             session.Slot,
             row.Definition.Id,
             text,
             row.ActiveEntityCount,
-            row.EmittedParticleCount,
             encoding.MissingGlyphCount,
             encoding.TruncatedGlyphCount);
         return encoding;
@@ -623,72 +632,55 @@ public sealed partial class SwiftParticleMenuDemoPlugin
         float y,
         float scale)
     {
-        for (var slotIndex = 0;
-             slotIndex < ParticleTextControlPointSlotCount;
-             slotIndex++)
-        {
-            var sequence = sequences[slotIndex];
-            var existing = segment.GlyphSlots[slotIndex];
-            if (sequence == session.Atlas.BlankSequence)
-            {
-                if (existing is not null)
-                {
-                    BeginParticleTextRemoval(
-                        existing.Particle,
-                        existing.EntityIndex,
-                        "particle-text-glyph-blank");
-                    segment.GlyphSlots[slotIndex] = null;
-                }
-                continue;
-            }
+        var activeBanks = sequences
+            .Where(sequence => sequence != session.Atlas.BlankSequence)
+            .Select(sequence =>
+                (sequence / session.Atlas.SequenceBankSize) + 1)
+            .ToHashSet();
 
-            var bankNumber =
-                (sequence / session.Atlas.SequenceBankSize) + 1;
-            var glyphX = x + ((slotIndex - 3) *
-                (session.Atlas.SegmentAdvance /
-                 ParticleTextControlPointSlotCount /
-                 session.Atlas.TextScale));
-            if (existing is not null && existing.Bank == bankNumber)
+        foreach (var bankNumber in segment.BankRoots.Keys
+                     .Where(bankNumber => !activeBanks.Contains(bankNumber))
+                     .ToArray())
+        {
+            var obsoleteRoot = segment.RemoveBankRoot(bankNumber);
+            BeginParticleTextRemoval(
+                obsoleteRoot.Particle,
+                obsoleteRoot.EntityIndex,
+                "particle-text-bank-root-unused");
+        }
+
+        foreach (var bankNumber in activeBanks.Order())
+        {
+            var bankSequences = sequences
+                .Select(sequence =>
+                    sequence != session.Atlas.BlankSequence &&
+                    ((sequence / session.Atlas.SequenceBankSize) + 1) == bankNumber
+                        ? sequence
+                        : session.Atlas.BlankSequence)
+                .ToArray();
+            if (segment.BankRoots.TryGetValue(bankNumber, out var existingRoot))
             {
-                ParticleTextControlPointCodec.SetGlyph(
-                    existing.Particle,
-                    sequence,
-                    glyphX,
+                ParticleTextControlPointCodec.SetSegment(
+                    existingRoot.Particle,
+                    bankSequences,
+                    x,
                     y,
                     scale);
-                existing.Sequence = sequence;
-                existing.X = glyphX;
-                existing.Y = y;
-                existing.Scale = scale;
                 continue;
-            }
-
-            if (existing is not null)
-            {
-                BeginParticleTextRemoval(
-                    existing.Particle,
-                    existing.EntityIndex,
-                    "particle-text-glyph-bank-change");
             }
 
             var particle = SpawnParticleTextEntity(
                 session.Slot,
                 session.SpawnPosition,
                 $"particles/swift_particle_menu/{session.Atlas.ResourceName}" +
-                $"_segment_live_bank_{bankNumber}.vpcf",
-                value => ParticleTextControlPointCodec.SetGlyph(
+                $"_segment_bank_{bankNumber}.vpcf",
+                value => ParticleTextControlPointCodec.SetSegment(
                     value,
-                    sequence,
-                    glyphX,
+                    bankSequences,
+                    x,
                     y,
                     scale));
-            segment.GlyphSlots[slotIndex] = new ParticleTextGlyphSession(
-                particle,
-                bankNumber,
-                sequence,
-                glyphX,
-                y,
-                scale);
+            segment.AddBankRoot(bankNumber, particle);
         }
     }
 
@@ -1030,13 +1022,11 @@ public sealed partial class SwiftParticleMenuDemoPlugin
             {
                 foreach (var segment in row.Segments)
                 {
-                    foreach (var glyph in segment.GlyphSlots)
+                    foreach (var bankRoot in segment.BankRoots.Values)
                     {
-                        if (glyph is null)
-                            continue;
                         yield return new ParticleTextEntityRef(
-                            glyph.Particle,
-                            glyph.EntityIndex);
+                            bankRoot.Particle,
+                            bankRoot.EntityIndex);
                     }
                 }
             }
@@ -1071,17 +1061,13 @@ public sealed partial class SwiftParticleMenuDemoPlugin
                     segmentIndex++)
                 {
                     var segment = row.Segments[segmentIndex];
-                    for (var glyphIndex = 0;
-                        glyphIndex < segment.GlyphSlots.Length;
-                        glyphIndex++)
+                    foreach (var (bankNumber, bankRoot) in segment.BankRoots)
                     {
-                        var glyph = segment.GlyphSlots[glyphIndex];
-                        if (glyph is not null && !glyph.Particle.IsValidEntity)
+                        if (!bankRoot.Particle.IsValidEntity)
                         {
-                            entityIndex = glyph.EntityIndex;
-                            role =
-                                $"row-{row.Definition.Id}-segment-{segmentIndex}" +
-                                $"-glyph-{glyphIndex}-bank-{glyph.Bank}";
+                            entityIndex = bankRoot.EntityIndex;
+                            role = $"row-{row.Definition.Id}-segment-{segmentIndex}" +
+                                $"-bank-{bankNumber}";
                             return true;
                         }
                     }
@@ -1104,10 +1090,7 @@ public sealed partial class SwiftParticleMenuDemoPlugin
                 .Select(_ => new ParticleTextSegmentSession())
                 .ToArray();
         public int ActiveEntityCount =>
-            Segments.Sum(segment =>
-                segment.GlyphSlots.Count(glyph => glyph is not null));
-        public int EmittedParticleCount =>
-            ActiveEntityCount;
+            Segments.Sum(segment => segment.BankRoots.Count);
         public string CurrentValue { get; set; } = currentValue;
         public string? ManualValue { get; set; }
         public long LastValueCheckAtMs { get; set; }
@@ -1115,25 +1098,35 @@ public sealed partial class SwiftParticleMenuDemoPlugin
 
     private sealed class ParticleTextSegmentSession
     {
-        public ParticleTextGlyphSession?[] GlyphSlots { get; } =
-            new ParticleTextGlyphSession?[ParticleTextControlPointSlotCount];
+        public Dictionary<int, ParticleTextBankRootSession> BankRoots { get; } = [];
+
+        public void AddBankRoot(int bankNumber, CParticleSystem particle)
+        {
+            ArgumentNullException.ThrowIfNull(particle);
+            if (!BankRoots.TryAdd(
+                    bankNumber,
+                    new ParticleTextBankRootSession(particle)))
+            {
+                throw new InvalidOperationException(
+                    $"Particle text bank root {bankNumber} already exists.");
+            }
+        }
+
+        public ParticleTextBankRootSession RemoveBankRoot(int bankNumber)
+        {
+            if (!BankRoots.Remove(bankNumber, out var bankRoot))
+            {
+                throw new InvalidOperationException(
+                    $"Particle text bank root {bankNumber} does not exist.");
+            }
+            return bankRoot;
+        }
     }
 
-    private sealed class ParticleTextGlyphSession(
-        CParticleSystem particle,
-        int bank,
-        int sequence,
-        float x,
-        float y,
-        float scale)
+    private sealed class ParticleTextBankRootSession(CParticleSystem particle)
     {
         public CParticleSystem Particle { get; } = particle;
         public uint EntityIndex { get; } = particle.Index;
-        public int Bank { get; } = bank;
-        public int Sequence { get; set; } = sequence;
-        public float X { get; set; } = x;
-        public float Y { get; set; } = y;
-        public float Scale { get; set; } = scale;
     }
 
     private readonly record struct ParticleTextEntityRef(

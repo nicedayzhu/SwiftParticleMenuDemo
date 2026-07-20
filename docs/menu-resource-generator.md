@@ -116,12 +116,14 @@ The generator also emits the isolated `!patlas` validation resources: one PoC pa
 The generator also invokes `generate_particle_text_assets.ps1`. Version 2
 developer `Rows` determine panel height and glyph capacity. It emits one baked
 panel, 64-sequence micro-banks (57 for the current 3630-glyph full pack), one
-reusable seven-slot live segment/bank VPCF per bank, a panel root, a whole-panel
-preview, and the runtime manifest. Each row is automatically split into one to
-three logical seven-glyph segments. Runtime text is batched by `(segment, bank)`:
-one stable live entity owns all slots for that pair and receives sequence and
-visibility CP updates. It does not create one entity per glyph. This namespace
-belongs to `!ptext`.
+renderer-less seven-slot `segment_bank_M` root per bank, its seven direct
+slot/bank glyph-child VPCFs, a panel root, a whole-panel preview, and the runtime
+manifest. Each row is automatically split into one to three logical seven-glyph
+segments. Runtime text is batched by `(segment, bank)`: one stable bank-root
+entity owns all seven slots for that pair and receives sequence and visibility CP
+updates. It does not create one entity per glyph. The baked panel remains intact
+as the only visible background; there is no per-segment backdrop or panel cutout.
+This namespace belongs to `!ptext`.
 
 `resources_src` is reproducible output. Do not directly edit its MKS, VTEX, or VPCF files for normal customization; the next generator run will replace those edits.
 
@@ -153,14 +155,16 @@ Page items and page-status resources each contain one real texture frame. Page v
 
 `particle_ui_atlas_poc_root.vpcf` uses the same four CP data components, but each slot owns only one particle. Its `C_OP_SetFloat` copies the selected CP component into output field 9, `PARTICLE_ATTRIBUTE_SEQUENCE_NUMBER`. The MKS compiles eleven single-frame sequences into one shared sheet; runtime changes update CPs every 750ms without creating another entity.
 
-`particle_text_runtime_root.vpcf` renders only the baked panel. The plugin maps
-Unicode scalars through `ParticleGlyphAtlas`, then uses one stable
-`particle_text_runtime_segment_live_bank_M.vpcf` batch per seven-character
-segment and actually used bank. Seven particles read CP16.xyz, CP17.z, CP33.z,
-and CP34.yz; CP33.xy carry the segment center, CP34.x carries scale, and CP17.xy
-retain teardown semantics. The per-segment/per-bank batch persists until panel
-close; blank or non-matching slots become radius zero, avoiding per-glyph entity
-churn.
+`particle_text_runtime_root.vpcf` renders only the intact baked panel. The plugin
+maps Unicode scalars through `ParticleGlyphAtlas`, then uses one stable
+`particle_text_runtime_segment_bank_M.vpcf` root per seven-character segment and
+actually used bank. This root has no renderer; its seven direct
+`segment_slot_N_bank_M.vpcf` glyph children read CP16.xyz, CP17.z, CP33.z, and
+CP34.yz. CP33.xy carry the segment center, CP34.x carries scale, and CP17.xy
+retain teardown semantics. CP17.x is the activation marker `1`, which the bank
+root and glyph children map to their persistent lifetime. The bank root persists
+until the panel closes; empty slot sequences simply render no glyph, avoiding
+per-glyph entity churn and any visible text backdrop.
 
 Overlay renderers must retain `m_bOnlyRenderInEffecsGameOverlay`, `m_flMinSize`, and `m_flMaxSize`. The generator validates these fields. Without the size fields, a valid networked particle can still render as an invisible zero-sized sprite while input and sounds continue to work.
 

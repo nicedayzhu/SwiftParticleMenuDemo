@@ -16,25 +16,27 @@ VPCF 或 manifest 坐标。
 ## 唯一受支持的运行时拓扑
 
 ```text
-定义 -> 生成器 -> manifest + 57 个共享的 64-sequence VTEX/VPCF
+定义 -> 生成器 -> manifest + 57 个共享的 64-sequence VTEX 字库
                          |
                          v
-玩家会话 -> 固定根面板 + 当前(逻辑文字段, bank)的 live batch
+玩家会话 -> 完整根面板 + 当前(逻辑文字段, bank)的银行根
                          |
                          v
                  仅在值变化时更新控制点
 ```
 
 一个逻辑文字段有 7 个字形槽。运行时对每个**当前实际需要**的 `(文字段, bank)` 创建一个
-持久的 `segment_live_bank_M` 实体，不是每个字一个实体。7 个汉字通常只需一个 batch；
-跨 bank 的文本才按 bank 增加 batch。新的值不再使用某 bank 时会关闭该 batch，因此玩家
-连续输入落在很多 CJK 区间的文本也不会让会话实体越积越多。
+持久的 `${ResourceName}_segment_bank_M.vpcf` 网络实体，不是每个字一个实体。银行根本身没有
+可见 renderer，只直接拥有 7 个 `segment_slot_N_bank_M` 字形子粒子。7 个汉字通常只需一个
+银行根；跨 bank 的文本才按 bank 增加根。新的值不再使用某 bank 时会关闭对应根，因此玩家连续
+输入落在很多 CJK 区间的文本也不会让会话实体越积越多。
 
-渲染器经 CP16/17/33/34 获得全部 7 个全局字形 ID，只把属于自身 64-sequence bank 的 ID
-映射到本地 frame，其他槽位完全透明。每个字形 batch 与面板位于同一屏幕平面，并使用明确的
-前景 renderer depth bias，防止独立 `info_particle_system` collection 被半透明卡片混合到后面。
-值变化时只写相同的复制 CP 契约，不会对每一位数字执行 Stop/Start；所以速度行应与所有动态行
-一样稳定。
+完整 `${ResourceName}_root.vpcf` 面板是唯一背景面；刻意不再生成分段底板，也不在面板纹理上
+挖空。字形子粒子经 CP16/17/33/34 获得全局字形 ID，只把属于自身 64-sequence bank 的 ID 映射
+到本地 frame；空白或不属于该 bank 的槽位保持透明。字形子粒子通过跨 collection 的 `m_flDepthSortBias` 排序渲染在完整面板之上：
+面板根 VPCF 使用 `+10`（先绘制、在底层），银行根使用 `-10`（后绘制、在上层）。
+同一银行根的 7 个直接子粒子共用一个 `CParticleCollection`，保证组内绘制关系稳定。值变化时只写同一份复制 CP 契约，
+不会对每一位数字执行 Stop/Start。
 
 ## 为什么保持每 bank 64 个 sequence
 
@@ -49,7 +51,8 @@ VPCF/VTEX，改成 16 会变成 227 个。这会增加预缓存记录、加载�
 
 - `Once` 仅在打开时采样；`Poll` 按配置间隔比较；`Push` 只由
   `TryPushParticleTextRowValue` 或 `ptext_set` 改变。值相同不写 CP。
-- 服务端等待初始 CP 状态有短暂复制窗口后才 Start；关闭时先写 VPCF 的结束信号再删除实体。
+- 服务端在 `Start` 前写入并复制全部初始 CP。面板根使用持久生命周期值；银行根在 CP17.x 写入
+  `1`，由其 VPCF 映射为持久生命周期。关闭时经统一粒子清理路径后再删除实体。
 - 面板实体仅发送给所属玩家。回合切换、断开、显式关闭、无效句柄和 manifest 重载都走同一套
   清理路径。
 - `ptext_layout reload` 先关闭全部会话，再只重开命令调用者的面板，避免旧字形映射残留。

@@ -161,8 +161,11 @@ without respawning. See [Particle Text Runtime](docs/particle-text-runtime.md).
 The default full character pack turns the sibling `All-Chinese-Character-Set`
 corpus into 57 automatically sharded 64-sequence glyph banks covering 3500 common
 Chinese characters plus English, digits, punctuation, and common symbols. Runtime
-updates are stable per-segment/per-bank batches, not per-glyph entities. Developers
-only list rare supplemental glyphs; plugin code still passes ordinary strings.
+creates only the currently used per-segment/per-bank `segment_bank_M` roots; each
+renderer-less root owns seven direct glyph children. The intact baked panel remains
+the sole background—there are no text-region cutouts or per-segment backdrops.
+Developers only list rare supplemental glyphs; plugin code still passes ordinary
+strings.
 
 ## Customizing the Menu
 

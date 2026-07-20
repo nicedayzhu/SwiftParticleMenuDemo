@@ -586,22 +586,29 @@ function Get-SlotControlPoint {
 function New-SegmentBankParticle {
     param(
         [string]$ResourceName,
+        [int]$SlotIndex,
         [int]$BankNumber,
         [int]$BankGlobalStart,
         [int]$BankGlyphCount,
+        [double]$SlotXOffset,
         [string]$Path
     )
 
+    $slotControlPoint = Get-SlotControlPoint -SlotIndex $SlotIndex
     $bankGlobalEnd = $BankGlobalStart + $BankGlyphCount - 1
     $content = Expand-Template `
         -RelativePath "particles/particle_text_segment.vpcf.tmpl" `
         -Values @{
             TEXTURE_RESOURCE = "materials/swift_particle_menu/${ResourceName}_glyphs_bank_${BankNumber}.vtex"
+            GLYPH_CONTROL_POINT = $slotControlPoint.ControlPoint
+            GLYPH_COMPONENT = $slotControlPoint.Component
             BANK_GLOBAL_START = $BankGlobalStart.ToString("0.000000", $culture)
             BANK_GLOBAL_END = $bankGlobalEnd.ToString("0.000000", $culture)
             BANK_LOCAL_END = ($BankGlyphCount - 1).ToString("0.000000", $culture)
             BANK_VISIBILITY_START = ($BankGlobalStart - 0.25).ToString("0.000000", $culture)
             BANK_VISIBILITY_END = ($bankGlobalEnd + 0.25).ToString("0.000000", $culture)
+            SLOT_X_OUTPUT_MIN = ($SlotXOffset - 5.0).ToString("0.000000", $culture)
+            SLOT_X_OUTPUT_MAX = ($SlotXOffset + 5.0).ToString("0.000000", $culture)
         }
 
     if (([regex]::Matches($content, 'm_nOutputField = 9')).Count -ne 1 -or
@@ -613,30 +620,34 @@ function New-SegmentBankParticle {
     Save-TextFileIfChanged -Content $content -Path $Path
 }
 
-function New-SegmentRootParticle {
+function New-SegmentBankRootParticle {
     param(
         [string]$ResourceName,
         [int]$SlotCount,
-        [int]$BankCount,
+        [int]$BankNumber,
         [string]$Path
     )
 
     $children = [System.Text.StringBuilder]::new()
     for ($slot = 0; $slot -lt $SlotCount; $slot++) {
-        for ($bank = 1; $bank -le $BankCount; $bank++) {
-            [void]$children.AppendLine("        {")
-            [void]$children.AppendLine((
-                '            m_ChildRef = resource:"particles/swift_particle_menu/{0}_segment_slot_{1}_bank_{2}.vpcf"' -f
-                $ResourceName,
-                ($slot + 1),
-                $bank))
-            [void]$children.AppendLine("        },")
-        }
+        [void]$children.AppendLine("        {")
+        [void]$children.AppendLine((
+            '            m_ChildRef = resource:"particles/swift_particle_menu/{0}_segment_slot_{1}_bank_{2}.vpcf"' -f
+            $ResourceName,
+            ($slot + 1),
+            $BankNumber))
+        [void]$children.AppendLine("        },")
     }
 
     $content = Expand-Template `
         -RelativePath "particles/particle_text_segment_root.vpcf.tmpl" `
-        -Values @{ CHILD_REFS = $children.ToString().TrimEnd() }
+        -Values @{
+            CHILD_REFS = $children.ToString().TrimEnd()
+        }
+    $expectedChildCount = $SlotCount
+    if (([regex]::Matches($content, 'm_ChildRef = resource:')).Count -ne $expectedChildCount) {
+        throw "Particle Text bank root must contain exactly $expectedChildCount slot children."
+    }
     Save-TextFileIfChanged -Content $content -Path $Path
 }
 
@@ -669,6 +680,9 @@ function Remove-StaleParticleTextBankAssets {
             $_.Name -eq "${ResourceName}_anchor.png" -or
             $_.Name -eq "${ResourceName}_anchor.mks" -or
             $_.Name -eq "${ResourceName}_anchor.vtex" -or
+            $_.Name -eq "${ResourceName}_segment_backdrop.png" -or
+            $_.Name -eq "${ResourceName}_segment_backdrop.mks" -or
+            $_.Name -eq "${ResourceName}_segment_backdrop.vtex" -or
             $_.Name -match "^$([regex]::Escape($ResourceName))_glyphs_bank_\d+\.(mks|vtex)$"
         }) {
         if (!$expectedMaterialFiles.Contains($file.Name)) {
@@ -679,20 +693,24 @@ function Remove-StaleParticleTextBankAssets {
     $expectedParticleFiles = [System.Collections.Generic.HashSet[string]]::new(
         [System.StringComparer]::OrdinalIgnoreCase)
     for ($bank = 1; $bank -le $BankCount; $bank++) {
-        [void]$expectedParticleFiles.Add(
-            "${ResourceName}_segment_live_bank_${bank}.vpcf")
+        [void]$expectedParticleFiles.Add("${ResourceName}_segment_bank_${bank}.vpcf")
+    }
+    for ($slot = 1; $slot -le $SlotCount; $slot++) {
+        for ($bank = 1; $bank -le $BankCount; $bank++) {
+            [void]$expectedParticleFiles.Add(
+                "${ResourceName}_segment_slot_${slot}_bank_${bank}.vpcf")
+        }
     }
     foreach ($file in Get-ChildItem -LiteralPath $ParticleDirectory -File |
         Where-Object {
-            $_.Name -match "^$([regex]::Escape($ResourceName))_(slot_\d+_bank_\d+|segment_slot_\d+_bank_\d+|segment(?:_live)?_bank_\d+(?:_slot_\d+)?|segment_root)\.vpcf$"
+            $_.Name -match "^$([regex]::Escape($ResourceName))_(slot_\d+_bank_\d+|segment_slot_\d+_bank_\d+|segment(?:_live)?_bank_\d+(?:_slot_\d+)?|segment_root|segment_bank_\d+)\.vpcf$"
         }) {
         if (!$expectedParticleFiles.Contains($file.Name)) {
             Remove-Item -LiteralPath $file.FullName -Force
         }
     }
 
-    # Current live banks are one direct-CP glyph VPCF. Any slot children belong
-    # to the retired inherited-child experiment and are removed here.
+    # Remove the older whole-text root if it survives from a v1 generation.
     $legacyTextRoot = Join-Path $ParticleDirectory "${ResourceName}_text_root.vpcf"
     if (Test-Path -LiteralPath $legacyTextRoot -PathType Leaf) {
         Remove-Item -LiteralPath $legacyTextRoot -Force
@@ -1126,15 +1144,30 @@ for ($bankIndex = 0; $bankIndex -lt $sequenceBankCount; $bankIndex++) {
         -GlyphCount $bankGlyphCount `
         -Path (Join-Path $OutputDir "${resourceName}_glyphs_bank_${bankNumber}.mks")
 
-    New-SegmentBankParticle `
+    for ($slotIndex = 0; $slotIndex -lt $slotCount; $slotIndex++) {
+        $slotXOffset = ($slotIndex - (($slotCount - 1) * 0.5)) *
+            ($geometry.SegmentAdvance / $slotCount / $geometry.TextScale)
+        New-SegmentBankParticle `
+            -ResourceName $resourceName `
+            -SlotIndex $slotIndex `
+            -BankNumber $bankNumber `
+            -BankGlobalStart $bankGlobalStart `
+            -BankGlyphCount $bankGlyphCount `
+            -SlotXOffset $slotXOffset `
+            -Path (Join-Path $ParticleDir (
+                "{0}_segment_slot_{1}_bank_{2}.vpcf" -f
+                $resourceName,
+                ($slotIndex + 1),
+                $bankNumber))
+    }
+}
+for ($bankNumber = 1; $bankNumber -le $sequenceBankCount; $bankNumber++) {
+    New-SegmentBankRootParticle `
         -ResourceName $resourceName `
+        -SlotCount $slotCount `
         -BankNumber $bankNumber `
-        -BankGlobalStart $bankGlobalStart `
-        -BankGlyphCount $bankGlyphCount `
         -Path (Join-Path $ParticleDir (
-            "{0}_segment_live_bank_{1}.vpcf" -f
-            $resourceName,
-            $bankNumber))
+            "{0}_segment_bank_{1}.vpcf" -f $resourceName, $bankNumber))
 }
 New-PanelRootParticle `
     -ResourceName $resourceName `

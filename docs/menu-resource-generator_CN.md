@@ -115,11 +115,13 @@ pwsh -NoProfile -ExecutionPolicy Bypass -File .\tools\generate_menu_assets.ps1 -
 
 生成器还会调用 `generate_particle_text_assets.ps1`。Version 2
 `particle_text_ui.json` 中的开发者 `Rows` 决定面板高度和字符容量。生成器输出
-1 张固定面板、每 bank 64 个 sequence 的 micro-bank（当前 3630 字形完整包实际为
-57 个）、每个 bank 1 个可复用的七槽 live segment/bank VPCF、面板 root、整板预览和
-manifest。每行按最大长度自动拆成 1–3 个逻辑七槽文字段。运行时以“文字段 + bank”
-批处理：一个稳定 live 实体拥有该组合的全部槽位，只接收 sequence/可见性 CP 更新，
-不会每个字形创建一个实体。该命名空间只属于 `!ptext`。
+1 张固定且完整的面板、每 bank 64 个 sequence 的 micro-bank（当前 3630 字形完整包
+实际为 57 个）、每个 bank 1 个无 renderer 的七槽 `segment_bank_M` root、它的 7 个
+直接 slot/bank 字形子 VPCF、面板 root、整板预览和 manifest。每行按最大长度自动拆成
+1–3 个逻辑七槽文字段。运行时以“文字段 + bank”批处理：一个稳定 bank-root 实体拥有
+该组合的全部 7 个槽位，只接收 sequence/可见性 CP 更新，不会每个字形创建一个实体。
+完整固定面板是唯一可见背景：没有每段 backdrop，也不挖空面板。该命名空间只属于
+`!ptext`。
 
 `resources_src` 是可重复生成的输出。正常客制化不要直接编辑其中的 MKS、VTEX 或 VPCF；下一次生成会覆盖这些修改。
 
@@ -151,12 +153,14 @@ manifest。每行按最大长度自动拆成 1–3 个逻辑七槽文字段。�
 
 `particle_ui_atlas_poc_root.vpcf` 使用相同的四个 CP 数据分量，但每个槽只有一个粒子。槽粒子的 `C_OP_SetFloat` 把对应 CP 分量写入输出字段 9，也就是 `PARTICLE_ATTRIBUTE_SEQUENCE_NUMBER`。MKS 将 11 个单帧 sequence 编译为一张共享图集；运行时每 750ms 改变 CP，不创建新实体。
 
-`particle_text_runtime_root.vpcf` 只绘制固定面板。插件通过
-`ParticleGlyphAtlas` 把 Unicode scalar 映射为 sequence，并按 7 字符段与实际字库
-使用稳定的 `particle_text_runtime_segment_live_bank_M.vpcf` 批次。每个“文字段 +
-bank”组合只有一个实体；实体内的 7 个粒子读取 CP16.xyz、CP17.z、CP33.z、CP34.yz。
-CP33.xy 表示逻辑文字段中心，CP34.x 表示缩放，CP17.xy 继续用于清理。批次会复用到
-面板关闭，空白或不属于该 bank 的槽通过 radius 0 隐藏，不再因每个字形变化反复重建。
+`particle_text_runtime_root.vpcf` 只绘制完整固定面板。插件通过
+`ParticleGlyphAtlas` 把 Unicode scalar 映射为 sequence，并按 7 字符段与实际使用的
+bank 创建稳定的 `particle_text_runtime_segment_bank_M.vpcf` root。该 root 没有
+renderer；它的 7 个直接 `segment_slot_N_bank_M.vpcf` 字形子粒子读取
+CP16.xyz、CP17.z、CP33.z、CP34.yz。CP33.xy 表示逻辑文字段中心，CP34.x 表示缩放，
+CP17.xy 继续用于清理。CP17.x 的 `1` 是激活标记，bank root 与字形子粒子将其映射为
+持久生命周期。bank root 会复用到面板关闭；空槽只是不绘制字形，不再因每个字形变化
+反复重建，也不会产生可见的文字 backdrop。
 
 overlay renderer 必须保留 `m_bOnlyRenderInEffecsGameOverlay`、`m_flMinSize` 和 `m_flMaxSize`。生成器会验证它们；缺少尺寸字段时，粒子虽然已联网且输入正常，sprite 仍可能以零尺寸不可见。
 
