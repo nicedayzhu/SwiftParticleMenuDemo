@@ -1086,7 +1086,7 @@ for ($bankIndex = 0; $bankIndex -lt $sequenceBankCount; $bankIndex++) {
         # (CP34.x), NOT the position, because the panel VPCF also uses raw
         # CP33.xy without a TextScale division.
         $slotXOffset = ($slotIndex - (($slotCount - 1) * 0.5)) *
-            ($geometry.SegmentAdvance / $slotCount)
+            ($geometry.SegmentAdvance / $slotCount / $geometry.TextScale)
         New-SegmentBankParticle `
             -ResourceName $resourceName `
             -SlotIndex $slotIndex `
