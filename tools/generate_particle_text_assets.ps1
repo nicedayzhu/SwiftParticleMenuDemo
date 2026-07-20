@@ -1145,8 +1145,12 @@ for ($bankIndex = 0; $bankIndex -lt $sequenceBankCount; $bankIndex++) {
         -Path (Join-Path $OutputDir "${resourceName}_glyphs_bank_${bankNumber}.mks")
 
     for ($slotIndex = 0; $slotIndex -lt $slotCount; $slotIndex++) {
+        # Slot X offset is in raw layout units so segment positions match the
+        # panel coordinate space. TextScale only governs the SIZE multiplier
+        # (CP34.x), NOT the position, because the panel VPCF also uses raw
+        # CP33.xy without a TextScale division.
         $slotXOffset = ($slotIndex - (($slotCount - 1) * 0.5)) *
-            ($geometry.SegmentAdvance / $slotCount / $geometry.TextScale)
+            ($geometry.SegmentAdvance / $slotCount)
         New-SegmentBankParticle `
             -ResourceName $resourceName `
             -SlotIndex $slotIndex `

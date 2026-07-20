@@ -234,10 +234,18 @@ public sealed partial class SwiftParticleMenuDemoPlugin
         }
 
         particleTextRuntimeLayout = new ParticleTextLayout(x, y, scale);
-        if (particleTextDemoSessions.TryGetValue(player.Slot, out var session))
+        if (particleTextDemoSessions.TryGetValue(player.Slot, out var session)
+            && session.PanelParticle is { IsValidEntity: true })
         {
             session.Layout = particleTextRuntimeLayout.Copy();
             ApplyParticleTextPanelLayout(session);
+        }
+        else if (particleTextDemoSessions.ContainsKey(player.Slot))
+        {
+            context.Reply(
+                "[ParticleText] The panel particle is no longer valid; " +
+                "close and reopen the panel to apply the new layout.");
+            return;
         }
 
         ReplyParticleTextLayout(
@@ -369,14 +377,15 @@ public sealed partial class SwiftParticleMenuDemoPlugin
         try
         {
             var layout = particleTextRuntimeLayout.Copy();
+            var ts = atlas.TextScale;
             var panelParticle = SpawnParticleTextEntity(
                 player.Slot,
                 eye,
                 $"particles/swift_particle_menu/{atlas.ResourceName}_root.vpcf",
                 particle => ParticleTextControlPointCodec.SetPanelLayout(
                     particle,
-                    layout.X,
-                    layout.Y,
+                    layout.X / ts,
+                    layout.Y / ts,
                     layout.Scale));
             createdParticles.Add(panelParticle);
             var rowSessions = new List<ParticleTextRowSession>();
@@ -686,10 +695,15 @@ public sealed partial class SwiftParticleMenuDemoPlugin
 
     private void ApplyParticleTextPanelLayout(ParticleTextPanelSession session)
     {
+        // Divide X/Y by TextScale so the panel shares the same text-space
+        // coordinate system as the glyph segments.  Without this division
+        // the panel moves at 1x speed while segments move at 1/TextScale
+        // (~13x) during ptext_layout repositioning, causing text drift.
+        var ts = session.Atlas.TextScale;
         ParticleTextControlPointCodec.SetPanelLayout(
             session.PanelParticle,
-            session.Layout.X,
-            session.Layout.Y,
+            session.Layout.X / ts,
+            session.Layout.Y / ts,
             session.Layout.Scale);
         foreach (var row in session.Rows)
         {
@@ -710,6 +724,9 @@ public sealed partial class SwiftParticleMenuDemoPlugin
             row.X +
             (centeredSegment * atlas.SegmentAdvance);
         var logicalY = layout.Y + row.Y;
+        // X/Y are in text-space (divided by TextScale) so the panel, every
+        // segment, and the VPCF SlotXOffset all share one coordinate system.
+        // TextScale also governs the CP34.x size multiplier.
         return (
             logicalX / atlas.TextScale,
             logicalY / atlas.TextScale,

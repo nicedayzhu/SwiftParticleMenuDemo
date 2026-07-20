@@ -87,7 +87,8 @@ public sealed partial class SwiftParticleMenuDemoPlugin
         if (context.Args.Length != 3 ||
             !TryParseParticleAtlasPocFloat(context.Args[0], out var x) ||
             !TryParseParticleAtlasPocFloat(context.Args[1], out var y) ||
-            !TryParseParticleAtlasPocFloat(context.Args[2], out var scale))
+            !TryParseParticleAtlasPocFloat(context.Args[2], out var scale) ||
+            scale <= 0f)
         {
             context.Reply(
                 "[ParticleAtlasPoC] Usage: patlas_layout <x> <y> <scale> | " +
@@ -188,7 +189,7 @@ public sealed partial class SwiftParticleMenuDemoPlugin
             value,
             NumberStyles.Float,
             CultureInfo.InvariantCulture,
-            out result);
+            out result) && float.IsFinite(result);
     }
 
     private void ToggleParticleAtlasPocFromCommand(ICommandContext context)

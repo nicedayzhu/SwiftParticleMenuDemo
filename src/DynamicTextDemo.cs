@@ -79,7 +79,8 @@ public sealed partial class SwiftParticleMenuDemoPlugin
         if (context.Args.Length != 3 ||
             !TryParseInvariantFloat(context.Args[0], out var x) ||
             !TryParseInvariantFloat(context.Args[1], out var y) ||
-            !TryParseInvariantFloat(context.Args[2], out var scale))
+            !TryParseInvariantFloat(context.Args[2], out var scale) ||
+            scale <= 0f)
         {
             context.Reply("[DynamicInfo] Usage: pspeed_layout <x> <y> <scale> | pspeed_layout reload");
             return;
@@ -177,7 +178,7 @@ public sealed partial class SwiftParticleMenuDemoPlugin
             value,
             NumberStyles.Float,
             CultureInfo.InvariantCulture,
-            out result);
+            out result) && float.IsFinite(result);
     }
 
     private void ToggleDynamicTextDemoFromCommand(ICommandContext context)
