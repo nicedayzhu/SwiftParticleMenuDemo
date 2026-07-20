@@ -35,6 +35,10 @@ menu-studio.cmd
 
 设计器只监听本机 `127.0.0.1:41737`，不依赖 npm 安装或外部网络。再次启动会复用已经运行的本地服务。
 
+**环境要求**：[Node.js](https://nodejs.org) ≥ 18 以及 [PowerShell 7+](https://github.com/PowerShell/PowerShell)
+（`pwsh`）。普通 Windows PowerShell 5.1 (`powershell.exe`) 无法运行资源生成器。
+执行 `pwsh --version` 确认已安装。
+
 ## 交互菜单工作流
 
 1. 选择“交互菜单”。

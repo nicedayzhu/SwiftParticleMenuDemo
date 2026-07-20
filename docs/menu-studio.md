@@ -17,6 +17,10 @@ menu-studio.cmd
 
 The dependency-free local service listens only on `127.0.0.1:41737`.
 
+**Requirements**: [Node.js](https://nodejs.org) ≥ 18 and [PowerShell 7+](https://github.com/PowerShell/PowerShell)
+(`pwsh`). Standard Windows PowerShell 5.1 (`powershell.exe`) cannot run the
+asset generators. Verify with `pwsh --version`.
+
 ## Interactive menu
 
 Edit the fixed labels and action list, reorder actions, and test hover/click/paging in the central preview. The interactive Live Preview composes the actual generated shell, item, highlight, pagination, navigation, and cursor PNG layers; it does not draw a CSS approximation. Selecting **Generate project** writes `menu_definition.json`, invokes the existing authoring pipeline, and produces:

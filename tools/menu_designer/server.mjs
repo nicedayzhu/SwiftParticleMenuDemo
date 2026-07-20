@@ -355,6 +355,12 @@ const server = createServer(async (request, response) => {
           "/project/build/menu-authoring/MenuActions.generated.cs.txt",
         informationStubUrl:
           "/project/build/menu-authoring/ParticleTextBinding.generated.cs.txt",
+        nextSteps: [
+          "1. Copy build/menu-authoring/MenuActions.generated.cs.txt cases into src/MenuActions.cs",
+          "2. Copy build/menu-authoring/ParticleTextBinding.generated.cs.txt cases into src/ParticleTextRowValues.cs",
+          "3. Run: pwsh build_and_deploy.ps1",
+          "4. Restart server or reload the plugin"
+        ],
         queue
       });
       return;

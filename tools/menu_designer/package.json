@@ -1,0 +1,13 @@
+{
+  "name": "swift-particle-menu-studio",
+  "private": true,
+  "type": "module",
+  "description": "Visual designer for CS2 Swift Particle Menu — interactive menus and dynamic information panels",
+  "engines": {
+    "node": ">=18.0.0"
+  },
+  "scripts": {
+    "start": "node launch.mjs",
+    "test": "node --test designer-core.test.mjs && node --test serial-work-queue.test.mjs && node --test ../menu_preview/preview_model.test.js"
+  }
+}
