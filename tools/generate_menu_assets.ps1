@@ -24,9 +24,9 @@ if ($PSVersionTable.PSEdition -ne "Core" -or $PSVersionTable.PSVersion.Major -lt
         -ParticleTextDefinitionPath $ParticleTextDefinitionPath `
         -PreviewDir $PreviewDir
     exit $LASTEXITCODE
-
-Import-Module (Join-Path $PSScriptRoot "_common.psm1") -Force
 }
+
+. (Join-Path $PSScriptRoot "_common.ps1")
 
 Add-Type -AssemblyName System.Drawing
 
@@ -204,30 +204,6 @@ function Expand-ParticleAtlasPocSpriteParticle {
             CENTER_Y_OUTPUT0 = (-5.0 + $CenterYOffset).ToString("0.000000", $culture)
             CENTER_Y_OUTPUT1 = (5.0 + $CenterYOffset).ToString("0.000000", $culture)
         }
-}
-
-            }
-
-            if ($isSame) {
-                return
-            }
-        }
-
-        # Source 2 ignores EOL choice, terminal newlines, and trailing horizontal
-        # whitespace in these text formats. Do not rewrite a file (and dirty its
-        # worktree stat) when formatting is the only difference.
-        $existingText = $encoding.GetString($existing)
-        $generatedText = $encoding.GetString($generated)
-        $canonicalExisting = $existingText.Replace("`r`n", "`n").Replace("`r", "`n")
-        $canonicalGenerated = $generatedText.Replace("`r`n", "`n").Replace("`r", "`n")
-        $canonicalExisting = [regex]::Replace($canonicalExisting, '[ \t]+(?=\n|$)', '').TrimEnd("`n")
-        $canonicalGenerated = [regex]::Replace($canonicalGenerated, '[ \t]+(?=\n|$)', '').TrimEnd("`n")
-        if ($canonicalExisting -ceq $canonicalGenerated) {
-            return
-        }
-    }
-
-    [System.IO.File]::WriteAllBytes($Path, $generated)
 }
 
 function Save-MenuBitmapIfChanged {

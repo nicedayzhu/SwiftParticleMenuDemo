@@ -1,11 +1,11 @@
-# _common.psm1 — Shared PowerShell helpers for Swift Particle Menu toolchain.
+# _common.ps1 — Shared PowerShell helpers for Swift Particle Menu toolchain.
 #
 # This module eliminates duplicated code across generate_menu_assets.ps1,
 # generate_particle_text_assets.ps1, and other PS1 scripts.  All functions
 # are designed to work in scripts that use 'Set-StrictMode -Off' (default).
 #
-# Usage in caller scripts:
-#   Import-Module (Join-Path $PSScriptRoot "_common.psm1") -Force
+# Dot-sourced by generate_menu_assets.ps1, generate_particle_text_assets.ps1,
+# and other toolchain scripts.  Usage:
 
 # ---------------------------------------------------------------------------
 # Get-JsonValue  —  safely read a property from a parsed JSON object
@@ -90,7 +90,7 @@ function Expand-Template {
 
     $root = $null
     foreach ($varName in @('TemplateRoot', 'templateRoot')) {
-        $var = Get-Variable -Name $varName -Scope 1 -ErrorAction SilentlyContinue
+        $var = Get-Variable -Name $varName -ErrorAction SilentlyContinue
         if ($var) {
             $root = $var.Value
             break

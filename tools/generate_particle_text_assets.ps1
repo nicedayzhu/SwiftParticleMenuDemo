@@ -12,7 +12,7 @@ if ($PSVersionTable.PSEdition -ne "Core" -or $PSVersionTable.PSVersion.Major -lt
     throw "PowerShell 7+ (pwsh) is required for Unicode Rune-safe Particle Text generation."
 }
 
-Import-Module (Join-Path $PSScriptRoot "_common.psm1") -Force
+. (Join-Path $PSScriptRoot "_common.ps1")
 
 Add-Type -AssemblyName System.Drawing
 
