@@ -12,29 +12,12 @@ if ($PSVersionTable.PSEdition -ne "Core" -or $PSVersionTable.PSVersion.Major -lt
     throw "PowerShell 7+ (pwsh) is required for Unicode Rune-safe Particle Text generation."
 }
 
+Import-Module (Join-Path $PSScriptRoot "_common.psm1") -Force
+
 Add-Type -AssemblyName System.Drawing
 
 $templateRoot = Join-Path $PSScriptRoot "templates"
 $culture = [System.Globalization.CultureInfo]::InvariantCulture
-
-function Get-JsonValue {
-    param(
-        [object]$Object,
-        [string]$Name,
-        [object]$Default
-    )
-
-    if ($null -eq $Object) {
-        return $Default
-    }
-
-    $property = $Object.PSObject.Properties[$Name]
-    if ($null -eq $property -or $null -eq $property.Value) {
-        return $Default
-    }
-
-    return $property.Value
-}
 
 function ConvertTo-RuneStrings {
     param([AllowEmptyString()][string]$Text)
@@ -122,56 +105,9 @@ function Get-ParticleTextPalette {
     }
 }
 
-function Expand-Template {
-    param(
-        [string]$RelativePath,
-        [hashtable]$Values = @{}
-    )
 
-    $path = Join-Path $templateRoot $RelativePath
-    if (!(Test-Path -LiteralPath $path)) {
-        throw "Particle Text template not found: $path"
-    }
 
-    $content = Get-Content -Raw -LiteralPath $path
-    foreach ($entry in $Values.GetEnumerator()) {
-        $content = $content.Replace(
-            "{{$($entry.Key)}}",
-            [string]$entry.Value,
-            [System.StringComparison]::Ordinal)
-    }
 
-    $unresolved = @(
-        [regex]::Matches($content, '\{\{[A-Z0-9_]+\}\}') |
-            ForEach-Object Value |
-            Sort-Object -Unique
-    )
-    if ($unresolved.Count -gt 0) {
-        throw "Particle Text template '$RelativePath' has unresolved values: $($unresolved -join ', ')"
-    }
-
-    return $content
-}
-
-function Save-TextFileIfChanged {
-    param(
-        [string]$Content,
-        [string]$Path
-    )
-
-    $parent = Split-Path -Parent $Path
-    New-Item -ItemType Directory -Force -Path $parent | Out-Null
-    $encoding = [System.Text.UTF8Encoding]::new($false)
-    $generated = $encoding.GetBytes($Content)
-    if (Test-Path -LiteralPath $Path) {
-        $existing = [System.IO.File]::ReadAllBytes($Path)
-        if ([System.Linq.Enumerable]::SequenceEqual($generated, $existing)) {
-            return
-        }
-    }
-
-    [System.IO.File]::WriteAllBytes($Path, $generated)
-}
 
 function Save-BitmapIfChanged {
     param(

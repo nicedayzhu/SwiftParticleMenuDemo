@@ -24,6 +24,8 @@ if ($PSVersionTable.PSEdition -ne "Core" -or $PSVersionTable.PSVersion.Major -lt
         -ParticleTextDefinitionPath $ParticleTextDefinitionPath `
         -PreviewDir $PreviewDir
     exit $LASTEXITCODE
+
+Import-Module (Join-Path $PSScriptRoot "_common.psm1") -Force
 }
 
 Add-Type -AssemblyName System.Drawing
@@ -31,24 +33,6 @@ Add-Type -AssemblyName System.Drawing
 New-Item -ItemType Directory -Force -Path $OutputDir | Out-Null
 $TemplateRoot = Join-Path $PSScriptRoot "templates"
 
-function Get-JsonValue {
-    param(
-        [object]$Object,
-        [string]$Name,
-        [object]$Default
-    )
-
-    if ($null -eq $Object) {
-        return $Default
-    }
-
-    $property = $Object.PSObject.Properties[$Name]
-    if ($null -eq $property -or $null -eq $property.Value) {
-        return $Default
-    }
-
-    return $property.Value
-}
 
 function ConvertTo-MenuColor {
     param(
@@ -118,35 +102,6 @@ function Read-MenuConfig {
     return $raw | ConvertFrom-Json
 }
 
-function Expand-MenuTemplate {
-    param(
-        [Parameter(Mandatory)]
-        [string]$RelativePath,
-        [hashtable]$Values = @{}
-    )
-
-    $templatePath = Join-Path $TemplateRoot $RelativePath
-    if (!(Test-Path -LiteralPath $templatePath)) {
-        throw "Menu asset template not found: $templatePath"
-    }
-
-    $content = [System.IO.File]::ReadAllText($templatePath)
-    foreach ($entry in $Values.GetEnumerator()) {
-        $content = $content.Replace("{{$($entry.Key)}}", [string]$entry.Value)
-    }
-
-    $unresolved = [regex]::Match($content, '\{\{[A-Z0-9_]+\}\}')
-    if ($unresolved.Success) {
-        throw "Template '$RelativePath' has unresolved placeholder $($unresolved.Value)."
-    }
-
-    # Generated Source 2 text files historically use the host PowerShell line
-    # ending and have no terminal newline. Template checkout EOL settings must
-    # therefore not leak into generated resources.
-    $content = $content.Replace("`r`n", "`n").Replace("`r", "`n")
-    $content = $content.Replace("`n", [System.Environment]::NewLine)
-    return $content.TrimEnd("`r", "`n")
-}
 
 function Remove-TrailingWhitespace {
     param([string]$Content)
@@ -195,7 +150,7 @@ function Expand-MenuSpriteParticle {
         $values.VISIBILITY_OPERATOR = $VisibilityOperator.TrimEnd("`r", "`n") + "`r`n"
     }
 
-    return Expand-MenuTemplate `
+    return Expand-Template `
         -RelativePath "particles/sprite.vpcf.tmpl" `
         -Values $values
 }
@@ -223,7 +178,7 @@ function Expand-DynamicTextDemoSpriteParticle {
         $values.VISIBILITY_OPERATOR = $VisibilityOperator.TrimEnd("`r", "`n") + "`r`n"
     }
 
-    return Expand-MenuTemplate `
+    return Expand-Template `
         -RelativePath "particles/dynamic_text_demo_sprite.vpcf.tmpl" `
         -Values $values
 }
@@ -239,7 +194,7 @@ function Expand-ParticleAtlasPocSpriteParticle {
     )
 
     $culture = [System.Globalization.CultureInfo]::InvariantCulture
-    return Expand-MenuTemplate `
+    return Expand-Template `
         -RelativePath "particles/particle_ui_atlas_sprite.vpcf.tmpl" `
         -Values @{
             TEXTURE_RESOURCE = $TextureResource
@@ -251,23 +206,6 @@ function Expand-ParticleAtlasPocSpriteParticle {
         }
 }
 
-function Save-TextFileIfChanged {
-    param(
-        [string]$Content,
-        [string]$Path
-    )
-
-    $encoding = [System.Text.UTF8Encoding]::new($false)
-    $generated = $encoding.GetBytes($Content)
-    if (Test-Path -LiteralPath $Path) {
-        $existing = [System.IO.File]::ReadAllBytes($Path)
-        if ($existing.Length -eq $generated.Length) {
-            $isSame = $true
-            for ($i = 0; $i -lt $generated.Length; $i++) {
-                if ($existing[$i] -ne $generated[$i]) {
-                    $isSame = $false
-                    break
-                }
             }
 
             if ($isSame) {
@@ -1489,13 +1427,13 @@ function New-MenuRootParticleDefinition {
 
     $childRefs = @(
         foreach ($childResource in $childResources) {
-            (Expand-MenuTemplate `
+            (Expand-Template `
                 -RelativePath "particles/child_ref.vpcf.fragment" `
                 -Values @{ CHILD_RESOURCE = $childResource }).TrimEnd("`r", "`n")
         }
     ) -join "`r`n"
 
-    $childrenBlock = Expand-MenuTemplate `
+    $childrenBlock = Expand-Template `
         -RelativePath "particles/children.vpcf.fragment" `
         -Values @{ CHILD_REFS = $childRefs }
     $content = Expand-MenuSpriteParticle `
@@ -1522,14 +1460,14 @@ function New-DynamicTextDemoRootParticleDefinition {
         for ($slot = 1; $slot -le 4; $slot++) {
             for ($digit = 0; $digit -le 9; $digit++) {
                 $childResource = "dynamic_text_demo_slot_{0}_digit_{1}.vpcf" -f $slot, $digit
-                (Expand-MenuTemplate `
+                (Expand-Template `
                     -RelativePath "particles/child_ref.vpcf.fragment" `
                     -Values @{ CHILD_RESOURCE = $childResource }).TrimEnd("`r", "`n")
             }
         }
     ) -join "`r`n"
 
-    $childrenBlock = Expand-MenuTemplate `
+    $childrenBlock = Expand-Template `
         -RelativePath "particles/children.vpcf.fragment" `
         -Values @{ CHILD_REFS = $childRefs }
     $content = Expand-DynamicTextDemoSpriteParticle `
@@ -1564,7 +1502,7 @@ function New-DynamicTextDemoDigitParticleDefinition {
     $vectorComponent = if ($SlotIndex -lt 3) { $SlotIndex } else { 2 }
     $culture = [System.Globalization.CultureInfo]::InvariantCulture
     $digitValue = [double]$Digit
-    $visibilityOperator = Expand-MenuTemplate `
+    $visibilityOperator = Expand-Template `
         -RelativePath "particles/dynamic_text_demo_digit_visibility.vpcf.fragment" `
         -Values @{
             DIGIT_CONTROL_POINT = $controlPoint
@@ -1594,7 +1532,7 @@ function New-ParticleAtlasPocRootParticleDefinition {
 
     $childRefs = @(
         for ($slot = 1; $slot -le 4; $slot++) {
-            (Expand-MenuTemplate `
+            (Expand-Template `
                 -RelativePath "particles/child_ref.vpcf.fragment" `
                 -Values @{
                     CHILD_RESOURCE = "particle_ui_atlas_poc_slot_{0}.vpcf" -f $slot
@@ -1602,7 +1540,7 @@ function New-ParticleAtlasPocRootParticleDefinition {
         }
     ) -join "`r`n"
 
-    $childrenBlock = Expand-MenuTemplate `
+    $childrenBlock = Expand-Template `
         -RelativePath "particles/children.vpcf.fragment" `
         -Values @{ CHILD_REFS = $childRefs }
     $content = Expand-DynamicTextDemoSpriteParticle `
@@ -1633,7 +1571,7 @@ function New-ParticleAtlasPocSlotParticleDefinition {
     # available for runtime overlay placement.
     $controlPoint = if ($SlotIndex -lt 3) { 16 } else { 33 }
     $vectorComponent = if ($SlotIndex -lt 3) { $SlotIndex } else { 2 }
-    $sequenceOperator = Expand-MenuTemplate `
+    $sequenceOperator = Expand-Template `
         -RelativePath "particles/particle_ui_atlas_sequence.vpcf.fragment" `
         -Values @{
             SEQUENCE_CONTROL_POINT = $controlPoint
@@ -1676,7 +1614,7 @@ function New-MenuParticleDefinition {
 
     $texturePath = "materials/swift_particle_menu/$TextureName.vtex"
     if ($TextureName -eq "menu_highlight") {
-        $visibilityOperator = Expand-MenuTemplate `
+        $visibilityOperator = Expand-Template `
             -RelativePath "particles/highlight_visibility.vpcf.fragment"
         $content = Expand-MenuSpriteParticle `
             -TextureResource $texturePath `
@@ -1703,7 +1641,7 @@ function New-MenuParticleDefinition {
         $visibilityOperator = ""
         $culture = [System.Globalization.CultureInfo]::InvariantCulture
         if ($VisiblePage -gt 0) {
-            $visibilityOperator = Expand-MenuTemplate `
+            $visibilityOperator = Expand-Template `
                 -RelativePath "particles/page_visibility.vpcf.fragment" `
                 -Values @{
                     PAGE = $VisiblePage.ToString("0.000000", $culture)
@@ -1712,7 +1650,7 @@ function New-MenuParticleDefinition {
                 }
         }
         elseif ($VisibleHover -gt 0) {
-            $visibilityOperator = Expand-MenuTemplate `
+            $visibilityOperator = Expand-Template `
                 -RelativePath "particles/hover_visibility.vpcf.fragment" `
                 -Values @{
                     HOVER_TARGET = $VisibleHover.ToString("0.000000", $culture)
@@ -1738,7 +1676,7 @@ function New-MenuTextureDefinition {
         [string]$Path
     )
 
-    $content = Expand-MenuTemplate `
+    $content = Expand-Template `
         -RelativePath "materials/texture.vtex.tmpl" `
         -Values @{ TEXTURE_NAME = $TextureName }
     Save-TextFileIfChanged -Content $content -Path $Path
@@ -1751,7 +1689,7 @@ function New-MenuSequenceDefinition {
         [string]$Path
     )
 
-    $content = Expand-MenuTemplate `
+    $content = Expand-Template `
         -RelativePath "materials/sequence_single.mks.tmpl" `
         -Values @{ FRAME_NAME = "$TextureName.png" }
     Save-TextFileIfChanged -Content $content -Path $Path
@@ -1764,7 +1702,7 @@ function New-SingleFrameSequenceDefinition {
         [string]$Path
     )
 
-    $content = Expand-MenuTemplate `
+    $content = Expand-Template `
         -RelativePath "materials/sequence_single.mks.tmpl" `
         -Values @{ FRAME_NAME = $FrameName }
     Save-TextFileIfChanged -Content $content -Path $Path
@@ -1779,7 +1717,7 @@ function New-LegacyItemSequenceDefinition {
 
     # Source 2 assigns zero display time to a final single MKS frame, so the
     # compatibility item texture intentionally keeps a duplicated terminal frame.
-    $content = Expand-MenuTemplate `
+    $content = Expand-Template `
         -RelativePath "materials/sequence_legacy_item.mks.tmpl" `
         -Values @{ FRAME_NAME = $FrameName }
     Save-TextFileIfChanged -Content $content -Path $Path
