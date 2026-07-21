@@ -1,0 +1,73 @@
+<!-- kv3 encoding:text:version{e21c7f3c-8a33-41c5-9977-a76d3a32aa0d} format:vpcf63:version{a6e6a69e-52d3-4527-8b9c-ff3bb91aca3e} -->
+{
+	_class = "CParticleSystemDefinition"
+	m_nBehaviorVersion = 12
+	m_nMaxParticles = 1
+	m_bInfiniteBounds = true
+	m_PreEmissionOperators =
+	[
+		{ _class = "C_OP_SetControlPointToPlayer" m_nCP1 = 0 m_bOrientToEyes = true },
+	]
+	m_Emitters =
+	[
+		{ _class = "C_OP_InstantaneousEmitter" m_nParticlesToEmit = { m_nType = "PF_TYPE_LITERAL" m_flLiteralValue = 1.000000 } },
+	]
+	m_Initializers =
+	[
+		{
+			_class = "C_INIT_CreateWithinBox"
+			m_vecMin = { m_nType = "PVEC_TYPE_LITERAL" m_vLiteralValue = [ 20000.000000, 0.000000, 0.000000 ] }
+			m_vecMax = { m_nType = "PVEC_TYPE_LITERAL" m_vLiteralValue = [ 20000.000000, 0.000000, 0.000000 ] }
+			m_bLocalSpace = true
+		},
+		{ _class = "C_INIT_InitFloat" m_InputValue = { m_nType = "PF_TYPE_LITERAL" m_flLiteralValue = 1000000000.000000 } m_nOutputField = 1 },
+		{ _class = "C_INIT_InitFloat" m_InputValue = { m_nType = "PF_TYPE_LITERAL" m_flLiteralValue = 0.000000 } m_nOutputField = 7 },
+	]
+	m_Operators =
+	[
+		{ _class = "C_OP_PositionLock" m_bLockRot = true },
+		{
+			_class = "C_OP_SetFloat"
+			m_InputValue = { m_nType = "PF_TYPE_CONTROL_POINT_COMPONENT" m_nMapType = "PF_MAP_TYPE_NOTCHED" m_nControlPoint = 17 m_nVectorComponent = 0 m_flNotchedRangeMin = 0.500000 m_flNotchedRangeMax = 1.500000 m_flNotchedOutputOutside = -1.000000 m_flNotchedOutputInside = 1000000000.000000 }
+			m_nOutputField = 1
+			m_nSetMethod = "PARTICLE_SET_REPLACE_VALUE"
+		},
+		{
+			_class = "C_OP_SetFloat"
+			m_InputValue = { m_nType = "PF_TYPE_CONTROL_POINT_COMPONENT" m_nMapType = "PF_MAP_TYPE_REMAP" m_nControlPoint = 17 m_nVectorComponent = 2 m_flInput0 = 576.000000 m_flInput1 = 639.000000 m_flOutput0 = 0.000000 m_flOutput1 = 63.000000 }
+			m_nOutputField = 9
+			m_nSetMethod = "PARTICLE_SET_REPLACE_VALUE"
+		},
+		{
+			_class = "C_OP_SetFloat"
+			m_InputValue = { m_nType = "PF_TYPE_CONTROL_POINT_COMPONENT" m_nMapType = "PF_MAP_TYPE_NOTCHED" m_nControlPoint = 17 m_nVectorComponent = 2 m_flNotchedRangeMin = 575.750000 m_flNotchedRangeMax = 639.250000 m_flNotchedOutputOutside = 0.000000 m_flNotchedOutputInside = 1.000000 }
+			m_nOutputField = 7
+			m_nSetMethod = "PARTICLE_SET_REPLACE_VALUE"
+		},
+		{ _class = "C_OP_Decay" },
+	]
+	m_Renderers =
+	[
+		{
+			_class = "C_OP_RenderSprites"
+			m_vecTexturesInput = [ { m_hTexture = resource:"materials/swift_particle_menu/particle_text_runtime_glyphs_bank_10.vtex" }, ]
+			m_flSelfIllumAmount = { m_nType = "PF_TYPE_LITERAL" m_flLiteralValue = 1.000000 }
+			m_bOnlyRenderInEffecsGameOverlay = true
+			m_flMinSize = { m_nType = "PF_TYPE_CONTROL_POINT_COMPONENT" m_flLiteralValue = 0.020000 m_nControlPoint = 34 m_nVectorComponent = 0 }
+			m_flMaxSize = { m_nType = "PF_TYPE_LITERAL" m_flLiteralValue = 1.000000 }
+			m_nFogType = "PARTICLE_FOG_DISABLED"
+			m_bDisableZBuffering = true
+			m_nAnimationType = "ANIMATION_TYPE_MANUAL_FRAMES"
+			m_bAnimateInFPS = false
+			m_flCenterYOffset = { m_nType = "PF_TYPE_CONTROL_POINT_COMPONENT" m_nControlPoint = 33 m_nVectorComponent = 1 }
+			m_flCenterXOffset = { m_nType = "PF_TYPE_CONTROL_POINT_COMPONENT" m_nMapType = "PF_MAP_TYPE_REMAP" m_nControlPoint = 33 m_nVectorComponent = 0 m_flInput0 = -5.000000 m_flInput1 = 5.000000 m_flOutput0 = -5.000000 m_flOutput1 = 5.000000 }
+		// Glyph depth bias (2.0) dominates within the bank root's own
+		// CParticleCollection. Cross-collection overlay ordering between the
+		// panel entity and bank-root entities is governed by
+		// CParticleSystemDefinition.m_flDepthSortBias (see
+		// particle_text_segment_root.vpcf.tmpl and
+		// particle_text_sprite.vpcf.tmpl), not by this renderer field.
+		m_flDepthBias = { m_nType = "PF_TYPE_LITERAL" m_flLiteralValue = 2.000000 }
+		},
+	]
+}

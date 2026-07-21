@@ -1,0 +1,62 @@
+<!-- kv3 encoding:text:version{e21c7f3c-8a33-41c5-9977-a76d3a32aa0d} format:vpcf63:version{a6e6a69e-52d3-4527-8b9c-ff3bb91aca3e} -->
+{
+	_class = "CParticleSystemDefinition"
+	m_nBehaviorVersion = 12
+	m_nMaxParticles = 1
+	m_bInfiniteBounds = true
+	// Overlay renders smaller depth sort bias LAST (painter's algo from high to low).
+	// Text banks draw LAST (smaller value) so they appear ON TOP of the panel.
+	m_flDepthSortBias = -10.000000
+	m_PreEmissionOperators =
+	[
+		{ _class = "C_OP_SetControlPointToPlayer" m_nCP1 = 0 m_bOrientToEyes = true },
+	]
+	m_Emitters =
+	[
+		{ _class = "C_OP_InstantaneousEmitter" m_nParticlesToEmit = { m_nType = "PF_TYPE_LITERAL" m_flLiteralValue = 1.000000 } },
+	]
+	m_Initializers =
+	[
+		{ _class = "C_INIT_CreateWithinBox" m_vecMin = { m_nType = "PVEC_TYPE_LITERAL" m_vLiteralValue = [ 20000.000000, 0.000000, 0.000000 ] } m_vecMax = { m_nType = "PVEC_TYPE_LITERAL" m_vLiteralValue = [ 20000.000000, 0.000000, 0.000000 ] } m_bLocalSpace = true },
+		{ _class = "C_INIT_InitFloat" m_InputValue = { m_nType = "PF_TYPE_LITERAL" m_flLiteralValue = 1000000000.000000 } m_nOutputField = 1 },
+	]
+	m_Operators =
+	[
+		{ _class = "C_OP_PositionLock" m_bLockRot = true },
+		{ _class = "C_OP_SetFloat" m_InputValue = { m_nType = "PF_TYPE_CONTROL_POINT_COMPONENT" m_nMapType = "PF_MAP_TYPE_NOTCHED" m_nControlPoint = 17 m_nVectorComponent = 0 m_flNotchedRangeMin = 0.500000 m_flNotchedRangeMax = 1.500000 m_flNotchedOutputOutside = -1.000000 m_flNotchedOutputInside = 1000000000.000000 } m_nOutputField = 1 m_nSetMethod = "PARTICLE_SET_REPLACE_VALUE" },
+		{ _class = "C_OP_Decay" },
+	]
+	// This root intentionally has no renderer. It keeps each bank's seven
+	// glyph children in one hierarchy while the complete panel remains the
+	// only visible background surface.
+	//
+	// Cross-collection overlay ordering is controlled by
+	// m_flDepthSortBias. Source 2 overlay draws from highest value
+	// (backmost) to lowest (frontmost). The panel root uses +10 so it
+	// draws FIRST; each bank root uses -10 so it draws LAST, placing
+	// glyphs deterministically above the intact panel.
+	m_Children =
+	[
+        {
+            m_ChildRef = resource:"particles/swift_particle_menu/particle_text_runtime_segment_slot_1_bank_56.vpcf"
+        },
+        {
+            m_ChildRef = resource:"particles/swift_particle_menu/particle_text_runtime_segment_slot_2_bank_56.vpcf"
+        },
+        {
+            m_ChildRef = resource:"particles/swift_particle_menu/particle_text_runtime_segment_slot_3_bank_56.vpcf"
+        },
+        {
+            m_ChildRef = resource:"particles/swift_particle_menu/particle_text_runtime_segment_slot_4_bank_56.vpcf"
+        },
+        {
+            m_ChildRef = resource:"particles/swift_particle_menu/particle_text_runtime_segment_slot_5_bank_56.vpcf"
+        },
+        {
+            m_ChildRef = resource:"particles/swift_particle_menu/particle_text_runtime_segment_slot_6_bank_56.vpcf"
+        },
+        {
+            m_ChildRef = resource:"particles/swift_particle_menu/particle_text_runtime_segment_slot_7_bank_56.vpcf"
+        },
+	]
+}
