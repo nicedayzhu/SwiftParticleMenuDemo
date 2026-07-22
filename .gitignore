@@ -2,6 +2,7 @@
 build/
 bin/
 obj/
+node_modules/
 *.user
 *.suo
 
