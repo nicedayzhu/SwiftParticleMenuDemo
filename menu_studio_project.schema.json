@@ -72,6 +72,10 @@
             { "const": "" },
             { "type": "string", "pattern": "^#[0-9A-Fa-f]{6}$" }
           ]
+        },
+        "children": {
+          "type": "array",
+          "items": { "$ref": "#/definitions/option" }
         }
       }
     },

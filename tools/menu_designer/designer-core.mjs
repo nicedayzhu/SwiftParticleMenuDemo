@@ -194,10 +194,9 @@ function normalizeCharacterSetPreset(value) {
     : "full-common";
 }
 
-function normalizeOptions(rawOptions) {
+function normalizeOptions(rawOptions, usedIds = new Set(), path = "") {
   const options = Array.isArray(rawOptions) ? rawOptions : [];
   const result = [];
-  const usedIds = new Set();
 
   options.forEach((rawOption, index) => {
     const title = text(rawOption?.title, `Option ${index + 1}`).trim();
@@ -215,19 +214,32 @@ function normalizeOptions(rawOptions) {
       subtitle: text(rawOption?.subtitle).trim(),
       accent: HEX_COLOR_PATTERN.test(text(rawOption?.accent))
         ? rawOption.accent.toUpperCase()
-        : ""
+        : "",
+      children: normalizeOptions(
+        rawOption?.children,
+        usedIds,
+        `${path}${index + 1}.`
+      )
     });
   });
 
-  if (result.length === 0) {
+  if (result.length === 0 && path.length === 0) {
     result.push({
       id: "first_action",
       title: "First action",
       subtitle: "Describe what this action does",
-      accent: ""
+      accent: "",
+      children: []
     });
   }
   return result;
+}
+
+export function flattenMenuOptions(options) {
+  return (Array.isArray(options) ? options : []).flatMap((option) => [
+    option,
+    ...flattenMenuOptions(option.children)
+  ]);
 }
 
 function normalizeInformationRows(rawRows) {
@@ -364,12 +376,13 @@ export function validateProject(rawProject) {
   const errors = [];
   const warnings = [];
 
-  if (project.interactive.options.length > 384) {
+  const allOptions = flattenMenuOptions(project.interactive.options);
+  if (allOptions.length > 384) {
     errors.push("交互菜单最多支持 384 个选项（64 页）。");
   }
 
   const usedIds = new Set();
-  project.interactive.options.forEach((option, index) => {
+  allOptions.forEach((option, index) => {
     if (!option.title) {
       errors.push(`交互菜单第 ${index + 1} 项缺少标题。`);
     }
@@ -454,12 +467,17 @@ export function toMenuDefinition(rawProject) {
     hint: project.interactive.hint,
     footer: project.interactive.footer,
     accent: preset.accent,
-    options: project.interactive.options.map((option) => ({
-      id: option.id,
-      title: option.title,
-      subtitle: option.subtitle,
-      ...(option.accent ? { accent: option.accent } : {})
-    })),
+    options: project.interactive.options.map(function exportOption(option) {
+      return {
+        id: option.id,
+        title: option.title,
+        subtitle: option.subtitle,
+        ...(option.accent ? { accent: option.accent } : {}),
+        ...(option.children.length > 0
+          ? { children: option.children.map(exportOption) }
+          : {})
+      };
+    }),
     style: {
       panelTopAlpha: 248,
       panelBottomAlpha: 245,

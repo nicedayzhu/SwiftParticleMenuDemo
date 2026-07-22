@@ -5,6 +5,7 @@ import {
   characterSetPresets,
   countRunes,
   createDefaultProject,
+  flattenMenuOptions,
   themePresets,
   toMenuDefinition,
   toParticleTextDefinition,
@@ -42,6 +43,20 @@ test("theme preset becomes generator-safe menu style", () => {
   const menu = toMenuDefinition(project);
   assert.equal(menu.accent, themePresets.emerald.accent);
   assert.equal(menu.style.panelTopColor, themePresets.emerald.panelTopColor);
+});
+
+test("nested options retain their tree and export only leaf callbacks", () => {
+  const project = createDefaultProject();
+  project.interactive.options = [{
+    id: "loadout",
+    title: "Loadout",
+    subtitle: "Choose a preset",
+    children: [{ id: "loadout.rifle", title: "Rifle", subtitle: "" }]
+  }];
+  const menu = toMenuDefinition(project);
+  assert.equal(menu.options[0].children[0].id, "loadout.rifle");
+  assert.equal(flattenMenuOptions(menu.options).length, 2);
+  assert.equal(validateProject(project).errors.length, 0);
 });
 
 test("information glyphs combine data preset, custom subset, and samples", () => {
