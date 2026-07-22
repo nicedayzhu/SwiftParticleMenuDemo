@@ -37,7 +37,19 @@ RegisterMenuAction("loadout.rifle", (player, action) =>
 
 同一个 ID 再次注册会覆盖旧 handler，便于在 `Load()` 时由组合插件替换默认行为。未注册叶子只会向该玩家发送明确提示，不会抛出异常。
 
-## 3. 构建、发布、验证
+## 3. 从业务代码打开或关闭（可选）
+
+无需伪造聊天命令；持有此插件实例的业务代码可在游戏主线程调用：
+
+```csharp
+plugin.TryOpenParticleMenu(player);
+plugin.TryCloseParticleMenu(player.Slot);
+```
+
+打开时会安全替换该玩家已有的菜单会话。两种方法都会以 `bool` 返回结果处理无效玩家、
+死亡玩家或没有活动菜单的情况，不需要捕获异常。
+
+## 4. 构建、发布、验证
 
 ```powershell
 dotnet build .\SwiftParticleMenuDemo.csproj

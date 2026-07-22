@@ -697,6 +697,43 @@ public sealed partial class SwiftParticleMenuDemoPlugin(ISwiftlyCore core) : Bas
             "command");
     }
 
+    /// <summary>
+    /// Opens the configured image-material menu for a player without routing a
+    /// command or chat message. Call from the game thread.
+    /// </summary>
+    /// <remarks>
+    /// Any existing menu session for the player is safely replaced. The method
+    /// returns <see langword="false"/> when the player is invalid, dead, or a
+    /// view pose cannot be obtained.
+    /// </remarks>
+    public bool TryOpenParticleMenu(IPlayer player)
+    {
+        ArgumentNullException.ThrowIfNull(player);
+        if (!player.IsValid)
+            return false;
+
+        OpenMenuForPlayer(
+            player,
+            _ => { },
+            useCustomMaterials: true,
+            MenuFollowMode.FollowView,
+            "api");
+        return sessions.TryGetValue(player.Slot, out var session) && !session.Closing;
+    }
+
+    /// <summary>
+    /// Closes an active configured menu without notifying the player. Call from
+    /// the game thread.
+    /// </summary>
+    public bool TryCloseParticleMenu(int playerSlot)
+    {
+        if (!sessions.ContainsKey(playerSlot))
+            return false;
+
+        CloseSession(playerSlot, notify: false, reason: "api");
+        return true;
+    }
+
     private void OpenMenuForPlayer(
         IPlayer player,
         Action<string> reply,
