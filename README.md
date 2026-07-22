@@ -12,7 +12,7 @@ The recommended player entry point is the chat command:
 
 The player must be alive. After the menu opens, move the mouse to control the cursor, press `E` or `Mouse1` to activate the current target, and press `R` or `Esc` to close. Previous, Next, and Close are also selectable footer actions.
 
-> This repository is a menu framework and resource-pipeline example. Most developers only need to edit `menu_definition.json` and implement business cases in `src/MenuActions.cs`; pagination and Source 2 resources are generated automatically. See the [Menu Customization Guide](docs/menu-customization-guide.md).
+> This repository is a menu framework and resource-pipeline example. Most developers only edit `menu_definition.json` and register leaf callbacks in `RegisterMenuHandlers()` in `src/MenuActions.cs`; pagination, submenu navigation, and Source 2 resources are generated automatically. The Chinese [third-party API quick start](docs/third-party-menu-api_CN.md) includes a runnable nested-menu example.
 
 ## In-Game Preview
 
@@ -23,7 +23,7 @@ The player must be alive. After the menu opens, move the mouse to control the cu
 ## Current Features
 
 - `!pmenu` opens a ScreenLocked particle HUD that follows the player's view. The plugin consumes the chat command, so it is not broadcast to other players.
-- Developers provide a flat option list. The authoring tool automatically creates six-row pages and invisible disabled padding for the final page. Previous, Next, and Close are separate footer actions; up to 64 pages are supported.
+- Developers provide either a flat list or a tree using `children`. The authoring tool creates six-row pages, submenu targets, parent-page return paths, and invisible disabled padding automatically; up to 64 generated pages are supported.
 - Mouse/view movement drives a continuous cursor. `E` or `Mouse1` activates the target; `R` or `Esc` closes the menu.
 - Optional W/S navigation is disabled by default, so opening the menu does not freeze player movement.
 - Fixed, FollowPosition, and built-in-particle fallback modes are available for debugging input, entities, and resource installation.
@@ -69,10 +69,10 @@ Keep these responsibilities separate:
 
 | What to change | Where | Regeneration/deployment |
 | --- | --- | --- |
-| Menu title and flat option list | `menu_definition.json` | Run `tools/build_menu.ps1`; pages, padding, config, resources, and preview are generated |
+| Menu title, tree, and visual style | `menu_definition.json` | Run `tools/build_menu.ps1`; pages, navigation, padding, config, resources, and preview are generated |
 | Advanced baked appearance and generated pages | `menu_config.json` | Advanced path; regenerate and deploy resources |
 | Menu position/scale, cursor sensitivity, W/S, and network thresholds | SwiftlyS2 plugin `config.jsonc` | Hot-reloaded; some layout values require closing and reopening the menu |
-| What an item actually does | `HandleMenuAction` in `src/MenuActions.cs` | Rebuild and redeploy the plugin |
+| What a leaf item does | `RegisterMenuHandlers()` in `src/MenuActions.cs` | Rebuild and redeploy the plugin |
 | Dynamic Particle Text panel/character pack | `particle_text_ui.json` | Regenerate, compile, and deploy resources; the generated manifest ships with the plugin |
 | New particle behavior or renderer structure | `tools/templates` and the generator | Regenerate, compile, and deploy resources |
 

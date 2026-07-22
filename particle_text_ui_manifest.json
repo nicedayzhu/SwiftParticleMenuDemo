@@ -64,7 +64,7 @@
     },
     {
       "Id": "custom_4",
-      "Label": "自定义信息 4",
+      "Label": "公告",
       "Source": "custom",
       "DataKind": "text",
       "Sample": "示例",
@@ -95,12 +95,12 @@
     {
       "File": "../All-Chinese-Character-Set/source/symbols.txt",
       "Sha256": "F767EC8B0F00F6E6D13175FE07D6215B1811397F0DE739E8EA1515F8EB97E3F8",
-      "AddedGlyphs": 108
+      "AddedGlyphs": 0
     },
     {
       "File": "../All-Chinese-Character-Set/source/3500.txt",
       "Sha256": "4A5238CC8F5DA0DC889F56BA299C135A1590F67C0425B0000F17A7FB0C966150",
-      "AddedGlyphs": 3500
+      "AddedGlyphs": 0
     }
   ],
   "Glyphs": [

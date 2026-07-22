@@ -65,11 +65,19 @@ public sealed partial class SwiftParticleMenuDemoPlugin(ISwiftlyCore core) : Bas
         new(
             ["Inventory", "Loadout", "Market", "Craft", "Settings", "Help"],
             ["inventory", "loadout", "market", "craft", "settings", "help"],
-            [true, true, true, true, true, true]),
+            [true, true, true, true, true, true],
+            [null, null, null, null, null, null],
+            null,
+            1,
+            "root"),
         new(
             ["Profile", "Collection", "Favorites", "Trade Offers", "History", "About"],
             ["profile", "collection", "favorites", "trade_offers", "history", "about"],
-            [true, true, true, true, true, true])
+            [true, true, true, true, true, true],
+            [null, null, null, null, null, null],
+            0,
+            null,
+            "root")
     ];
 
     private static readonly string[] CustomItemParticles =
@@ -120,6 +128,7 @@ public sealed partial class SwiftParticleMenuDemoPlugin(ISwiftlyCore core) : Bas
 
     public override void Load(bool hotReload)
     {
+        RegisterMenuHandlers();
         InitializeRuntimeConfiguration();
         InitializeDynamicTextDemoConfiguration();
         InitializeParticleAtlasPocConfiguration();
@@ -235,7 +244,11 @@ public sealed partial class SwiftParticleMenuDemoPlugin(ISwiftlyCore core) : Bas
             .Select(page => new MenuPage(
                 page.Labels.ToArray(),
                 page.ActionIds.ToArray(),
-                page.Enabled.ToArray()))
+                page.Enabled.ToArray(),
+                page.TargetPages.ToArray(),
+                page.PreviousPage,
+                page.NextPage,
+                page.MenuId))
             .ToArray();
         var configPath = Path.Combine(Core.PluginPath, "menu_config.json");
 
@@ -276,7 +289,22 @@ public sealed partial class SwiftParticleMenuDemoPlugin(ISwiftlyCore core) : Bas
                         return fallbackPages;
                     }
 
-                    pages.Add(page);
+                    if (!TryReadPageReference(pageElement, "previousPage", out var previousPage) ||
+                        !TryReadPageReference(pageElement, "nextPage", out var nextPage))
+                    {
+                        Logger.LogWarning("Menu config {Path} contains an invalid page navigation reference.", configPath);
+                        return fallbackPages;
+                    }
+
+                    pages.Add(page with
+                    {
+                        PreviousPage = previousPage,
+                        NextPage = nextPage,
+                        MenuId = pageElement.TryGetProperty("menuId", out var menuIdElement) &&
+                            menuIdElement.ValueKind == JsonValueKind.String
+                            ? menuIdElement.GetString()
+                            : null
+                    });
                 }
             }
             else if (document.RootElement.TryGetProperty("items", out var legacyItemsElement) &&
@@ -288,6 +316,12 @@ public sealed partial class SwiftParticleMenuDemoPlugin(ISwiftlyCore core) : Bas
             if (pages.Count == 0)
             {
                 Logger.LogWarning("Menu config {Path} does not contain any valid pages; using built-in pages.", configPath);
+                return fallbackPages;
+            }
+
+            if (pages.Any(page => !HasValidPageReferences(page, pages.Count)))
+            {
+                Logger.LogWarning("Menu config {Path} contains a navigation target outside its page range; using built-in pages.", configPath);
                 return fallbackPages;
             }
 
@@ -307,13 +341,14 @@ public sealed partial class SwiftParticleMenuDemoPlugin(ISwiftlyCore core) : Bas
 
     private static bool TryReadMenuPage(JsonElement itemsElement, int pageIndex, out MenuPage page)
     {
-        page = new MenuPage([], [], []);
+        page = new MenuPage([], [], [], [], null, null, null);
         if (itemsElement.ValueKind != JsonValueKind.Array || itemsElement.GetArrayLength() != ItemCount)
             return false;
 
         var labels = new string[ItemCount];
         var actionIds = new string[ItemCount];
         var enabledItems = new bool[ItemCount];
+        var targetPages = new int?[ItemCount];
         var index = 0;
         foreach (var itemElement in itemsElement.EnumerateArray())
         {
@@ -348,12 +383,42 @@ public sealed partial class SwiftParticleMenuDemoPlugin(ISwiftlyCore core) : Bas
             labels[index] = titleElement.GetString() ?? string.Empty;
             actionIds[index] = actionId;
             enabledItems[index] = enabled;
+            if (itemElement.TryGetProperty("targetPage", out var targetPageElement))
+            {
+                if (targetPageElement.ValueKind != JsonValueKind.Null &&
+                    (!targetPageElement.TryGetInt32(out var targetPage) || targetPage < 1))
+                    return false;
+
+                if (targetPageElement.ValueKind != JsonValueKind.Null)
+                    targetPages[index] = targetPageElement.GetInt32() - 1;
+            }
             index++;
         }
 
-        page = new MenuPage(labels, actionIds, enabledItems);
+        page = new MenuPage(labels, actionIds, enabledItems, targetPages, null, null, null);
         return true;
     }
+
+    private static bool TryReadPageReference(JsonElement pageElement, string propertyName, out int? pageIndex)
+    {
+        pageIndex = null;
+        if (!pageElement.TryGetProperty(propertyName, out var element))
+            return true;
+
+        if (element.ValueKind == JsonValueKind.Null)
+            return true;
+
+        if (!element.TryGetInt32(out var page) || page < 1)
+            return false;
+
+        pageIndex = page - 1;
+        return true;
+    }
+
+    private static bool HasValidPageReferences(MenuPage page, int pageCount) =>
+        page.TargetPages.All(target => target is null || target.Value < pageCount) &&
+        (page.PreviousPage is null || page.PreviousPage.Value < pageCount) &&
+        (page.NextPage is null || page.NextPage.Value < pageCount);
 
     [Command("swift_particle_menu_test", registerRaw: true, helpText: "Spawn the standalone preview particle for 10 seconds.")]
     public void TestPreviewParticle(ICommandContext context)
@@ -1485,6 +1550,21 @@ public sealed partial class SwiftParticleMenuDemoPlugin(ISwiftlyCore core) : Bas
 
     private void ActivateHoverTarget(MenuSession session, string source)
     {
+        var now = Environment.TickCount64;
+        if (now < session.NextActivationAtMs)
+        {
+            Logger.LogDebug(
+                "MENU_ACTIVATION_DEBOUNCED slot={Slot} source={Source}.",
+                session.Slot,
+                source);
+            return;
+        }
+
+        // Both the raw button-edge poll and the key-state callback can report
+        // the same physical press. A submenu changes the page synchronously,
+        // so without this short gate that one press can activate the item at
+        // the same cursor position on the child page as well.
+        session.NextActivationAtMs = now + 180;
         switch (session.HoverIndex)
         {
             case PreviousPageHover:
@@ -1507,7 +1587,10 @@ public sealed partial class SwiftParticleMenuDemoPlugin(ISwiftlyCore core) : Bas
         if (!session.UseHudOverlay || direction == 0)
             return;
 
-        var nextPage = Math.Clamp(session.PageIndex + direction, 0, session.Pages.Count - 1);
+        var currentPage = session.Pages[session.PageIndex];
+        var nextPage = direction < 0
+            ? currentPage.PreviousPage ?? Math.Max(0, session.PageIndex - 1)
+            : currentPage.NextPage ?? Math.Min(session.Pages.Count - 1, session.PageIndex + 1);
         if (nextPage == session.PageIndex)
             return;
 
@@ -1555,6 +1638,12 @@ public sealed partial class SwiftParticleMenuDemoPlugin(ISwiftlyCore core) : Bas
         if (player?.IsValid == true)
         {
             PlayMenuSound(player, SelectSound);
+            if (page.TargetPages[index] is { } targetPage)
+            {
+                NavigateToPage(session, targetPage, source, label);
+                return;
+            }
+
             try
             {
                 HandleMenuAction(
@@ -1574,6 +1663,24 @@ public sealed partial class SwiftParticleMenuDemoPlugin(ISwiftlyCore core) : Bas
 
         session.Closing = true;
         CloseSession(session.Slot, notify: false, reason: "selected");
+    }
+
+    private void NavigateToPage(MenuSession session, int targetPage, string source, string label)
+    {
+        if (targetPage < 0 || targetPage >= session.Pages.Count)
+            return;
+
+        var previousPage = session.PageIndex;
+        session.PageIndex = targetPage;
+        SetHoverIndex(session, ComputeHudCursorHover(session));
+        ApplyCompositeHudState(session, force: true);
+        Logger.LogInformation(
+            "MENU_SUBMENU slot={Slot} source={Source} from={FromPage} to={ToPage} label={Label}.",
+            session.Slot,
+            source,
+            previousPage + 1,
+            targetPage + 1,
+            label);
     }
 
     private void ApplyMenuTransmit(MenuSession session)
@@ -2058,6 +2165,7 @@ public sealed partial class SwiftParticleMenuDemoPlugin(ISwiftlyCore core) : Bas
         public float SentHudCursorRowPosition { get; set; } = float.NaN;
         public long LastHudCursorSyncAtMs { get; set; }
         public long LastTransmitRefreshAtMs { get; set; }
+        public long NextActivationAtMs { get; set; }
         public GameButtonFlags LastButtons { get; set; }
         public bool Closing { get; set; }
         public bool MoveFrozen { get; set; }
@@ -2065,7 +2173,14 @@ public sealed partial class SwiftParticleMenuDemoPlugin(ISwiftlyCore core) : Bas
         public MoveType_t? OriginalActualMoveType { get; set; }
     }
 
-    private sealed record MenuPage(string[] Labels, string[] ActionIds, bool[] Enabled);
+    private sealed record MenuPage(
+        string[] Labels,
+        string[] ActionIds,
+        bool[] Enabled,
+        int?[] TargetPages,
+        int? PreviousPage,
+        int? NextPage,
+        string? MenuId);
 
     private sealed class MenuItem(
         int index,

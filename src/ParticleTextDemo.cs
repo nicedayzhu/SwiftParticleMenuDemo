@@ -86,8 +86,7 @@ public sealed partial class SwiftParticleMenuDemoPlugin
         }
 
         var rowId = context.Args[0];
-        var row = session.Rows.FirstOrDefault(candidate =>
-            candidate.Definition.Id.Equals(rowId, StringComparison.OrdinalIgnoreCase));
+        var row = ResolveParticleTextRow(session, rowId);
         if (row is null)
         {
             context.Reply(
@@ -119,15 +118,68 @@ public sealed partial class SwiftParticleMenuDemoPlugin
             return false;
         }
 
-        var row = session.Rows.FirstOrDefault(candidate =>
-            candidate.Definition.Id.Equals(
-                rowId,
-                StringComparison.OrdinalIgnoreCase));
+        var row = ResolveParticleTextRow(session, rowId);
         if (row is null)
             return false;
 
         ApplyParticleTextRow(session, row, text ?? string.Empty);
         return true;
+    }
+
+    /// <summary>Opens the configured text panel for a player if it is not already open.</summary>
+    public bool TryOpenParticleTextPanel(IPlayer player)
+    {
+        ArgumentNullException.ThrowIfNull(player);
+        if (!player.IsValid)
+            return false;
+
+        if (particleTextDemoSessions.ContainsKey(player.Slot))
+            return true;
+
+        ToggleParticleTextDemo(player, _ => { }, "api");
+        return particleTextDemoSessions.ContainsKey(player.Slot);
+    }
+
+    /// <summary>Closes a player's configured text panel, if present.</summary>
+    public bool TryCloseParticleTextPanel(int playerSlot)
+    {
+        if (!particleTextDemoSessions.ContainsKey(playerSlot))
+            return false;
+
+        CloseParticleTextDemo(playerSlot, notify: false, reason: "api");
+        return true;
+    }
+
+    /// <summary>
+    /// Sets a manual row value. Use <see cref="TryPushParticleTextRowValue"/>
+    /// when a Push row should remain owned by its external producer instead.
+    /// </summary>
+    public bool TrySetParticleTextRowValue(int playerSlot, string rowId, string? text)
+    {
+        if (string.IsNullOrWhiteSpace(rowId) ||
+            !particleTextDemoSessions.TryGetValue(playerSlot, out var session))
+        {
+            return false;
+        }
+
+        var row = ResolveParticleTextRow(session, rowId);
+        if (row is null)
+            return false;
+
+        row.ManualValue = text ?? string.Empty;
+        ApplyParticleTextRow(session, row, row.ManualValue);
+        return true;
+    }
+
+    private static ParticleTextRowSession? ResolveParticleTextRow(
+        ParticleTextPanelSession session,
+        string rowId)
+    {
+        var resolvedId = rowId.Equals("notice", StringComparison.OrdinalIgnoreCase)
+            ? "custom_4"
+            : rowId;
+        return session.Rows.FirstOrDefault(candidate =>
+            candidate.Definition.Id.Equals(resolvedId, StringComparison.OrdinalIgnoreCase));
     }
 
     [Command(
@@ -160,8 +212,7 @@ public sealed partial class SwiftParticleMenuDemoPlugin
         }
 
         var rowId = context.Args[0];
-        var target = session.Rows.FirstOrDefault(row =>
-            row.Definition.Id.Equals(rowId, StringComparison.OrdinalIgnoreCase));
+        var target = ResolveParticleTextRow(session, rowId);
         if (target is null)
         {
             context.Reply($"[ParticleText] Unknown row '{rowId}'.");

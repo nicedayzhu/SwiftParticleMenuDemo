@@ -3,7 +3,8 @@ param(
     [string]$NativeDotTexturePath = (Join-Path $PSScriptRoot "assets\bluedots_large.png"),
     [string]$ConfigPath = (Join-Path $PSScriptRoot "..\menu_config.json"),
     [string]$ParticleTextDefinitionPath = (Join-Path $PSScriptRoot "..\particle_text_ui.json"),
-    [string]$PreviewDir = (Join-Path $PSScriptRoot "..\build\previews")
+    [string]$PreviewDir = (Join-Path $PSScriptRoot "..\build\previews"),
+    [switch]$SkipParticleTextGeneration
 )
 
 $ErrorActionPreference = "Stop"
@@ -22,7 +23,8 @@ if ($PSVersionTable.PSEdition -ne "Core" -or $PSVersionTable.PSVersion.Major -lt
         -NativeDotTexturePath $NativeDotTexturePath `
         -ConfigPath $ConfigPath `
         -ParticleTextDefinitionPath $ParticleTextDefinitionPath `
-        -PreviewDir $PreviewDir
+        -PreviewDir $PreviewDir `
+        -SkipParticleTextGeneration:$SkipParticleTextGeneration
     exit $LASTEXITCODE
 }
 

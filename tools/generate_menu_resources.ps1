@@ -990,11 +990,16 @@ New-ParticleAtlasPocRootParticleDefinition `
 
 
 
-& (Join-Path $PSScriptRoot "generate_particle_text_assets.ps1") `
-    -OutputDir $OutputDir `
-    -ParticleDir $particleDir `
-    -DefinitionPath $ParticleTextDefinitionPath `
-    -ManifestPath (Join-Path $PSScriptRoot "..\particle_text_ui_manifest.json") `
-    -PreviewPath (Join-Path $PreviewDir "particle_text_runtime.png")
+if ($SkipParticleTextGeneration) {
+    Write-Host "Skipped Particle Text glyph generation (menu-only mode)."
+}
+else {
+    & (Join-Path $PSScriptRoot "generate_particle_text_assets.ps1") `
+        -OutputDir $OutputDir `
+        -ParticleDir $particleDir `
+        -DefinitionPath $ParticleTextDefinitionPath `
+        -ManifestPath (Join-Path $PSScriptRoot "..\particle_text_ui_manifest.json") `
+        -PreviewPath (Join-Path $PreviewDir "particle_text_runtime.png")
+}
 
 

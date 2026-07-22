@@ -846,22 +846,54 @@ if ($blankGlyph -eq $fallbackGlyph) {
     throw "Particle Text BlankGlyph and FallbackGlyph must be different."
 }
 
-$glyphs = [System.Collections.Generic.List[string]]::new()
-$seen = [System.Collections.Generic.HashSet[string]]::new(
-    [System.StringComparer]::Ordinal)
-foreach ($glyph in @($blankGlyph, $fallbackGlyph)) {
-    if ($seen.Add($glyph)) {
-        $glyphs.Add($glyph)
-    }
-}
-
 $definitionDir = Split-Path -Parent (
     [System.IO.Path]::GetFullPath($DefinitionPath))
 
-# Put project-specific and currently displayed glyphs in the hot bank before
-# appending the large corpora. This is a lossless ordering optimization: the
-# manifest remains the only ID authority, but common seven-character segments
-# touch fewer banks and therefore need fewer particle entities.
+$glyphs = [System.Collections.Generic.List[string]]::new()
+$seen = [System.Collections.Generic.HashSet[string]]::new(
+    [System.StringComparer]::Ordinal)
+$preservedSequenceCount = 0
+
+# The manifest is the sequence contract between server-side text encoding and
+# the client texture sheets. Preserve it verbatim when it exists: new glyphs
+# may only append. This intentionally replaces the former "hot bank" reorder
+# optimization; a small bank-locality gain is not worth remapping live text.
+if (Test-Path -LiteralPath $ManifestPath -PathType Leaf) {
+    try {
+        $previousManifest = Get-Content -Raw -LiteralPath $ManifestPath |
+            ConvertFrom-Json -Depth 100
+        if ($previousManifest.ResourceName -eq $resourceName -and
+            @($previousManifest.Glyphs).Count -gt 0) {
+            $previousGlyphs = @($previousManifest.Glyphs | Sort-Object Sequence)
+            foreach ($entry in $previousGlyphs) {
+                $glyph = Get-SingleRune -Text ([string]$entry.Text) -PropertyName "existing manifest glyph"
+                if (!$seen.Add($glyph)) {
+                    throw "Existing manifest contains duplicate glyph '$glyph'."
+                }
+                $glyphs.Add($glyph)
+            }
+            if ($glyphs.Count -lt 2 -or $glyphs[0] -ne $blankGlyph -or $glyphs[1] -ne $fallbackGlyph) {
+                throw "Existing manifest does not match the configured BlankGlyph/FallbackGlyph contract."
+            }
+            $preservedSequenceCount = $glyphs.Count
+        }
+    }
+    catch {
+        throw "Cannot preserve the existing Particle Text sequence contract in '$ManifestPath': $($_.Exception.Message)"
+    }
+}
+
+if ($glyphs.Count -eq 0) {
+    foreach ($glyph in @($blankGlyph, $fallbackGlyph)) {
+        if ($seen.Add($glyph)) {
+            $glyphs.Add($glyph)
+        }
+    }
+}
+
+# On a first build these configured and sample glyphs occupy the earliest
+# banks. On later builds they are appended only if genuinely new, so adding a
+# row cannot renumber an existing glyph.
 $configuredGlyphText = [string](Get-JsonValue $definition "Glyphs" "")
 foreach ($glyph in @(ConvertTo-RuneStrings -Text $configuredGlyphText)) {
     if ($glyph -notin @("`r", "`n") -and $seen.Add($glyph)) {
@@ -907,6 +939,9 @@ foreach ($corpusFile in $glyphCorpusFiles) {
 
 if ($glyphs.Count -gt $maximumSequences) {
     throw "Particle Text requires $($glyphs.Count) sequences, exceeding MaximumSequences=$maximumSequences. Use a smaller project-specific glyph subset."
+}
+if ($preservedSequenceCount -gt 0) {
+    Write-Host "Particle Text sequence contract: preserved $preservedSequenceCount existing glyph sequence(s); appended $($glyphs.Count - $preservedSequenceCount)."
 }
 # Large animation tables are disproportionately expensive in the HUD sprite
 # renderer even when only a handful of particles are visible. Micro-banks keep

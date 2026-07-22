@@ -120,68 +120,62 @@ if ([string]::IsNullOrWhiteSpace($title)) {
     throw "Menu definition must contain a non-empty 'title'."
 }
 
-$rawOptions = @(Get-DefinitionValue $definition "options" @())
-if ($rawOptions.Count -lt 1) {
-    throw "Menu definition must contain at least one option."
-}
-if ($rawOptions.Count -gt 384) {
-    throw "Menu definition supports at most 384 options (64 pages)."
-}
-
 $defaultAccent = [string](Get-DefinitionValue $definition "accent" "#E4AE39")
 Assert-HexColor -Value $defaultAccent -Description "Default accent"
 
 $usedActionIds = [System.Collections.Generic.HashSet[string]]::new([System.StringComparer]::OrdinalIgnoreCase)
-$normalizedOptions = [System.Collections.Generic.List[object]]::new()
+$optionOrdinal = 0
+$leafOptions = [System.Collections.Generic.List[object]]::new()
 
-for ($optionIndex = 0; $optionIndex -lt $rawOptions.Count; $optionIndex++) {
-    $rawOption = $rawOptions[$optionIndex]
-    $optionNumber = $optionIndex + 1
+function Normalize-MenuOptions {
+    param([object[]]$RawOptions, [string]$Path = "options")
 
-    if ($rawOption -is [string]) {
-        $optionTitle = [string]$rawOption
-        $optionSubtitle = ""
-        $optionAccent = $defaultAccent
-        $explicitActionId = ""
-    }
-    else {
-        $optionTitle = [string](Get-DefinitionValue $rawOption "title" "")
-        $optionSubtitle = [string](Get-DefinitionValue $rawOption "subtitle" "")
-        $optionAccent = [string](Get-DefinitionValue $rawOption "accent" $defaultAccent)
-        $explicitActionId = [string](Get-DefinitionValue $rawOption "id" "")
-    }
+    $result = [System.Collections.Generic.List[object]]::new()
+    for ($index = 0; $index -lt $RawOptions.Count; $index++) {
+        $rawOption = $RawOptions[$index]
+        $script:optionOrdinal++
+        $optionNumber = $script:optionOrdinal
+        $optionPath = "$Path[$($index + 1)]"
 
-    if ([string]::IsNullOrWhiteSpace($optionTitle)) {
-        throw "Option $optionNumber must have a non-empty title."
-    }
-    Assert-HexColor -Value $optionAccent -Description "Accent for option $optionNumber"
-
-    if ([string]::IsNullOrWhiteSpace($explicitActionId)) {
-        $baseActionId = ConvertTo-ActionId -Value $optionTitle -FallbackIndex $optionNumber
-        $actionId = $baseActionId
-        $suffix = 2
-        while (!$usedActionIds.Add($actionId)) {
-            $actionId = "${baseActionId}_$suffix"
-            $suffix++
+        if ($rawOption -is [string]) {
+            $optionTitle = [string]$rawOption
+            $optionSubtitle = ""
+            $optionAccent = $defaultAccent
+            $explicitActionId = ""
+            $rawChildren = @()
         }
-    }
-    else {
-        if ($explicitActionId -notmatch '^[A-Za-z][A-Za-z0-9._-]*$') {
-            throw "Option $optionNumber id '$explicitActionId' must start with a letter and contain only letters, digits, '.', '_' or '-'."
+        else {
+            $optionTitle = [string](Get-DefinitionValue $rawOption "title" "")
+            $optionSubtitle = [string](Get-DefinitionValue $rawOption "subtitle" "")
+            $optionAccent = [string](Get-DefinitionValue $rawOption "accent" $defaultAccent)
+            $explicitActionId = [string](Get-DefinitionValue $rawOption "id" "")
+            $rawChildren = @(Get-DefinitionValue $rawOption "children" @())
         }
-        $actionId = $explicitActionId
-        if (!$usedActionIds.Add($actionId)) {
-            throw "Duplicate option id '$actionId'. Action IDs must be unique."
-        }
-    }
 
-    $normalizedOptions.Add([pscustomobject][ordered]@{
-        Id = $actionId
-        Title = $optionTitle.Trim()
-        Subtitle = $optionSubtitle.Trim()
-        Accent = $optionAccent.ToUpperInvariant()
-    })
+        if ([string]::IsNullOrWhiteSpace($optionTitle)) { throw "$optionPath must have a non-empty title." }
+        Assert-HexColor -Value $optionAccent -Description "Accent for $optionPath"
+        if ([string]::IsNullOrWhiteSpace($explicitActionId)) {
+            $baseActionId = ConvertTo-ActionId -Value $optionTitle -FallbackIndex $optionNumber
+            $actionId = $baseActionId; $suffix = 2
+            while (!$usedActionIds.Add($actionId)) { $actionId = "${baseActionId}_$suffix"; $suffix++ }
+        }
+        else {
+            if ($explicitActionId -notmatch '^[A-Za-z][A-Za-z0-9._-]*$') { throw "$optionPath id '$explicitActionId' is invalid." }
+            $actionId = $explicitActionId
+            if (!$usedActionIds.Add($actionId)) { throw "Duplicate option id '$actionId'. Action IDs must be unique." }
+        }
+
+        $children = if ($rawChildren.Count -gt 0) { Normalize-MenuOptions -RawOptions $rawChildren -Path "$optionPath.children" } else { @() }
+        $node = [pscustomobject][ordered]@{ Id = $actionId; Title = $optionTitle.Trim(); Subtitle = $optionSubtitle.Trim(); Accent = $optionAccent.ToUpperInvariant(); Children = @($children) }
+        if ($node.Children.Count -eq 0) { $leafOptions.Add($node) }
+        $result.Add($node)
+    }
+    return @($result)
 }
+
+$rawOptions = @(Get-DefinitionValue $definition "options" @())
+if ($rawOptions.Count -lt 1) { throw "Menu definition must contain at least one option." }
+$normalizedOptions = @(Normalize-MenuOptions -RawOptions $rawOptions)
 
 $style = [ordered]@{
     panelTopAlpha = 248
@@ -204,36 +198,51 @@ if ($null -ne $customStyle) {
 }
 
 $pageSize = 6
-$pageCount = [int][Math]::Ceiling($normalizedOptions.Count / [double]$pageSize)
 $pages = [System.Collections.Generic.List[object]]::new()
-for ($pageIndex = 0; $pageIndex -lt $pageCount; $pageIndex++) {
-    $pageItems = [System.Collections.Generic.List[object]]::new()
-    for ($slotIndex = 0; $slotIndex -lt $pageSize; $slotIndex++) {
-        $flatIndex = ($pageIndex * $pageSize) + $slotIndex
-        if ($flatIndex -lt $normalizedOptions.Count) {
-            $option = $normalizedOptions[$flatIndex]
-            $pageItems.Add([pscustomobject][ordered]@{
-                id = $option.Id
-                number = ($slotIndex + 1).ToString()
-                title = $option.Title
-                subtitle = $option.Subtitle
-                accent = $option.Accent
-                enabled = $true
-            })
+
+function Add-MenuPages {
+    param([object[]]$Options, [string]$MenuId, [Nullable[int]]$ParentPage = $null)
+
+    $firstPage = $pages.Count
+    $pageCount = [int][Math]::Ceiling($Options.Count / [double]$pageSize)
+    for ($localPage = 0; $localPage -lt $pageCount; $localPage++) {
+        $pageItems = [System.Collections.Generic.List[object]]::new()
+        for ($slotIndex = 0; $slotIndex -lt $pageSize; $slotIndex++) {
+            $flatIndex = ($localPage * $pageSize) + $slotIndex
+            if ($flatIndex -lt $Options.Count) {
+                $option = $Options[$flatIndex]
+                $pageItems.Add([pscustomobject][ordered]@{
+                    id = $option.Id; number = ($slotIndex + 1).ToString(); title = $option.Title; subtitle = $option.Subtitle
+                    accent = $option.Accent; enabled = $true; targetPage = $null; _children = @($option.Children)
+                })
+            }
+            else {
+                $pageItems.Add([pscustomobject][ordered]@{
+                    id = "__empty_page_$($pages.Count + 1)_item_$($slotIndex + 1)"; number = ""; title = ""; subtitle = ""
+                    accent = $defaultAccent.ToUpperInvariant(); enabled = $false; targetPage = $null; _children = @()
+                })
+            }
         }
-        else {
-            $pageItems.Add([pscustomobject][ordered]@{
-                id = "__empty_page_$($pageIndex + 1)_item_$($slotIndex + 1)"
-                number = ""
-                title = ""
-                subtitle = ""
-                accent = $defaultAccent.ToUpperInvariant()
-                enabled = $false
-            })
+        $previous = if ($localPage -gt 0) { $pages.Count } elseif ($null -ne $ParentPage) { $ParentPage + 1 } else { $null }
+        $pages.Add([pscustomobject][ordered]@{ menuId = $MenuId; previousPage = $previous; nextPage = $null; items = @($pageItems) })
+    }
+
+    for ($localPage = 0; $localPage -lt $pageCount; $localPage++) {
+        $pageIndex = $firstPage + $localPage
+        if ($localPage -lt $pageCount - 1) { $pages[$pageIndex].nextPage = $pageIndex + 2 }
+        foreach ($item in @($pages[$pageIndex].items)) {
+            if ($item._children.Count -gt 0) {
+                $item.targetPage = (Add-MenuPages -Options @($item._children) -MenuId $item.id -ParentPage $pageIndex) + 1
+            }
+            $item.PSObject.Properties.Remove("_children")
         }
     }
-    $pages.Add([pscustomobject][ordered]@{ items = @($pageItems) })
+    return $firstPage
 }
+
+[void](Add-MenuPages -Options $normalizedOptions -MenuId "root")
+$pageCount = $pages.Count
+if ($pageCount -gt 64) { throw "Menu definition expands to $pageCount pages; the particle layout supports at most 64." }
 
 $menuConfig = [ordered]@{
     title = $title.Trim()
@@ -257,26 +266,18 @@ $outputJson = $menuConfig | ConvertTo-Json -Depth 100
 
 $stub = [System.Text.StringBuilder]::new()
 [void]$stub.AppendLine("// Generated from $([System.IO.Path]::GetFileName($definitionFullPath)).")
-[void]$stub.AppendLine("// Paste the cases you want to implement into HandleMenuAction in src/MenuActions.cs.")
-[void]$stub.AppendLine("switch (action.Id)")
-[void]$stub.AppendLine("{")
-foreach ($option in $normalizedOptions) {
+[void]$stub.AppendLine("// Paste the registrations you want into RegisterMenuHandlers in src/MenuActions.cs.")
+foreach ($option in $leafOptions) {
     $escapedId = ConvertTo-CSharpStringLiteral $option.Id
     $escapedTitle = ConvertTo-CSharpStringLiteral $option.Title
-    [void]$stub.AppendLine("    case `"$escapedId`":")
-    [void]$stub.AppendLine("        // TODO: Handle $escapedTitle.")
-    [void]$stub.AppendLine("        player.SendChat(`"[Menu] $escapedTitle is not implemented yet.`");")
-    [void]$stub.AppendLine("        break;")
+    [void]$stub.AppendLine("RegisterMenuAction(`"$escapedId`", (player, action) =>")
+    [void]$stub.AppendLine("    player.SendChat(`"[Menu] $escapedTitle is not implemented yet.`"));")
 }
-[void]$stub.AppendLine("    default:")
-[void]$stub.AppendLine("        player.SendChat(`$`"[Menu] No handler registered for '{action.Id}'.`");")
-[void]$stub.AppendLine("        break;")
-[void]$stub.AppendLine("}")
 [System.IO.File]::WriteAllText($actionStubFullPath, $stub.ToString(), $utf8NoBom)
 
 Write-Host "Menu config: $outputFullPath"
 Write-Host "Action handler stub: $actionStubFullPath"
-Write-Host "Options: $($normalizedOptions.Count); pages: $pageCount; hidden padding slots: $(($pageCount * $pageSize) - $normalizedOptions.Count)"
+Write-Host "Leaf actions: $($leafOptions.Count); pages: $pageCount; hidden padding slots: $(($pageCount * $pageSize) - $optionOrdinal)"
 
 if (!$NoPreview) {
     if ($NoOpen) {

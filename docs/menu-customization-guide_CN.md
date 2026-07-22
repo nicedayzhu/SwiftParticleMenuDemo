@@ -2,14 +2,14 @@
 
 [English](menu-customization-guide.md)
 
-本教程介绍如何用最短路径把当前 `!pmenu` 示例变成实际业务菜单。日常开发时，开发者只需提供菜单标题和选项、实现选项 handler；分页和 Source 2 资源交给工具处理。
+本教程介绍如何用最短路径把当前 `!pmenu` 示例变成实际业务菜单。日常开发时，开发者只需提供菜单树、注册叶子 handler；分页、子菜单返回和 Source 2 资源交给工具处理。只想快速接入可直接阅读 [第三方菜单 API](third-party-menu-api_CN.md)。
 
 ## 大多数开发者只需接触三个文件
 
 | 文件 | 用途 |
 | --- | --- |
-| `menu_definition.json` | 面向开发者的标题和扁平选项列表 |
-| `src/MenuActions.cs` | 选中选项后执行的业务代码 |
+| `menu_definition.json` | 面向开发者的标题、菜单树和样式 |
+| `src/MenuActions.cs` | 叶子节点被选中后执行的业务代码 |
 | SwiftlyS2 `config.jsonc` | 可选的运行时布局和光标调节 |
 
 `menu_config.json`、PNG、MKS、VTEX、VPCF 属于生成结果或高级实现细节。普通客制化不要编辑 `resources_src` 下的文件。
@@ -32,7 +32,7 @@
 }
 ```
 
-选项是扁平列表，可提供 1–384 个；开发者不需要自己分页，也不需要写占位项。
+选项可以是扁平列表，也可以用 `children` 组成任意深度的子菜单。开发者不需要自己分页、写返回逻辑或写占位项；工具会拒绝超过 64 页的展开结果。
 
 项目附带 `menu_definition.schema.json`，支持 JSON Schema 的编辑器可以直接提供校验和自动补全。
 
@@ -48,6 +48,18 @@
 ```
 
 对象中只有 `title` 必填，`id`、`subtitle`、`accent` 都可省略。显式 ID 必须以字母开头，只能包含字母、数字、`.`、`_`、`-`，并且不能重复。
+
+有 `children` 的对象是子菜单，不需要也不会生成业务回调；子菜单首页的 Previous 自动回到父菜单：
+
+```json
+{
+  "id": "loadout",
+  "title": "Loadout",
+  "children": [
+    { "id": "loadout.rifle", "title": "Rifle preset" }
+  ]
+}
+```
 
 还可以使用以下菜单级字段：
 
@@ -74,10 +86,10 @@ pwsh -NoProfile -ExecutionPolicy Bypass -File .\tools\build_menu.ps1
 工具会自动完成：
 
 1. 校验 `menu_definition.json`。
-2. 把扁平选项按每页 6 行自动分页。
+2. 把菜单树按每页 6 行自动分页，并为子菜单写入跳转和返回目标。
 3. 给不满 6 项的最后一页添加不可见、不可用的补位槽。
 4. 生成运行时和资源生成器使用的 `menu_config.json`。
-5. 在 `build/menu-authoring/MenuActions.generated.cs.txt` 生成可直接复制的 action cases。
+5. 在 `build/menu-authoring/MenuActions.generated.cs.txt` 生成可直接复制的叶子回调注册代码。
 6. 重新生成 PNG layer，并打开交互式离线预览。
 
 自动化环境可使用 `-NoOpen`，生成预览但不启动浏览器；如果只需要 `menu_config.json` 和 action stub，则使用 `-NoPreview`。还可以通过 `-DefinitionPath`、`-OutputPath`、`-ActionStubPath` 指定路径。
@@ -86,30 +98,22 @@ pwsh -NoProfile -ExecutionPolicy Bypass -File .\tools\build_menu.ps1
 
 ## 3. 实现选项 Handler
 
-只需编辑 `src/MenuActions.cs` 中的 `HandleMenuAction`：
+只需编辑 `src/MenuActions.cs` 中的 `RegisterMenuHandlers()`：
 
 ```csharp
-private void HandleMenuAction(IPlayer player, MenuActionContext action)
+private void RegisterMenuHandlers()
 {
-    switch (action.Id)
+    RegisterMenuAction("inventory.open", (player, action) =>
     {
-        case "inventory.open":
-            player.SendChat("[Menu] Opening inventory...");
-            OpenInventory(player);
-            break;
+        player.SendChat("[Menu] Opening inventory...");
+        OpenInventory(player);
+    });
 
-        case "settings":
-            OpenSettings(player);
-            break;
-
-        default:
-            player.SendChat($"[Menu] No handler for '{action.Id}'.");
-            break;
-    }
+    RegisterMenuAction("settings", (player, action) => OpenSettings(player));
 }
 ```
 
-可把生成的 action-case 文件内容复制到这个方法，再填写具体业务。`MenuActionContext` 提供：
+可把生成的注册文件内容复制到这个方法，再填写具体业务。`MenuActionContext` 提供：
 
 | 属性 | 含义 |
 | --- | --- |

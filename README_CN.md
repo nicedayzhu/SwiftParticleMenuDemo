@@ -12,7 +12,7 @@ SwiftParticleMenuDemo 是一个基于 SwiftlyS2 的 CS2 粒子菜单示例。项
 
 玩家必须存活。菜单打开后，移动鼠标控制光标，按 `E` 或 `Mouse1` 确认，按 `R` 或 `Esc` 关闭；底部的 Previous、Next 和 Close 也可以直接点击。
 
-> 当前仓库是菜单框架和资源流水线示例。大多数开发者只需修改 `menu_definition.json`，并在 `src/MenuActions.cs` 中实现业务 case；分页和 Source 2 资源由工具自动生成。完整步骤见 [菜单客制化教程](docs/menu-customization-guide_CN.md)。
+> 当前仓库是菜单框架和资源流水线示例。大多数开发者只需修改 `menu_definition.json`，并在 `src/MenuActions.cs` 的 `RegisterMenuHandlers()` 注册叶子回调；分页、子菜单跳转和 Source 2 资源由工具自动生成。最快接入见 [第三方菜单 API](docs/third-party-menu-api_CN.md)。
 
 ## 游戏内效果
 
@@ -23,7 +23,7 @@ SwiftParticleMenuDemo 是一个基于 SwiftlyS2 的 CS2 粒子菜单示例。项
 ## 当前功能
 
 - `!pmenu` 打开跟随玩家视角的 ScreenLocked 粒子 HUD；聊天命令会被插件消费，不会发送给其他玩家。
-- 开发者提供扁平选项列表；authoring 工具自动生成每页 6 行，并为最后一页补充不可见、禁用的空槽。支持 Previous、Next、Close，最多 64 页。
+- 开发者提供菜单树；`children` 自动成为子菜单，叶子节点自动生成回调 stub。工具会生成每页 6 行、子菜单返回路径和不可见禁用补位，最多 64 页。
 - 鼠标/视角移动驱动连续光标，`E` 或 `Mouse1` 激活当前目标，`R` 或 `Esc` 关闭。
 - 可选 W/S 导航；默认关闭，因此菜单打开时不会冻结玩家移动。
 - 提供 Fixed、FollowPosition 和内置粒子回退模式，便于调试输入、实体和资源问题。
@@ -69,10 +69,10 @@ ScreenLocked 模式只创建一个网络根粒子。根粒子直接挂载静态�
 
 | 修改目标 | 修改位置 | 是否需要重新生成/部署 |
 | --- | --- | --- |
-| 菜单标题和扁平选项列表 | `menu_definition.json` | 执行 `tools/build_menu.ps1`；自动生成分页、补位、配置、资源和预览 |
+| 菜单标题、菜单树和视觉样式 | `menu_definition.json` | 执行 `tools/build_menu.ps1`；自动生成分页、子菜单跳转、补位、配置、资源和预览 |
 | 高级烘焙样式和生成页面 | `menu_config.json` | 高级路径；需要重新生成并部署资源 |
 | 菜单位置、尺寸、光标灵敏度、W/S、网络阈值 | SwiftlyS2 插件目录中的 `config.jsonc` | 自动热重载；部分布局值需关闭并重开菜单 |
-| item 被选中后执行的功能 | `src/MenuActions.cs` 的 `HandleMenuAction` | 需要重新构建并部署插件 |
+| 叶子 item 被选中后执行的功能 | `src/MenuActions.cs` 的 `RegisterMenuHandlers()` | 需要重新构建并部署插件 |
 | 动态文字面板和字符包 | `particle_text_ui.json` | 重新生成、编译和部署资源；生成的 manifest 随插件发布 |
 | 新的粒子行为或渲染器结构 | `tools/templates` 和生成脚本 | 需要生成、编译并部署资源 |
 
@@ -171,6 +171,7 @@ ScreenLocked 模式只创建一个网络根粒子。根粒子直接挂载静态�
 
 - [Swift Particle Menu Studio](docs/menu-studio_CN.md)：无需编辑布局、PNG、VTEX 或 VPCF，直观设计交互菜单和动态信息面板。
 - [菜单客制化教程](docs/menu-customization-guide_CN.md)：改文案/样式、增加页面、接入 item 动作、调光标、生成和部署。
+- [第三方菜单 API](docs/third-party-menu-api_CN.md)：从嵌套 JSON 到回调注册的三步最短路径，含可运行子菜单示例。
 - [离线菜单预览](docs/menu-preview_CN.md)：不启动 CS2，直接检查生成菜单、分页、hover、cursor 和场景对比度。
 - [独立动态文字 Demo](docs/dynamic-text-demo_CN.md)：在不耦合普通菜单的前提下验证限频更新的运行时数字内容。
 - [Particle Sequence Atlas 技术验证](docs/particle-atlas-poc_CN.md)：验证一个共享图集和四个字形槽能否在粒子存活期间动态切换 sequence。
@@ -201,6 +202,16 @@ pwsh -NoProfile -ExecutionPolicy Bypass -File .\tools\preview_menu.ps1
 ```
 
 预览器组合真实生成 PNG layer，支持鼠标 hover、选择、Previous/Next/Close、缩放调节和自定义游戏截图背景。输出为 `build/menu-preview/index.html`，不需要本地 Web server 或网络连接。参数和精度边界见 [离线菜单预览](docs/menu-preview_CN.md)。
+
+## 一键验证
+
+提交或部署前，运行以下命令验证当前菜单、子菜单示例、生成的回调模板、粒子资源流水线和 C# 插件构建；它不会部署到服务器或改写 `menu_definition.json`：
+
+```powershell
+pwsh -NoProfile -ExecutionPolicy Bypass -File .\tools\verify_menu.ps1
+```
+
+默认只生成菜单 PNG/VPCF，刻意不触碰 3,000+ Particle Text 字形 PNG；只有修改 `particle_text_ui.json` 时才追加 `-IncludeParticleTextAssetGeneration`。只验证 JSON/API/编译、不生成任何资源时，追加 `-SkipAssetGeneration`。
 
 ## 只生成或编译资源
 
@@ -280,6 +291,6 @@ pwsh -NoProfile -ExecutionPolicy Bypass -File .\build_and_deploy.ps1 -IncludeLeg
   构建期项目字形子集。无界任意字符串、运行时新纹理、段落和自动换行仍不属于
   Particle 方案的能力范围。
 - 运行时粒子拓扑仍固定每页 6 个槽位，但 `build_menu.ps1` 会自动分页并添加透明禁用补位，普通开发者无需处理该约束。
-- 运行时使用稳定 item ID，并统一从 `src/MenuActions.cs` 分发。字符串选项会自动派生 ID；显示标题可能改名时应使用显式对象 `id`。
+- 运行时使用稳定 item ID，并统一从 `src/MenuActions.cs` 的注册表分发。字符串选项会自动派生 ID；显示标题可能改名时应使用显式对象 `id`。有 `children` 的节点仅导航，不会调用 handler。
 - 当前资源命名空间只代表一个自定义菜单。命名配置可以替换这套菜单，但多个可同时寻址的独立菜单需要新的资源命名空间、粒子常量、预缓存项和命令路由。
 - `resources_src` 是生成结果，`tools/templates` 才是 Source 2 文本资源结构的源模板。

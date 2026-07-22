@@ -74,7 +74,7 @@
     },
     {
       "Id": "custom_4",
-      "Label": "自定义信息 4",
+      "Label": "公告",
       "Source": "custom",
       "DataKind": "text",
       "Sample": "示例",
