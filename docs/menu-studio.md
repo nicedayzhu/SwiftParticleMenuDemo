@@ -23,13 +23,13 @@ asset generators. Verify with `pwsh --version`.
 
 ## Interactive menu
 
-Edit the fixed labels and action list, reorder actions, and test hover/click/paging in the central preview. The interactive Live Preview composes the actual generated shell, item, highlight, pagination, navigation, and cursor PNG layers; it does not draw a CSS approximation. Selecting **Generate project** writes `menu_definition.json`, invokes the existing authoring pipeline, and produces:
+Edit the fixed labels and action tree, reorder siblings, and use **Add submenu item** on any action to create nested menus. A node with children is navigation-only; only leaf actions generate and invoke C# callbacks. Test hover, click, paging, submenu entry, and Previous-to-parent behavior in the central preview. The interactive Live Preview composes the actual generated shell, item, highlight, pagination, navigation, and cursor PNG layers; it does not draw a CSS approximation. Selecting **Generate project** writes `menu_definition.json`, invokes the existing authoring pipeline, and produces:
 
 ```text
 build/menu-authoring/MenuActions.generated.cs.txt
 ```
 
-Pagination and transparent padding remain automatic at six items per page.
+Six-item paging, transparent padding, submenu targets, and parent return paths remain automatic. Preview asset page ordering follows the same depth-first expansion as the generated `menu_config.json`.
 
 ## Information panel
 

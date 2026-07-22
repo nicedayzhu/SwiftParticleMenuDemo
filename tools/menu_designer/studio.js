@@ -86,6 +86,7 @@ let previewMenuOpen = true;
 let previewHoverTarget = 0;
 let previewCursorX = 512;
 let previewCursorY = 301;
+let previewMenuPath = [];
 
 function escapeHtml(value) {
   return String(value ?? "")
@@ -194,37 +195,94 @@ function renderProperties() {
     </section>`;
 }
 
+function optionPathText(path) {
+  return path.join(".");
+}
+
+function parseOptionPath(value) {
+  return String(value ?? "").split(".").filter(Boolean).map(Number);
+}
+
+function optionsAtPath(path) {
+  let options = project.interactive.options;
+  for (const index of path) {
+    options = options[index]?.children ?? [];
+  }
+  return options;
+}
+
+function optionAtPath(path) {
+  if (path.length === 0) {
+    return null;
+  }
+  return optionsAtPath(path.slice(0, -1))[path[path.length - 1]] ?? null;
+}
+
+function flattenInteractiveOptions(options = project.interactive.options) {
+  return options.flatMap((option) => [option, ...flattenInteractiveOptions(option.children ?? [])]);
+}
+
+function totalInteractivePages(options = project.interactive.options) {
+  return Math.max(1, Math.ceil(options.length / 6)) + options.reduce(
+    (total, option) => total + ((option.children?.length ?? 0) > 0 ? totalInteractivePages(option.children) : 0),
+    0
+  );
+}
+
+function newInteractiveOption(index) {
+  return {
+    id: `action_${index}`,
+    title: `New action ${index}`,
+    subtitle: "Describe this action",
+    accent: "",
+    children: []
+  };
+}
+
+function renderInteractiveOption(option, path, index, count, depth = 0) {
+  const pathText = optionPathText(path);
+  const prefix = depth === 0 ? "ACTION" : `SUBMENU ${depth}`;
+  return `
+    <article class="list-card" style="margin-left:${depth * 18}px">
+      <div class="list-card-header">
+        <span class="list-index">${prefix} ${index + 1}${option.children?.length ? ` · ${option.children.length} 个子项` : ""}</span>
+        <div class="list-actions">
+          <button class="list-action" type="button" data-action="move-option-up" data-path="${pathText}" aria-label="上移" ${index === 0 ? "disabled" : ""}>↑</button>
+          <button class="list-action" type="button" data-action="move-option-down" data-path="${pathText}" aria-label="下移" ${index === count - 1 ? "disabled" : ""}>↓</button>
+          <button class="list-action" type="button" data-action="remove-option" data-path="${pathText}" aria-label="删除">×</button>
+        </div>
+      </div>
+      <div class="field">
+        <label for="option-title-${pathText}">显示标题</label>
+        <input id="option-title-${pathText}" value="${escapeHtml(option.title)}" data-option-path="${pathText}" data-option-key="title">
+      </div>
+      <div class="field">
+        <label for="option-subtitle-${pathText}">副标题</label>
+        <input id="option-subtitle-${pathText}" value="${escapeHtml(option.subtitle)}" data-option-path="${pathText}" data-option-key="subtitle">
+      </div>
+      <div class="field">
+        <label for="option-id-${pathText}">Handle ID</label>
+        <input id="option-id-${pathText}" value="${escapeHtml(option.id)}" data-option-path="${pathText}" data-option-key="id">
+      </div>
+      <button class="button button-secondary" type="button" data-action="add-child-option" data-path="${pathText}">+ 添加子菜单项</button>
+    </article>
+    ${(option.children ?? []).map((child, childIndex) =>
+      renderInteractiveOption(child, [...path, childIndex], childIndex, option.children.length, depth + 1)
+    ).join("")}`;
+}
+
 function renderContent() {
   if (project.activeView === "interactive") {
+    const options = flattenInteractiveOptions();
     elements.content.innerHTML = `
       <div class="metric-row">
-        <span class="metric"><strong>${project.interactive.options.length}</strong> 个操作</span>
-        <span class="metric"><strong>${Math.ceil(project.interactive.options.length / 6)}</strong> 页</span>
+        <span class="metric"><strong>${options.length}</strong> 个操作（含子菜单）</span>
+        <span class="metric"><strong>${totalInteractivePages()}</strong> 页</span>
       </div>
       <div class="content-list">
-        ${project.interactive.options.map((option, index) => `
-          <article class="list-card">
-            <div class="list-card-header">
-              <span class="list-index">ACTION ${index + 1}</span>
-              <div class="list-actions">
-                <button class="list-action" type="button" data-action="move-option-up" data-index="${index}" aria-label="上移" ${index === 0 ? "disabled" : ""}>↑</button>
-                <button class="list-action" type="button" data-action="move-option-down" data-index="${index}" aria-label="下移" ${index === project.interactive.options.length - 1 ? "disabled" : ""}>↓</button>
-                <button class="list-action" type="button" data-action="remove-option" data-index="${index}" aria-label="删除">×</button>
-              </div>
-            </div>
-            <div class="field">
-              <label for="option-title-${index}">显示标题</label>
-              <input id="option-title-${index}" value="${escapeHtml(option.title)}" data-option-index="${index}" data-option-key="title">
-            </div>
-            <div class="field">
-              <label for="option-subtitle-${index}">副标题</label>
-              <input id="option-subtitle-${index}" value="${escapeHtml(option.subtitle)}" data-option-index="${index}" data-option-key="subtitle">
-            </div>
-            <div class="field">
-              <label for="option-id-${index}">Handle ID</label>
-              <input id="option-id-${index}" value="${escapeHtml(option.id)}" data-option-index="${index}" data-option-key="id">
-            </div>
-          </article>`).join("")}
+        ${project.interactive.options.map((option, index) =>
+          renderInteractiveOption(option, [index], index, project.interactive.options.length)
+        ).join("")}
       </div>`;
     return;
   }
@@ -349,7 +407,7 @@ function renderContent() {
 }
 
 function interactivePageCount() {
-  return Math.max(1, Math.ceil(project.interactive.options.length / 6));
+  return Math.max(1, Math.ceil(optionsAtPath(previewMenuPath).length / 6));
 }
 
 function previewAssetUrl(fileName) {
@@ -359,7 +417,33 @@ function previewAssetUrl(fileName) {
 function interactivePageItems() {
   const start = pageIndex * 6;
   return Array.from({ length: 6 }, (_, index) =>
-    project.interactive.options[start + index] ?? null);
+    optionsAtPath(previewMenuPath)[start + index] ?? null);
+}
+
+function previewPageMap() {
+  const pages = [];
+  function addPages(options, path) {
+    const firstPage = pages.length;
+    const count = Math.max(1, Math.ceil(options.length / 6));
+    for (let localPage = 0; localPage < count; localPage += 1) {
+      pages.push({ path, localPage });
+    }
+    options.forEach((option, index) => {
+      if ((option.children?.length ?? 0) > 0) {
+        addPages(option.children, [...path, index]);
+      }
+    });
+    return firstPage;
+  }
+  addPages(project.interactive.options, []);
+  return pages;
+}
+
+function currentPreviewAssetPageIndex() {
+  const pathText = optionPathText(previewMenuPath);
+  return previewPageMap().findIndex((page) =>
+    optionPathText(page.path) === pathText && page.localPage === pageIndex
+  );
 }
 
 function previewTargetDescription() {
@@ -370,7 +454,9 @@ function previewTargetDescription() {
   if (previewHoverTarget >= 0 && previewHoverTarget < 6) {
     const option = pageItems[previewHoverTarget];
     return option
-      ? `真实图层命中：${option.title} · HandleMenuAction("${option.id}")`
+      ? (option.children?.length
+        ? `真实图层命中：${option.title} · 打开子菜单`
+        : `真实图层命中：${option.title} · HandleMenuAction("${option.id}")`)
       : "当前位置没有可用选项。";
   }
   if (previewHoverTarget === 6) {
@@ -418,6 +504,7 @@ function renderExactInteractivePreview() {
   const pageCount = interactivePageCount();
   pageIndex = Math.min(pageIndex, pageCount - 1);
   const pageItems = interactivePageItems();
+  const assetPageIndex = Math.max(0, currentPreviewAssetPageIndex());
   const itemHighlightVisible =
     previewMenuOpen && previewHoverTarget >= 0 && previewHoverTarget < 6;
   const itemHighlightOffset = constants.firstRowHighlightTop -
@@ -429,9 +516,9 @@ function renderExactInteractivePreview() {
     ((previewCursorX - constants.canvasHalf) / constants.canvasSize) * 100;
   const cursorYPercent =
     ((previewCursorY - constants.canvasHalf) / constants.canvasSize) * 100;
-  const statusFile = `menu_page_status_${pageIndex + 1}.png`;
+  const statusFile = `menu_page_status_${assetPageIndex + 1}.png`;
   const itemLayers = pageItems.map((_, itemIndex) => {
-    const fileName = model.itemFileName(pageIndex, itemIndex);
+    const fileName = model.itemFileName(assetPageIndex, itemIndex);
     return `<img alt="" src="${previewAssetUrl(fileName)}">`;
   }).join("");
 
@@ -567,7 +654,7 @@ function validateLocally() {
   let hasErrors = false;
   const ids = new Set();
   const actionIdPattern = /^[A-Za-z][A-Za-z0-9._-]*$/;
-  project.interactive.options.forEach((option) => {
+  flattenInteractiveOptions().forEach((option) => {
     if (!actionIdPattern.test(option.id)) {
       messages.push(`Handle ID“${option.id}”格式无效。`);
       hasErrors = true;
@@ -640,10 +727,11 @@ function validateLocally() {
 
 function renderMeta() {
   const validation = validateLocally();
-  const pages = Math.ceil(project.interactive.options.length / 6);
+  const optionCount = flattenInteractiveOptions().length;
+  const pages = totalInteractivePages();
   const rowCount = project.information.rows.length;
   elements.projectSummary.textContent =
-    `${project.projectName} · ${project.interactive.options.length} actions / ${pages} pages · ${rowCount} info rows · ${validation.glyphIsEstimate ? "~" : ""}${validation.glyphCount}/${validation.glyphLimit} glyphs`;
+    `${project.projectName} · ${optionCount} actions / ${pages} pages · ${rowCount} info rows · ${validation.glyphIsEstimate ? "~" : ""}${validation.glyphCount}/${validation.glyphLimit} glyphs`;
   elements.generate.disabled = busy || exactPreviewSyncing || validation.hasErrors;
 }
 
@@ -803,23 +891,35 @@ function move(array, index, direction) {
   [array[index], array[target]] = [array[target], array[index]];
 }
 
-function handleAction(action, index) {
+function handleAction(action, pathText) {
+  const path = parseOptionPath(pathText);
+  const index = path[path.length - 1];
+  const siblingOptions = path.length > 0 ? optionsAtPath(path.slice(0, -1)) : [];
   let generatedResourcesChanged = false;
   switch (action) {
     case "move-option-up":
-      move(project.interactive.options, index, -1);
+      move(siblingOptions, index, -1);
       generatedResourcesChanged = true;
       break;
     case "move-option-down":
-      move(project.interactive.options, index, 1);
+      move(siblingOptions, index, 1);
       generatedResourcesChanged = true;
       break;
     case "remove-option":
-      if (project.interactive.options.length > 1) {
-        project.interactive.options.splice(index, 1);
+      if (siblingOptions.length > 1 || path.length > 1) {
+        siblingOptions.splice(index, 1);
         generatedResourcesChanged = true;
       }
       break;
+    case "add-child-option": {
+      const parent = optionAtPath(path);
+      if (parent) {
+        parent.children ??= [];
+        parent.children.push(newInteractiveOption(flattenInteractiveOptions().length + 1));
+        generatedResourcesChanged = true;
+      }
+      break;
+    }
     case "move-row-up":
       move(project.information.rows, index, -1);
       generatedResourcesChanged = true;
@@ -842,6 +942,8 @@ function handleAction(action, index) {
     case "reopen-exact-preview":
       previewMenuOpen = true;
       lastActivatedAction = "";
+      previewMenuPath = [];
+      pageIndex = 0;
       previewHoverTarget = 0;
       previewCursorX = globalThis.MenuPreviewModel?.constants.canvasHalf ?? 512;
       previewCursorY =
@@ -897,7 +999,13 @@ function activateExactPreviewTarget() {
     return;
   }
   if (previewHoverTarget === 6) {
-    pageIndex = Math.max(0, pageIndex - 1);
+    if (pageIndex > 0) {
+      pageIndex -= 1;
+    } else if (previewMenuPath.length > 0) {
+      const childIndex = previewMenuPath[previewMenuPath.length - 1];
+      previewMenuPath = previewMenuPath.slice(0, -1);
+      pageIndex = Math.floor(childIndex / 6);
+    }
     renderPreview();
     return;
   }
@@ -915,6 +1023,13 @@ function activateExactPreviewTarget() {
 
   const option = interactivePageItems()[previewHoverTarget];
   if (!option) {
+    return;
+  }
+  if ((option.children?.length ?? 0) > 0) {
+    previewMenuPath = [...previewMenuPath, (pageIndex * 6) + previewHoverTarget];
+    pageIndex = 0;
+    previewHoverTarget = 0;
+    renderPreview();
     return;
   }
   lastActivatedAction = option.id;
@@ -964,10 +1079,12 @@ document.addEventListener("input", (event) => {
     generatedResourcesChanged =
       target.dataset.bind.startsWith("interactive.") ||
       target.dataset.bind.startsWith("information.");
-  } else if (target.dataset.optionIndex !== undefined) {
-    const option = project.interactive.options[Number(target.dataset.optionIndex)];
-    option[target.dataset.optionKey] = target.value;
-    generatedResourcesChanged = true;
+  } else if (target.dataset.optionPath !== undefined) {
+    const option = optionAtPath(parseOptionPath(target.dataset.optionPath));
+    if (option) {
+      option[target.dataset.optionKey] = target.value;
+      generatedResourcesChanged = true;
+    }
   } else if (target.dataset.rowIndex !== undefined) {
     const row = project.information.rows[Number(target.dataset.rowIndex)];
     row[target.dataset.rowKey] =
@@ -1009,23 +1126,18 @@ document.addEventListener("click", (event) => {
   if (button.dataset.view) {
     project.activeView = button.dataset.view;
     pageIndex = 0;
+    previewMenuPath = [];
     renderAll();
     return;
   }
   if (button.dataset.action) {
-    handleAction(button.dataset.action, Number(button.dataset.index));
+    handleAction(button.dataset.action, button.dataset.path);
   }
 });
 
 elements.addContent.addEventListener("click", () => {
   if (project.activeView === "interactive") {
-    const index = project.interactive.options.length + 1;
-    project.interactive.options.push({
-      id: `action_${index}`,
-      title: `New action ${index}`,
-      subtitle: "Describe this action",
-      accent: ""
-    });
+    project.interactive.options.push(newInteractiveOption(flattenInteractiveOptions().length + 1));
     scheduleExactPreviewSync();
   } else {
     const index = project.information.rows.length + 1;
@@ -1064,6 +1176,8 @@ elements.importProject.addEventListener("change", async () => {
     });
     const loaded = await request("/api/project");
     project = loaded.project;
+    previewMenuPath = [];
+    pageIndex = 0;
     exactPreviewReady = loaded.previewReady === true;
     exactPreviewDirty = !exactPreviewReady;
     exactPreviewError = "";

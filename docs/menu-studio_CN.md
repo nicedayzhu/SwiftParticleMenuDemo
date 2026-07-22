@@ -43,14 +43,17 @@ menu-studio.cmd
 
 1. 选择“交互菜单”。
 2. 修改菜单标题、顶部标签、底部品牌和操作提示。
-3. 增加、删除或排序 action。
-4. 为每个 action 填写显示标题、副标题和稳定的 Handle ID。
-5. 在中央 Live Preview 中测试 hover、点击和分页。这里直接组合生成器产出的
+3. 增加、删除或排序 action；点击“添加子菜单项”可在任意 action 下继续添加子层。
+4. 为每个 action 填写显示标题、副标题和稳定的 Handle ID。含子项的 action 自动成为
+   导航节点，不生成也不执行 C# 业务回调；只有叶子 action 才生成回调 stub。
+5. 在中央 Live Preview 中测试 hover、点击、分页和子菜单返回。进入子菜单后，Previous
+   会回到父项所在页面；这里直接组合生成器产出的
    `menu_shell`、item、highlight、分页、导航和 cursor PNG 图层，不使用 CSS 仿真菜单。
 6. 点击“生成工程”。
 7. 打开生成的 `MenuActions.generated.cs.txt`，把需要的 case 放入 `src/MenuActions.cs`。
 
-每页固定六项，但开发者不需要处理分页。工具根据 action 数量自动计算页面并生成透明补位。
+每页固定六项，但开发者不需要处理分页、子菜单目标页或返回路径。工具按树形菜单自动
+计算页面并生成透明补位；预览和最终 `menu_config.json` 使用相同的深度优先页序。
 
 ## 信息面板工作流
 
