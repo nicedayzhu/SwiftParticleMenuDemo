@@ -9,8 +9,15 @@
       "title": "Loadout",
       "subtitle": "Open a nested menu",
       "children": [
-        { "id": "loadout.rifle", "title": "Rifle preset", "subtitle": "Equip the rifle build" },
-        { "id": "loadout.pistol", "title": "Pistol preset", "subtitle": "Equip the pistol build" },
+        {
+          "id": "loadout.presets",
+          "title": "Presets",
+          "subtitle": "Open a second-level submenu",
+          "children": [
+            { "id": "loadout.rifle", "title": "Rifle preset", "subtitle": "Equip the rifle build" },
+            { "id": "loadout.pistol", "title": "Pistol preset", "subtitle": "Equip the pistol build" }
+          ]
+        },
         { "id": "loadout.reset", "title": "Reset loadout", "subtitle": "Restore defaults" }
       ]
     },

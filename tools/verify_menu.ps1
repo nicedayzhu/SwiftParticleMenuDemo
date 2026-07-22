@@ -60,19 +60,23 @@ try {
     Invoke-VerificationStep "Generate and inspect the nested-menu example" {
         & $buildMenu -DefinitionPath $exampleDefinition -OutputPath $submenuConfig -ActionStubPath $submenuStub -NoOpen -NoPreview
         $config = Get-Content -Raw -LiteralPath $submenuConfig | ConvertFrom-Json -Depth 100
-        Assert-Condition ($config.pages.Count -eq 3) "submenu example must expand to exactly three pages"
+        Assert-Condition ($config.pages.Count -eq 4) "submenu example must expand to exactly four pages"
 
         $rootItems = @($config.pages[0].items)
         $loadout = $rootItems | Where-Object id -eq "loadout" | Select-Object -First 1
         $preferences = $rootItems | Where-Object id -eq "preferences" | Select-Object -First 1
         Assert-Condition ($null -ne $loadout -and $loadout.targetPage -eq 2) "loadout must navigate to page 2"
-        Assert-Condition ($null -ne $preferences -and $preferences.targetPage -eq 3) "preferences must navigate to page 3"
+        Assert-Condition ($null -ne $preferences -and $preferences.targetPage -eq 4) "preferences must navigate to page 4"
         Assert-Condition ($config.pages[1].previousPage -eq 1) "first submenu must return to its parent page"
-        Assert-Condition ($config.pages[2].previousPage -eq 1) "second submenu must return to its parent page"
+        $presets = @($config.pages[1].items) | Where-Object id -eq "loadout.presets" | Select-Object -First 1
+        Assert-Condition ($null -ne $presets -and $presets.targetPage -eq 3) "second-level submenu must navigate to page 3"
+        Assert-Condition ($config.pages[2].previousPage -eq 2) "second-level submenu must return to its direct parent page"
+        Assert-Condition ($config.pages[3].previousPage -eq 1) "sibling submenu must return to its parent page"
 
         $stub = Get-Content -Raw -LiteralPath $submenuStub
         Assert-Condition ($stub.Contains('RegisterMenuAction("loadout.rifle"')) "leaf callback is missing from generated stub"
         Assert-Condition (!$stub.Contains('RegisterMenuAction("loadout"')) "submenu must not generate a callback"
+        Assert-Condition (!$stub.Contains('RegisterMenuAction("loadout.presets"')) "nested submenu must not generate a callback"
         Assert-Condition (!$stub.Contains('RegisterMenuAction("preferences"')) "submenu must not generate a callback"
     }
 
@@ -103,7 +107,7 @@ try {
 
     Write-Host "`nVerification passed ($($passed.Count) steps):" -ForegroundColor Green
     $passed | ForEach-Object { Write-Host "  [OK] $_" -ForegroundColor Green }
-    Write-Host "`nNext: deploy/reload the plugin, then test !pmenu -> Loadout -> Previous and a leaf action in-game." -ForegroundColor Yellow
+    Write-Host "`nNext: deploy/reload the plugin, then test !pmenu -> Loadout -> Presets -> Previous -> Previous -> a leaf action, plus !ptext_set notice <text>, in-game." -ForegroundColor Yellow
 }
 catch {
     Write-Host "`nVerification FAILED: $($_.Exception.Message)" -ForegroundColor Red
