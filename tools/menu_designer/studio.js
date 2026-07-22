@@ -1,4 +1,4 @@
-import { characterSetPresets } from "./designer-core.mjs";
+import { characterSetPresets, countMenuPages } from "./designer-core.mjs";
 
 const themes = {
   "carbon-gold": {
@@ -223,10 +223,7 @@ function flattenInteractiveOptions(options = project.interactive.options) {
 }
 
 function totalInteractivePages(options = project.interactive.options) {
-  return Math.max(1, Math.ceil(options.length / 6)) + options.reduce(
-    (total, option) => total + ((option.children?.length ?? 0) > 0 ? totalInteractivePages(option.children) : 0),
-    0
-  );
+  return countMenuPages(options);
 }
 
 function newInteractiveOption(index) {

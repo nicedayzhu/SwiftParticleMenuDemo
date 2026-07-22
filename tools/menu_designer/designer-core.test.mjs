@@ -3,6 +3,7 @@ import test from "node:test";
 import {
   collectInformationGlyphs,
   characterSetPresets,
+  countMenuPages,
   countRunes,
   createDefaultProject,
   flattenMenuOptions,
@@ -56,7 +57,25 @@ test("nested options retain their tree and export only leaf callbacks", () => {
   const menu = toMenuDefinition(project);
   assert.equal(menu.options[0].children[0].id, "loadout.rifle");
   assert.equal(flattenMenuOptions(menu.options).length, 2);
+  assert.equal(countMenuPages(menu.options), 2);
   assert.equal(validateProject(project).errors.length, 0);
+});
+
+test("nested page expansion is validated before generation", () => {
+  const project = createDefaultProject();
+  project.interactive.options = Array.from({ length: 64 }, (_, index) => ({
+    id: `menu_${index + 1}`,
+    title: `Menu ${index + 1}`,
+    subtitle: "",
+    children: [{
+      id: `menu_${index + 1}.action`,
+      title: "Action",
+      subtitle: ""
+    }]
+  }));
+  const result = validateProject(project);
+  assert.equal(countMenuPages(result.project.interactive.options), 75);
+  assert.match(result.errors.join("\n"), /75 页.*64 页/);
 });
 
 test("information glyphs combine data preset, custom subset, and samples", () => {

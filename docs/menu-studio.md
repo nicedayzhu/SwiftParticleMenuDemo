@@ -30,6 +30,7 @@ build/menu-authoring/MenuActions.generated.cs.txt
 ```
 
 Six-item paging, transparent padding, submenu targets, and parent return paths remain automatic. Preview asset page ordering follows the same depth-first expansion as the generated `menu_config.json`.
+Before generation, Studio applies that same expansion and blocks projects exceeding the particle layout's 64-page limit.
 
 ## Information panel
 

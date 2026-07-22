@@ -242,6 +242,21 @@ export function flattenMenuOptions(options) {
   ]);
 }
 
+/**
+ * Mirrors tools/build_menu.ps1: every non-empty sibling group expands to one
+ * or more six-item pages, then each child group expands depth-first.
+ */
+export function countMenuPages(options) {
+  const siblings = Array.isArray(options) ? options : [];
+  const ownPages = Math.max(1, Math.ceil(siblings.length / 6));
+  return ownPages + siblings.reduce(
+    (total, option) => total + ((option.children?.length ?? 0) > 0
+      ? countMenuPages(option.children)
+      : 0),
+    0
+  );
+}
+
 function normalizeInformationRows(rawRows) {
   const rows = Array.isArray(rawRows) && rawRows.length > 0
     ? rawRows
@@ -380,6 +395,10 @@ export function validateProject(rawProject) {
   if (allOptions.length > 384) {
     errors.push("交互菜单最多支持 384 个选项（64 页）。");
   }
+  const menuPageCount = countMenuPages(project.interactive.options);
+  if (menuPageCount > 64) {
+    errors.push(`交互菜单树会展开为 ${menuPageCount} 页，超过粒子布局支持的 64 页。`);
+  }
 
   const usedIds = new Set();
   allOptions.forEach((option, index) => {
@@ -447,6 +466,7 @@ export function validateProject(rawProject) {
     project,
     errors,
     warnings,
+    menuPageCount,
     glyphCount,
     glyphLimit: characterPreset.maximumSequences
   };
