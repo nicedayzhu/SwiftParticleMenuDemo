@@ -157,6 +157,7 @@ plugin.TryCloseParticleTextPanel(player.Slot);
 
 ```json
 "style": {
+  "panelBackgroundOpacity": 0.35,
   "panelTopAlpha": 248,
   "panelTopColor": "#343532",
   "panelLeftAccentWidth": 5,
@@ -168,7 +169,7 @@ plugin.TryCloseParticleTextPanel(player.Slot);
 }
 ```
 
-颜色使用 `#RRGGBB`，alpha 使用 `0–255`。修改烘焙文字或样式后，重新执行 `build_menu.ps1`。
+颜色使用 `#RRGGBB`，alpha 使用 `0–255`。`panelBackgroundOpacity` 使用 `0–1`，只缩放面板、行和底部按钮的背景/阴影，不会降低文字、图标或高亮透明度。修改烘焙文字或样式后，重新执行 `build_menu.ps1`。
 
 高级开发者仍可直接修改生成的 `menu_config.json`，再运行 `tools/preview_menu.ps1` 或 `tools/generate_menu_assets.ps1`。不要在高级路径和 `build_menu.ps1` 之间交替编辑，因为后者会根据简化定义覆盖 `menu_config.json`。
 

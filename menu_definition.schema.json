@@ -54,6 +54,7 @@
       "additionalProperties": false,
       "properties": {
         "panelTopAlpha": { "type": "integer", "minimum": 0, "maximum": 255 },
+        "panelBackgroundOpacity": { "type": "number", "minimum": 0, "maximum": 1 },
         "panelBottomAlpha": { "type": "integer", "minimum": 0, "maximum": 255 },
         "panelTopColor": { "$ref": "#/definitions/color" },
         "panelBottomColor": { "$ref": "#/definitions/color" },

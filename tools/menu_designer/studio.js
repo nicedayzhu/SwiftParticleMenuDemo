@@ -160,6 +160,7 @@ function renderProperties() {
           </select>
           <span class="field-hint">布局、行高、分页和粒子结构由工具自动处理。</span>
         </div>
+        ${field("面板背景不透明度", "interactive.panelBackgroundOpacity", menu.panelBackgroundOpacity, "0=完全透明背景；文字、图标和交互高亮保持不变。", "number")}
       </section>`;
     return;
   }

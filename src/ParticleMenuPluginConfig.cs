@@ -29,15 +29,17 @@ public sealed class ParticleMenuPluginConfig
             normalizedWorld.MaxInteractDistance,
             Math.Max(normalizedWorld.ScreenDistance, normalizedWorld.WorldDistance));
 
+        var preset = ResolveHudPositionPreset(hud.PositionPreset);
         return new ParticleMenuPluginConfig
         {
             Hud = new HudMenuConfig
             {
                 ItemScale = Math.Clamp(hud.ItemScale, 0.02f, 2f),
                 HighlightScale = Math.Clamp(hud.HighlightScale, 0.02f, 2f),
-                ItemX = Math.Clamp(hud.ItemX, -5f, 5f),
+                PositionPreset = preset.Name,
+                ItemX = preset.X ?? Math.Clamp(hud.ItemX, -5f, 5f),
                 TopY = Math.Clamp(hud.TopY, -5f, 5f),
-                PanelY = Math.Clamp(hud.PanelY, -5f, 5f),
+                PanelY = preset.Y ?? Math.Clamp(hud.PanelY, -5f, 5f),
                 PanelScale = Math.Clamp(hud.PanelScale, 0.02f, 2f),
                 ItemSpacing = Math.Clamp(hud.ItemSpacing, 0.05f, 3f),
                 HighlightYOffset = Math.Clamp(hud.HighlightYOffset, -3f, 3f),
@@ -59,6 +61,19 @@ public sealed class ParticleMenuPluginConfig
             }
         };
     }
+
+    private static (string Name, float? X, float? Y) ResolveHudPositionPreset(string? value) =>
+        value?.Trim().ToLowerInvariant() switch
+        {
+            "topleft" or "top_left" => ("TopLeft", -0.70f, 0.62f),
+            "topright" or "top_right" => ("TopRight", 0.70f, 0.62f),
+            "bottomleft" or "bottom_left" => ("BottomLeft", -0.70f, -0.62f),
+            "bottomright" or "bottom_right" => ("BottomRight", 0.70f, -0.62f),
+            "left" or "leftcenter" or "left_center" => ("LeftCenter", -0.70f, 0.10f),
+            "right" or "rightcenter" or "right_center" => ("RightCenter", 0.70f, 0.10f),
+            "center" => ("Center", 0f, 0.10f),
+            _ => ("Custom", null, null)
+        };
 }
 
 public sealed class ParticleMenuInputConfig
@@ -68,6 +83,8 @@ public sealed class ParticleMenuInputConfig
 
 public sealed class HudMenuConfig
 {
+    /// <summary>Custom, TopLeft, TopRight, BottomLeft, BottomRight, Center, LeftCenter, or RightCenter.</summary>
+    public string PositionPreset { get; set; } = "Center";
     public float ItemScale { get; set; } = 0.18f;
     public float HighlightScale { get; set; } = 0.18f;
     public float ItemX { get; set; } = 0f;

@@ -256,6 +256,10 @@ $dotTint = ConvertTo-MenuColor `
     ([System.Drawing.Color]::FromArgb(255, 214, 208, 196))
 $panelTopAlpha = ConvertTo-MenuInt (Get-JsonValue $style "panelTopAlpha" 248) 248
 $panelBottomAlpha = ConvertTo-MenuInt (Get-JsonValue $style "panelBottomAlpha" 245) 245
+$panelBackgroundOpacity = [Math]::Clamp(
+    (ConvertTo-MenuFloat (Get-JsonValue $style "panelBackgroundOpacity" 1.0) 1.0),
+    0.0,
+    1.0)
 $panelTopColor = ConvertTo-MenuColor `
     (Get-JsonValue $style "panelTopColor" "#343532") `
     ([System.Drawing.Color]::FromArgb(255, 52, 53, 50))
@@ -274,6 +278,10 @@ if ($itemsPerPage -ne 6) {
 }
 
 $defaultAccent = [System.Drawing.Color]::FromArgb(255, 228, 174, 57)
+$panelTopAlpha = [int][Math]::Round($panelTopAlpha * $panelBackgroundOpacity)
+$panelBottomAlpha = [int][Math]::Round($panelBottomAlpha * $panelBackgroundOpacity)
+$panelShadowAlpha = [int][Math]::Round($panelShadowAlpha * $panelBackgroundOpacity)
+$rowBackgroundAlpha = [int][Math]::Round($rowBackgroundAlpha * $panelBackgroundOpacity)
 $rawPages = @(Get-JsonValue $menuConfig "pages" @())
 if ($rawPages.Count -eq 0) {
     $legacyItems = @(Get-JsonValue $menuConfig "items" @())

@@ -351,6 +351,7 @@ export function normalizeProject(rawProject) {
       hint: text(interactive.hint, "MOUSE AIM   E SELECT   R / ESC CLOSE"),
       closeGlyph: text(interactive.closeGlyph, "X") || "X",
       theme: normalizeTheme(interactive.theme),
+      panelBackgroundOpacity: boundedNumber(interactive.panelBackgroundOpacity, 1, 0, 1),
       options: normalizeOptions(interactive.options)
     },
     information: {
@@ -500,6 +501,7 @@ export function toMenuDefinition(rawProject) {
     }),
     style: {
       panelTopAlpha: 248,
+      panelBackgroundOpacity: project.interactive.panelBackgroundOpacity,
       panelBottomAlpha: 245,
       panelTopColor: preset.panelTopColor,
       panelBottomColor: preset.panelBottomColor,
