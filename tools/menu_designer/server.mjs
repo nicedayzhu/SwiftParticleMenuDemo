@@ -226,8 +226,7 @@ function runBuild() {
         "-ExecutionPolicy",
         "Bypass",
         "-File",
-        path.join(projectRoot, "tools", "build_menu.ps1"),
-        "-NoOpen"
+        path.join(projectRoot, "tools", "build_studio_preview.ps1")
       ],
       {
         cwd: projectRoot,
