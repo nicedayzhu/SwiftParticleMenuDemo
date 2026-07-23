@@ -161,6 +161,13 @@ function renderProperties() {
           <span class="field-hint">布局、行高、分页和粒子结构由工具自动处理。</span>
         </div>
         ${field("面板背景不透明度", "interactive.panelBackgroundOpacity", menu.panelBackgroundOpacity, "0=完全透明背景；文字、图标和交互高亮保持不变。", "number")}
+        <div class="field">
+          <label for="interactive-position">默认显示位置</label>
+          <select id="interactive-position" data-bind="interactive.positionPreset">
+            ${["TopLeft", "TopRight", "BottomLeft", "BottomRight", "Center", "LeftCenter", "RightCenter", "Custom"].map((value) => `<option value="${value}"${menu.positionPreset === value ? " selected" : ""}>${value}</option>`).join("")}
+          </select>
+          <span class="field-hint">生成工程会输出对应的服务端 HUD 配置片段。</span>
+        </div>
       </section>`;
     return;
   }

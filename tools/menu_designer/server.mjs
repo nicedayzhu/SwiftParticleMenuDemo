@@ -37,6 +37,7 @@ const menuParticleDirectory = path.join(
   "swift_particle_menu"
 );
 const buildDirectory = path.join(projectRoot, "build", "menu-studio");
+const runtimeConfigStubPath = path.join(buildDirectory, "ParticleMenuHud.generated.jsonc");
 const previewDirectory = path.join(projectRoot, "build", "previews");
 const informationStubPath = path.join(
   projectRoot,
@@ -210,7 +211,8 @@ async function exportDefinitions(rawProject) {
       informationStubPath,
       buildInformationBindingStub(validation.project),
       "utf8"
-    )
+    ),
+    writeFile(runtimeConfigStubPath, `${JSON.stringify({ ParticleMenu: { Hud: { PositionPreset: validation.project.interactive.positionPreset } } }, null, 2)}\n`, "utf8")
   ]);
   return { validation, menuDefinition, particleTextDefinition };
 }

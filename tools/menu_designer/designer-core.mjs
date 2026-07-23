@@ -352,6 +352,7 @@ export function normalizeProject(rawProject) {
       closeGlyph: text(interactive.closeGlyph, "X") || "X",
       theme: normalizeTheme(interactive.theme),
       panelBackgroundOpacity: boundedNumber(interactive.panelBackgroundOpacity, 1, 0, 1),
+      positionPreset: ["TopLeft", "TopRight", "BottomLeft", "BottomRight", "Center", "LeftCenter", "RightCenter", "Custom"].includes(interactive.positionPreset) ? interactive.positionPreset : "Center",
       options: normalizeOptions(interactive.options)
     },
     information: {
