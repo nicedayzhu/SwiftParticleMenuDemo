@@ -134,7 +134,7 @@ ScreenLocked 模式只创建一个网络根粒子。根粒子直接挂载静态�
 
 该 Demo 有意与 `!pmenu` 分离：它在 `src/DynamicTextDemo.cs` 中拥有自己的命令、会话字典、粒子根、生成面板/数字资源、Tick 更新、传输过滤和清理生命周期。普通菜单不会创建或更新任何速度实体。
 
-服务端每 100 毫秒采样一次，将结果四舍五入并限制为 `0–9999`，而且只有显示整数变化时才更新四个控制点分量。固定 VPCF 树包含“4 个数字位 × 10 个可复用数字选择器”；更新数值不会创建新实体。详见 [独立动态文字 Demo](docs/dynamic-text-demo_CN.md)。
+服务端每 100 毫秒采样一次，将结果四舍五入并限制为 `0–9999`，而且只有显示整数变化时才更新四个控制点分量。固定 VPCF 树包含“4 个数字位 × 10 个可复用数字选择器”；更新数值不会创建新实体。详见 [粒子实验与验证](docs/particle-experiments_CN.md)。
 
 信息面板没有鼠标、hover 或选择行为。独立的 `dynamic_text_demo.json` 控制屏幕位置、缩放、采样间隔和最大值。可用 `pspeed_layout <x> <y> <scale>` 实时调节已打开的面板；编辑文件后执行 `pspeed_layout reload` 重新加载。
 
@@ -142,7 +142,7 @@ ScreenLocked 模式只创建一个网络根粒子。根粒子直接挂载静态�
 
 输入 `!patlas` 打开独立图集 PoC。面板会每 750ms 循环显示 `0123`、`1234`、……、`9012` 和一个全空白步骤，而且整个过程不会重建粒子实体。
 
-该 PoC 使用一个共享数字 VTEX 和四个字形槽。每个槽通过 `C_OP_SetFloat` 将 CP 分量写入 `PARTICLE_ATTRIBUTE_SEQUENCE_NUMBER`（属性 9）。资源拓扑从 `!pspeed` 的 41 个粒子系统缩减为 5 个。完整成功/失败判定见 [Particle Sequence Atlas 技术验证](docs/particle-atlas-poc_CN.md)。
+该 PoC 使用一个共享数字 VTEX 和四个字形槽。每个槽通过 `C_OP_SetFloat` 将 CP 分量写入 `PARTICLE_ATTRIBUTE_SEQUENCE_NUMBER`（属性 9）。资源拓扑从 `!pspeed` 的 41 个粒子系统缩减为 5 个。完整成功/失败判定见 [粒子实验与验证](docs/particle-experiments_CN.md)。
 
 独立的 `particle_atlas_poc.json` 控制位置与缩放，默认 `X=0、Y=0、Scale=0.45`，即屏幕居中。面板打开时可执行 `patlas_layout <x> <y> <scale>` 实时调整；编辑 JSON 后执行 `patlas_layout reload`。这些设置不读取也不修改 `dynamic_text_demo.json`。
 
@@ -172,10 +172,9 @@ ScreenLocked 模式只创建一个网络根粒子。根粒子直接挂载静态�
 - [十分钟快速开始](docs/getting-started_CN.md)：从设计、回调、动态文字到验证/部署的一条最短路径。
 - [Swift Particle Menu Studio](docs/menu-studio_CN.md)：无需编辑布局、PNG、VTEX 或 VPCF，直观设计交互菜单和动态信息面板。
 - [菜单客制化教程](docs/menu-customization-guide_CN.md)：改文案/样式、增加页面、接入 item 动作、调光标、生成和部署。
-- [第三方菜单 API](docs/third-party-menu-api_CN.md)：从嵌套 JSON、回调注册到代码打开/关闭的最短 API 路径。
+- [菜单客制化教程](docs/menu-customization-guide_CN.md#代码集成-api)：菜单树、回调注册、代码打开/关闭和 `!ptext` API。
 - [离线菜单预览](docs/menu-preview_CN.md)：不启动 CS2，直接检查生成菜单、分页、hover、cursor 和场景对比度。
-- [独立动态文字 Demo](docs/dynamic-text-demo_CN.md)：在不耦合普通菜单的前提下验证限频更新的运行时数字内容。
-- [Particle Sequence Atlas 技术验证](docs/particle-atlas-poc_CN.md)：验证一个共享图集和四个字形槽能否在粒子存活期间动态切换 sequence。
+- [粒子实验与验证](docs/particle-experiments_CN.md)：`!pspeed` 的限频数字 HUD 与 `!patlas` 的 sequence-atlas 技术验证。
 - [Particle Text Runtime](docs/particle-text-runtime_CN.md)：配置完整常用字符包、调用运行时编码器，并按需补充生僻字符。
 - [Workshop 正式部署](docs/workshop-deployment_CN.md)：通过 CS2 Workshop Tools 发布资源，搭配 SwiftlyS2 AddonsManager 分发，不为本菜单修改 `gameinfo.gi`。
 - [菜单资源生成器](docs/menu-resource-generator_CN.md)：PNG、MKS、VTEX、VPCF 的生成规则和运行时拓扑。

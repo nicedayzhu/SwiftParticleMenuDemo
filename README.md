@@ -12,7 +12,7 @@ The recommended player entry point is the chat command:
 
 The player must be alive. After the menu opens, move the mouse to control the cursor, press `E` or `Mouse1` to activate the current target, and press `R` or `Esc` to close. Previous, Next, and Close are also selectable footer actions.
 
-> This repository is a menu framework and resource-pipeline example. Most developers only edit `menu_definition.json` and register leaf callbacks in `RegisterMenuHandlers()` in `src/MenuActions.cs`; pagination, submenu navigation, and Source 2 resources are generated automatically. The Chinese [third-party API quick start](docs/third-party-menu-api_CN.md) includes a runnable nested-menu example.
+> This repository is a menu framework and resource-pipeline example. Most developers only edit `menu_definition.json` and register leaf callbacks in `RegisterMenuHandlers()` in `src/MenuActions.cs`; pagination, submenu navigation, and Source 2 resources are generated automatically. Start with the [Menu Customization Guide](docs/menu-customization-guide.md).
 
 ## In-Game Preview
 
@@ -134,7 +134,7 @@ Enter `!pspeed` to open a separate owner-only overlay that displays the player's
 
 This demo is intentionally independent from `!pmenu`: it has its own command, session dictionary, particle root, generated panel/digit assets, tick/update path, transmit filtering, and cleanup lifecycle in `src/DynamicTextDemo.cs`. The normal menu does not create or update any speed entity.
 
-The server samples every 100 ms, rounds the value to `0–9999`, and updates four control-point components only when the displayed integer changes. The fixed VPCF tree contains four digit positions × ten reusable digit selectors; a value update does not create a new entity. See [Standalone Dynamic Text Demo](docs/dynamic-text-demo.md).
+The server samples every 100 ms, rounds the value to `0–9999`, and updates four control-point components only when the displayed integer changes. The fixed VPCF tree contains four digit positions × ten reusable digit selectors; a value update does not create a new entity. See [Particle Experiments and Validation](docs/particle-experiments.md).
 
 The information panel has no mouse, hover, or selection behavior. Its independent `dynamic_text_demo.json` controls screen position, scale, sampling interval, and maximum value. Use `pspeed_layout <x> <y> <scale>` to tune an open panel live, or `pspeed_layout reload` after editing the file.
 
@@ -142,7 +142,7 @@ The information panel has no mouse, hover, or selection behavior. Its independen
 
 Enter `!patlas` to open the isolated atlas PoC. It cycles every 750ms through `0123`, `1234`, …, `9012`, and one all-blank step without respawning its particle entity.
 
-The PoC uses one shared digit VTEX and four glyph slots. Each slot copies a CP component into `PARTICLE_ATTRIBUTE_SEQUENCE_NUMBER` (attribute 9) through `C_OP_SetFloat`, reducing the resource topology from the current speed demo's 41 particle systems to 5. See [Particle sequence-atlas proof of concept](docs/particle-atlas-poc.md) for exact pass/fail criteria.
+The PoC uses one shared digit VTEX and four glyph slots. Each slot copies a CP component into `PARTICLE_ATTRIBUTE_SEQUENCE_NUMBER` (attribute 9) through `C_OP_SetFloat`, reducing the resource topology from the current speed demo's 41 particle systems to 5. See [Particle Experiments and Validation](docs/particle-experiments.md) for exact pass/fail criteria.
 
 The standalone `particle_atlas_poc.json` controls placement and scale. Its centered defaults are `X=0`, `Y=0`, and `Scale=0.45`. Run `patlas_layout <x> <y> <scale>` while the panel is open for live tuning, or edit the JSON and run `patlas_layout reload`. It neither reads nor modifies `dynamic_text_demo.json`.
 
@@ -176,8 +176,7 @@ Start with these documents:
 - [Swift Particle Menu Studio](docs/menu-studio.md): visually design interactive menus and dynamic information panels without editing layout, PNG, VTEX, or VPCF files.
 - [Menu Customization Guide](docs/menu-customization-guide.md): change content/style, add pages, implement actions, tune the cursor, and deploy.
 - [Offline Menu Preview](docs/menu-preview.md): inspect the generated menu, pagination, hover, cursor, and contrast without starting CS2.
-- [Standalone Dynamic Text Demo](docs/dynamic-text-demo.md): validate rate-limited runtime numeric content without coupling it to the normal menu.
-- [Particle sequence-atlas proof of concept](docs/particle-atlas-poc.md): validate live sequence selection using one shared atlas and four glyph slots.
+- [Particle Experiments and Validation](docs/particle-experiments.md): the rate-limited `!pspeed` HUD and live sequence-atlas `!patlas` validation.
 - [Particle Text Runtime](docs/particle-text-runtime.md): configure the full common character pack, use the runtime encoder, and add rare supplemental glyphs when needed.
 - [Workshop Deployment](docs/workshop-deployment.md): publish resources through CS2 Workshop Tools and distribute them with SwiftlyS2 AddonsManager without a menu-specific `gameinfo.gi` edit.
 - [Menu Resource Generator](docs/menu-resource-generator.md): PNG, MKS, VTEX, and VPCF generation rules and runtime topology.

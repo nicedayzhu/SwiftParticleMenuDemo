@@ -121,6 +121,35 @@ The generated action-case file can be pasted into this method and then filled in
 
 Route by `Id`, not page and index. Reordering options then does not change behavior. The menu closes after the handler returns. Handler exceptions are logged and reported to the player instead of escaping the selection event.
 
+## Code Integration API
+
+Code holding a `SwiftParticleMenuDemoPlugin` instance can open or close the menu
+on the game thread without synthesizing a chat command:
+
+```csharp
+plugin.TryOpenParticleMenu(player);
+plugin.TryCloseParticleMenu(player.Slot);
+```
+
+Opening safely replaces the player's existing session. Both methods return a
+`bool` for invalid/dead players or absent sessions rather than requiring
+exception control flow.
+
+The same pattern applies to the information panel:
+
+```csharp
+plugin.TryOpenParticleTextPanel(player);
+plugin.TryPushParticleTextRowValue(player.Slot, "notice", "Round starts soon");
+plugin.TrySetParticleTextRowValue(player.Slot, "notice", "Maintenance");
+plugin.TryCloseParticleTextPanel(player.Slot);
+```
+
+`TryPush...` is for continuously supplied `Push` values; `TrySet...` is the
+equivalent of `ptext_set` and remains a manual override until `ptext_auto`
+resumes the provider. All methods return `false` for invalid players, closed
+panels, or unknown rows. `notice` is the compatibility alias for the default
+`custom_4` row; production projects should use their own stable row IDs.
+
 ## 4. Optional Styling
 
 Most projects should begin with the defaults. If needed, add a `style` object to `menu_definition.json`:

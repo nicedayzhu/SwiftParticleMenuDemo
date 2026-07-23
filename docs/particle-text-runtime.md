@@ -198,3 +198,28 @@ outputs and should not be edited by hand.
   `?`.
 - Treat `MaximumSequences` as the global glyph budget, not the size of one
   texture. The generator packs it into banks of 64 sequences.
+
+## Maintenance contract
+
+- The Unicode-to-sequence map in `particle_text_ui_manifest.json` is shared by
+  runtime code and compiled VPCFs. Generation preserves existing sequence order
+  and appends only new glyphs; never hand-reorder glyph PNGs.
+- Keep one renderer-less root per currently needed `(segment, bank)` pair. Tear
+  down roots for banks a later value leaves; do not create entities per glyph or
+  let prior CJK-bank input accumulate roots indefinitely.
+- Assign and replicate initial CPs before `Start`. Panel roots use the persistent
+  lifetime value and bank roots use CP17.x=`1`; close, map change, disconnect,
+  manifest reload, and invalid handles must share one cleanup path.
+- The full panel is the only background. Its `m_flDepthSortBias=+10` draws
+  before bank roots at `-10`; do not restore per-segment backdrops or cut-outs.
+
+After changing rows, a character pack, or supplemental glyphs, run:
+
+```powershell
+pwsh -NoProfile -ExecutionPolicy Bypass -File .\tools\verify_menu.ps1 -IncludeParticleTextAssetGeneration
+pwsh -NoProfile -ExecutionPolicy Bypass -File .\tools\build_source2_assets.ps1
+```
+
+Deploy, then test static/Poll rows, cross-bank CJK, close/reopen, and
+`ptext_layout reload`. Ordinary developers never need to edit generated PNG,
+MKS, VTEX, VPCF, or manifest files.

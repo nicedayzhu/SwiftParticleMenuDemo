@@ -11,7 +11,7 @@
 | --- | --- | --- |
 | 可视化设计菜单和信息面板 | `menu-studio.cmd` | Studio 中的内容、再填写生成的 C# stub |
 | 在 Git / 编辑器中维护菜单 | `menu_definition.json` | 菜单树和 `src/MenuActions.cs` |
-| 只想在已有插件逻辑中调用 | [第三方菜单 API](third-party-menu-api_CN.md) | 注册 handler，调用公开 API |
+| 只想在已有插件逻辑中调用 | [菜单客制化教程：代码集成 API](menu-customization-guide_CN.md#代码集成-api) | 注册 handler，调用公开 API |
 
 三种方式共用同一生成器和运行时。不要交替手改生成文件；下一次生成会覆盖它们。
 
@@ -144,9 +144,9 @@ pwsh -NoProfile -ExecutionPolicy Bypass -File .\build_and_deploy.ps1 `
 
 ## 只在需要时阅读的技术文档
 
-- [第三方菜单 API](third-party-menu-api_CN.md)：代码注册、菜单打开/关闭和 `!ptext` API。
+- [菜单客制化教程](menu-customization-guide_CN.md#代码集成-api)：代码注册、菜单打开/关闭和 `!ptext` API。
 - [菜单资源生成器](menu-resource-generator_CN.md)：PNG/MKS/VTEX/VPCF 生成与 CP 拓扑。
-- [Particle Text 架构](particle-text-architecture_CN.md)：稳定字形序列、bank 与实体生命周期。
+- [Particle Text Runtime](particle-text-runtime_CN.md#维护契约)：稳定字形序列、bank 与实体生命周期。
 - [离线菜单预览](menu-preview_CN.md)：无需启动 CS2 检查生成后的真实图层。
 
 除非你要新增粒子行为或修改资源模板，否则不必阅读 `tools/templates` 或手工编辑

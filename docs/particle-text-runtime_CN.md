@@ -247,3 +247,27 @@ ResourceCompiler 会因无法装入透明边界而强制 alpha crop。当前 64�
   运行时字符补入 `ExtraGlyphs`，否则显示为 `?`。
 - `MaximumSequences` 是全局字形预算，不是单张纹理容量；生成器会按每 bank 64 个
   sequence 自动分片。
+
+## 维护契约
+
+本节是维护运行时实现时必须遵守的架构边界。
+
+- `particle_text_ui_manifest.json` 的 Unicode → sequence 映射是运行时与已编译 VPCF
+  共同使用的契约。生成器保留既有 sequence 顺序，只把新字追加到末尾；不要手动替换
+  glyph PNG 或重排字库。
+- 一个逻辑段只为当前需要的 `(segment, bank)` 保留 renderer-less bank root；值离开某 bank
+  后要清理其 root，不能按字符创建实体，也不能让跨 CJK bank 的历史输入无限累积实体。
+- 初始化 CP 必须在 `Start` 前设置并复制。面板 root 用持久生命周期值，bank root 用
+  CP17.x=`1`；关闭、换图、断线、manifest 重载和无效句柄都必须走同一清理路径。
+- 完整面板是唯一背景。面板根以 `m_flDepthSortBias=+10` 先绘制，bank root 以 `-10`
+  后绘制；不要恢复逐段 backdrop 或文字挖空。
+
+修改行、字符包或补充字后，执行：
+
+```powershell
+pwsh -NoProfile -ExecutionPolicy Bypass -File .\tools\verify_menu.ps1 -IncludeParticleTextAssetGeneration
+pwsh -NoProfile -ExecutionPolicy Bypass -File .\tools\build_source2_assets.ps1
+```
+
+随后部署并测试静态行、Poll 行、跨 bank CJK、关闭/重开与 `ptext_layout reload`。普通
+开发无需直接编辑 PNG、MKS、VTEX、VPCF 或 manifest。

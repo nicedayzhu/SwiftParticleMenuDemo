@@ -125,6 +125,32 @@ private void RegisterMenuHandlers()
 
 业务应按 `Id` 分发，不要按页码和位置分发，这样调整选项顺序不会改变行为。handler 返回后菜单会关闭；handler 抛出的异常会被记录并提示玩家，不会直接逃出选择事件。
 
+## 代码集成 API
+
+除了聊天命令，持有 `SwiftParticleMenuDemoPlugin` 实例的业务代码可在**游戏主线程**直接
+打开或关闭菜单，无需伪造 `!pmenu`：
+
+```csharp
+plugin.TryOpenParticleMenu(player);
+plugin.TryCloseParticleMenu(player.Slot);
+```
+
+打开会安全替换该玩家已有菜单会话。方法以 `bool` 返回无效玩家、死亡玩家或没有活动会话
+等失败状态，不需要异常控制流。
+
+`!ptext` 也提供同样的业务入口：
+
+```csharp
+plugin.TryOpenParticleTextPanel(player);
+plugin.TryPushParticleTextRowValue(player.Slot, "notice", "Round starts soon");
+plugin.TrySetParticleTextRowValue(player.Slot, "notice", "Maintenance");
+plugin.TryCloseParticleTextPanel(player.Slot);
+```
+
+`TryPush...` 适合 `Push` 行的持续外部数据；`TrySet...` 等价于 `ptext_set`，会保持手工
+覆盖，直到 `ptext_auto` 恢复 provider。所有方法对无效玩家、未打开面板或不存在的行返回
+`false`。`notice` 是默认 `custom_4` 行的兼容别名；自定义项目应使用自己的稳定行 ID。
+
 ## 4. 可选样式
 
 建议先使用默认样式。如需调整，可在 `menu_definition.json` 中增加 `style`：
