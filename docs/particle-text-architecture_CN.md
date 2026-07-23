@@ -13,6 +13,17 @@
 应在 `particle_text_ui.json` 或 Menu Studio 中编辑行。不要手动改生成的 PNG、MKS、VTEX、
 VPCF 或 manifest 坐标。
 
+## 字形序列契约
+
+`particle_text_ui_manifest.json` 中的 Unicode → sequence 映射是运行时与已编译 VPCF
+共同使用的契约。生成器会先保留现有 manifest 的 sequence 顺序，只把新发现的补充字符
+追加到末尾；它不会因为修改行、样例或标签而重排 3,000+ 常用字。这样已有字形 PNG、
+已编译 VTEX 和运行时名称显示不会错位。
+
+默认完整包当前固定为 3630 个字形、57 个每 bank 64-sequence 的图集。没有收录的字符
+按 fallback 显示为 `?`；只有确实需要显示的生僻字或项目符号才填入 `ExtraGlyphs`。新增
+字符需要重新生成并编译资源，但不应手动替换单张 glyph PNG。
+
 ## 唯一受支持的运行时拓扑
 
 ```text
@@ -62,7 +73,9 @@ VPCF/VTEX，改成 16 会变成 227 个。这会增加预缓存记录、加载�
 ## 开发流程
 
 1. 修改 `particle_text_ui.json`，或使用 `menu-studio.cmd`。
-2. 执行 `pwsh -File .\tools\build_menu.ps1 -NoOpen`，验证并重新生成面板资源与预览。
+2. 仅修改菜单时运行 `pwsh -File .\tools\verify_menu.ps1`；修改行、字符包或补充字后运行
+   `pwsh -File .\tools\verify_menu.ps1 -IncludeParticleTextAssetGeneration`。后者会验证并
+   更新面板、manifest 与字形源资源。
 3. 执行 `dotnet build --no-restore` 和 Menu Studio Node 测试。
 4. 执行 `pwsh -File .\tools\build_source2_assets.ps1`，部署后重载插件/服务器，并测试
    `!ptext` 的静态行、速度行、跨 bank CJK 文本以及关闭/重开。

@@ -2,7 +2,7 @@
 
 [English](menu-resource-generator.md)
 
-本文说明生成后的 `menu_config.json` 如何产生 PNG、MKS、VTEX、VPCF，并介绍 ScreenLocked 粒子拓扑。普通开发者应从 `menu_definition.json` 和[菜单客制化教程](menu-customization-guide_CN.md)开始；本文面向高级资源开发。玩家仍统一使用 `!pmenu` 打开运行时菜单。
+本文说明生成后的 `menu_config.json` 如何产生 PNG、MKS、VTEX、VPCF，并介绍 ScreenLocked 粒子拓扑。普通开发者应先从[十分钟快速开始](getting-started_CN.md)进入，再按需阅读[菜单客制化教程](menu-customization-guide_CN.md)；本文面向高级资源开发。玩家仍统一使用 `!pmenu` 打开运行时菜单。
 
 ## 为什么最终使用 PNG
 

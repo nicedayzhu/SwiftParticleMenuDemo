@@ -2,7 +2,7 @@
 
 [English](menu-customization-guide.md)
 
-本教程介绍如何用最短路径把当前 `!pmenu` 示例变成实际业务菜单。日常开发时，开发者只需提供菜单树、注册叶子 handler；分页、子菜单返回和 Source 2 资源交给工具处理。只想快速接入可直接阅读 [第三方菜单 API](third-party-menu-api_CN.md)。
+本教程介绍如何用最短路径把当前 `!pmenu` 示例变成实际业务菜单。日常开发时，开发者只需提供菜单树、注册叶子 handler；分页、子菜单返回和 Source 2 资源交给工具处理。首次接入请先阅读 [十分钟快速开始](getting-started_CN.md)；本页再展开菜单 JSON、样式和部署细节。
 
 ## 大多数开发者只需接触三个文件
 

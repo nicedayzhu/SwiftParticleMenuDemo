@@ -12,7 +12,7 @@ SwiftParticleMenuDemo 是一个基于 SwiftlyS2 的 CS2 粒子菜单示例。项
 
 玩家必须存活。菜单打开后，移动鼠标控制光标，按 `E` 或 `Mouse1` 确认，按 `R` 或 `Esc` 关闭；底部的 Previous、Next 和 Close 也可以直接点击。
 
-> 当前仓库是菜单框架和资源流水线示例。大多数开发者只需修改 `menu_definition.json`，并在 `src/MenuActions.cs` 的 `RegisterMenuHandlers()` 注册叶子回调；分页、子菜单跳转和 Source 2 资源由工具自动生成。最快接入见 [第三方菜单 API](docs/third-party-menu-api_CN.md)。
+> 当前仓库是菜单框架和资源流水线示例。大多数开发者只需修改 `menu_definition.json`，并在 `src/MenuActions.cs` 的 `RegisterMenuHandlers()` 注册叶子回调；分页、子菜单跳转和 Source 2 资源由工具自动生成。新项目请从 [十分钟快速开始](docs/getting-started_CN.md) 进入。
 
 ## 游戏内效果
 
@@ -169,9 +169,10 @@ ScreenLocked 模式只创建一个网络根粒子。根粒子直接挂载静态�
 
 开发者从这里开始：
 
+- [十分钟快速开始](docs/getting-started_CN.md)：从设计、回调、动态文字到验证/部署的一条最短路径。
 - [Swift Particle Menu Studio](docs/menu-studio_CN.md)：无需编辑布局、PNG、VTEX 或 VPCF，直观设计交互菜单和动态信息面板。
 - [菜单客制化教程](docs/menu-customization-guide_CN.md)：改文案/样式、增加页面、接入 item 动作、调光标、生成和部署。
-- [第三方菜单 API](docs/third-party-menu-api_CN.md)：从嵌套 JSON 到回调注册的三步最短路径，含可运行子菜单示例。
+- [第三方菜单 API](docs/third-party-menu-api_CN.md)：从嵌套 JSON、回调注册到代码打开/关闭的最短 API 路径。
 - [离线菜单预览](docs/menu-preview_CN.md)：不启动 CS2，直接检查生成菜单、分页、hover、cursor 和场景对比度。
 - [独立动态文字 Demo](docs/dynamic-text-demo_CN.md)：在不耦合普通菜单的前提下验证限频更新的运行时数字内容。
 - [Particle Sequence Atlas 技术验证](docs/particle-atlas-poc_CN.md)：验证一个共享图集和四个字形槽能否在粒子存活期间动态切换 sequence。
