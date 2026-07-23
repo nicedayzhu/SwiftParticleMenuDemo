@@ -842,6 +842,12 @@ for ($rowIndex = 0; $rowIndex -lt $rawRows.Count; $rowIndex++) {
     })
 }
 
+# Dynamic values are an atlas of one PNG per Unicode glyph.  Keep their ink
+# color neutral across panel themes so a purely decorative theme switch does
+# not invalidate a 3,000+ glyph library.  The static panel title/labels still
+# use the selected theme palette; only the runtime value atlas is shared.
+$dynamicGlyphTextColor = [System.Drawing.Color]::FromArgb(247, 250, 252)
+
 if ($PreviewOnly) {
     # Studio edits frequently change only presentation. Avoid reading the full
     # corpus, validating coverage, or rebuilding glyph banks for that case.
@@ -874,7 +880,7 @@ if ($PreviewOnly) {
         -Geometry $geometry `
         -FontFamily $fontFamily `
         -FontSize $fontSize `
-        -TextColor $palette.Text `
+        -TextColor $dynamicGlyphTextColor `
         -Path $PreviewPath
     Write-Host "Generated Particle Text preview only; glyph banks and VPCF were not touched."
     exit 0
@@ -1112,7 +1118,7 @@ $glyphCacheInput = @(
     "font=$fontFamily",
     "frame=$frameSize",
     "fontSize=$($fontSize.ToString([System.Globalization.CultureInfo]::InvariantCulture))",
-    "color=$($palette.Text.ToArgb())",
+    "color=$($dynamicGlyphTextColor.ToArgb())",
     "blank=$blankGlyph",
     "glyphs=$glyphCodePoints"
 ) -join "`n"
@@ -1142,7 +1148,7 @@ else {
             -FontFamily $fontFamily `
             -FrameSize $frameSize `
             -FontSize $fontSize `
-            -TextColor $palette.Text `
+            -TextColor $dynamicGlyphTextColor `
             -Path (Join-Path $OutputDir ("{0}_glyph_{1:D3}.png" -f $resourceName, $sequence))
     }
     Save-TextFileIfChanged `
@@ -1261,7 +1267,7 @@ New-Preview `
     -Geometry $geometry `
     -FontFamily $fontFamily `
     -FontSize $fontSize `
-    -TextColor $palette.Text `
+    -TextColor $dynamicGlyphTextColor `
     -Path $PreviewPath
 
 Write-Host (
