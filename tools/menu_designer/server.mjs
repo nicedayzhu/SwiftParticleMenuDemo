@@ -217,7 +217,7 @@ async function exportDefinitions(rawProject) {
   return { validation, menuDefinition, particleTextDefinition };
 }
 
-function runBuild() {
+function runBuild(mode) {
   return new Promise((resolve, reject) => {
     const child = spawn(
       "pwsh",
@@ -226,7 +226,9 @@ function runBuild() {
         "-ExecutionPolicy",
         "Bypass",
         "-File",
-        path.join(projectRoot, "tools", "build_studio_preview.ps1")
+        path.join(projectRoot, "tools", "build_studio_preview.ps1"),
+        "-Mode",
+        mode
       ],
       {
         cwd: projectRoot,
@@ -340,7 +342,13 @@ const server = createServer(async (request, response) => {
       const requestProject = await readBody(request);
       const { value: generated, queue } = await writeBuildQueue.enqueue(async () => {
         const exported = await exportDefinitions(requestProject);
-        const build = await runBuild();
+        const build = await runBuild(
+          url.pathname === "/api/preview"
+            ? (exported.validation.project.activeView === "information"
+              ? "InformationPreview"
+              : "MenuPreview")
+            : "Full"
+        );
         return { exported, build };
       });
       const { exported, build } = generated;

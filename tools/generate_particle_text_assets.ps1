@@ -3,7 +3,8 @@ param(
     [string]$ParticleDir = (Join-Path $PSScriptRoot "..\resources_src\particles\swift_particle_menu"),
     [string]$DefinitionPath = (Join-Path $PSScriptRoot "..\particle_text_ui.json"),
     [string]$ManifestPath = (Join-Path $PSScriptRoot "..\particle_text_ui_manifest.json"),
-    [string]$PreviewPath = (Join-Path $PSScriptRoot "..\build\previews\particle_text_runtime.png")
+    [string]$PreviewPath = (Join-Path $PSScriptRoot "..\build\previews\particle_text_runtime.png"),
+    [switch]$PreviewOnly
 )
 
 $ErrorActionPreference = "Stop"
@@ -838,6 +839,44 @@ for ($rowIndex = 0; $rowIndex -lt $rawRows.Count; $rowIndex++) {
         RefreshMode = $refreshMode
         UpdateIntervalMs = $updateIntervalMs
     })
+}
+
+if ($PreviewOnly) {
+    # Studio edits frequently change only presentation. Avoid reading the full
+    # corpus, validating coverage, or rebuilding glyph banks for that case.
+    $panelTitle = [string](Get-JsonValue $panel "Title" "PARTICLE TEXT RUNTIME")
+    $panelSubtitle = [string](Get-JsonValue $panel "Subtitle" "CONFIG + LIVE GLYPH SLOTS")
+    $panelFooter = [string](Get-JsonValue $panel "Footer" "SETTEXT -> GLYPH SEQUENCE -> CP")
+    $panelStylePreset = [string](Get-JsonValue $panel "StylePreset" "midnight-blue")
+    $panelBackgroundOpacity = [double](Get-JsonValue $panel "BackgroundOpacity" 1.0)
+    if ($panelBackgroundOpacity -lt 0 -or $panelBackgroundOpacity -gt 1) {
+        throw "Particle Text Panel.BackgroundOpacity must be between 0 and 1."
+    }
+
+    $palette = Get-ParticleTextPalette -StylePreset $panelStylePreset
+    $geometry = Get-PanelGeometry -Rows @($rows) -FrameSize $frameSize
+    New-Item -ItemType Directory -Force -Path $OutputDir, (Split-Path -Parent $PreviewPath) | Out-Null
+    $panelPath = Join-Path $OutputDir "${resourceName}_panel.png"
+    New-PanelBitmap `
+        -Title $panelTitle `
+        -Subtitle $panelSubtitle `
+        -Footer $panelFooter `
+        -FontFamily $fontFamily `
+        -Rows @($rows) `
+        -Geometry $geometry `
+        -Palette $palette `
+        -BackgroundOpacity $panelBackgroundOpacity `
+        -Path $panelPath
+    New-Preview `
+        -PanelPath $panelPath `
+        -Rows @($rows) `
+        -Geometry $geometry `
+        -FontFamily $fontFamily `
+        -FontSize $fontSize `
+        -TextColor $palette.Text `
+        -Path $PreviewPath
+    Write-Host "Generated Particle Text preview only; glyph banks and VPCF were not touched."
+    exit 0
 }
 
 $blankGlyph = Get-SingleRune `
