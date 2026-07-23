@@ -928,3 +928,322 @@ input[type="range"] {
     padding: 21px 20px 18px;
   }
 }
+
+/* Desktop-workbench refinement: keep the preview as the visual primary task,
+   while side panels stay compact and independently scrollable. */
+:root {
+  --bg: #090d11;
+  --surface: #10161d;
+  --surface-soft: #151d26;
+  --surface-raised: #1a2530;
+  --line: rgba(174, 203, 223, 0.13);
+  --line-strong: rgba(174, 203, 223, 0.25);
+  --text: #edf5fa;
+  --muted: #8495a4;
+  --accent: #63c1ff;
+  --accent-strong: #249eea;
+}
+
+body {
+  background:
+    radial-gradient(70rem 34rem at 50% -18rem, rgba(45, 139, 201, 0.2), transparent 70%),
+    linear-gradient(180deg, #0b1016, #080c10 65%);
+}
+
+.studio-shell {
+  width: min(1880px, 100%);
+  min-height: 100vh;
+  padding: 20px clamp(18px, 2.4vw, 48px) 22px;
+}
+
+.studio-header {
+  min-height: 66px;
+  padding: 0 0 18px;
+}
+
+.brand {
+  gap: 14px;
+}
+
+.brand-mark {
+  width: 42px;
+  height: 42px;
+  border-radius: 12px;
+  box-shadow: inset 0 0 0 1px rgba(121, 204, 255, 0.15), 0 8px 24px rgba(0, 0, 0, 0.2);
+}
+
+h1 {
+  font-size: 24px;
+  letter-spacing: -0.035em;
+}
+
+h1 span,
+.canvas-toolbar h2 span {
+  margin-left: 8px;
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 500;
+  letter-spacing: 0;
+}
+
+.button {
+  min-height: 38px;
+  border-radius: 8px;
+  transition: border-color 160ms ease, background 160ms ease, transform 160ms ease;
+}
+
+.button-primary {
+  box-shadow: 0 8px 18px rgba(36, 158, 234, 0.2);
+}
+
+.button:hover:not(:disabled) {
+  transform: translateY(-1px);
+}
+
+.view-switcher {
+  min-height: 74px;
+  gap: 6px;
+  border-bottom: 0;
+}
+
+.workspace-label {
+  margin-right: 6px;
+  color: var(--muted);
+  font-size: 11px;
+  font-weight: 650;
+}
+
+.view-tab {
+  min-width: 218px;
+  padding: 12px 14px;
+  border: 1px solid transparent;
+  border-radius: 10px;
+}
+
+.view-tab.is-active {
+  border-color: rgba(99, 193, 255, 0.32);
+  background: linear-gradient(135deg, rgba(47, 144, 207, 0.16), rgba(47, 144, 207, 0.05));
+  box-shadow: inset 0 0 0 1px rgba(99, 193, 255, 0.06);
+}
+
+.project-summary {
+  padding: 7px 10px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: rgba(16, 22, 29, 0.7);
+  font-variant-numeric: tabular-nums;
+}
+
+.studio-workspace {
+  grid-template-columns: minmax(280px, 310px) minmax(560px, 1fr) minmax(320px, 370px);
+  gap: 16px;
+  padding: 16px 0;
+}
+
+.inspector {
+  position: sticky;
+  top: 14px;
+  min-height: 0;
+  max-height: calc(100vh - 142px);
+  overflow: auto;
+  padding: 18px;
+  border-radius: 12px;
+  background: linear-gradient(180deg, rgba(20, 28, 37, 0.96), rgba(14, 20, 27, 0.96));
+  box-shadow: 0 18px 45px rgba(0, 0, 0, 0.16);
+}
+
+.panel-heading {
+  position: sticky;
+  top: -18px;
+  z-index: 2;
+  margin: -18px -18px 16px;
+  padding: 18px 18px 14px;
+  border-bottom: 1px solid var(--line);
+  background: rgba(18, 26, 34, 0.97);
+}
+
+.panel-heading h2,
+.canvas-toolbar h2 {
+  font-size: 17px;
+}
+
+.field-group {
+  margin-bottom: 24px;
+}
+
+.field-group-title {
+  color: #aab9c5;
+}
+
+.field label {
+  color: #bdcad4;
+  font-size: 12px;
+}
+
+.field-hint {
+  line-height: 1.45;
+}
+
+input,
+select,
+textarea {
+  border-color: rgba(174, 203, 223, 0.19);
+  border-radius: 7px;
+  background: #0b1117;
+  transition: border-color 140ms ease, box-shadow 140ms ease;
+}
+
+input:focus,
+select:focus,
+textarea:focus {
+  border-color: rgba(99, 193, 255, 0.72);
+  box-shadow: 0 0 0 3px rgba(99, 193, 255, 0.1);
+  outline: 0;
+}
+
+.canvas-column {
+  display: grid;
+  align-content: start;
+  gap: 10px;
+}
+
+.canvas-toolbar {
+  min-height: 56px;
+  padding: 0 4px;
+}
+
+.canvas-status {
+  padding: 6px 9px;
+  border-radius: 6px;
+  background: rgba(20, 30, 39, 0.75);
+}
+
+.game-canvas {
+  min-height: clamp(540px, 66vh, 760px);
+  border-radius: 12px;
+  box-shadow: 0 24px 56px rgba(0, 0, 0, 0.26), inset 0 0 0 1px rgba(255,255,255,0.04);
+}
+
+.particle-preview {
+  width: min(82%, 760px);
+}
+
+.preview-caption {
+  min-height: 42px;
+  margin-top: 0;
+  border-radius: 0 0 8px 8px;
+  border-left-width: 2px;
+  background: rgba(16, 24, 32, 0.88);
+}
+
+.metric-row {
+  gap: 6px;
+  padding-bottom: 10px;
+  border-bottom: 1px solid var(--line);
+}
+
+.metric {
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: rgba(8, 13, 18, 0.42);
+}
+
+.content-list {
+  max-height: none;
+  overflow: visible;
+}
+
+.row-card {
+  padding: 0;
+  border-radius: 9px;
+  overflow: hidden;
+  background: rgba(9, 14, 20, 0.5);
+}
+
+.row-card-summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 12px;
+  cursor: pointer;
+  list-style: none;
+}
+
+.row-card-summary::-webkit-details-marker { display: none; }
+
+.row-card-summary strong,
+.row-card-summary small {
+  display: block;
+}
+
+.row-card-summary strong {
+  color: var(--text);
+  font-size: 12px;
+}
+
+.row-card-summary small,
+.row-card-meta {
+  margin-top: 3px;
+  color: var(--muted);
+  font-size: 10px;
+}
+
+.row-card-meta {
+  margin-top: 0;
+  white-space: nowrap;
+}
+
+.row-card-summary::after {
+  content: "⌄";
+  color: var(--accent);
+  font-size: 14px;
+  transition: transform 160ms ease;
+}
+
+.row-card[open] .row-card-summary {
+  border-bottom: 1px solid var(--line);
+  background: rgba(99, 193, 255, 0.055);
+}
+
+.row-card[open] .row-card-summary::after { transform: rotate(180deg); }
+
+.row-card-body { padding: 13px 12px 12px; }
+
+.row-card-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 6px;
+  padding-top: 10px;
+  border-top: 1px solid var(--line);
+}
+
+.row-card-actions .list-action {
+  width: auto;
+  height: 29px;
+  padding: 0 9px;
+  font-size: 11px;
+}
+
+.list-action-danger:hover:not(:disabled) {
+  border-color: rgba(238, 117, 111, 0.6);
+  color: var(--danger);
+}
+
+.build-drawer {
+  border-radius: 12px;
+  background: rgba(16, 22, 29, 0.96);
+  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.18);
+}
+
+@media (max-width: 1260px) {
+  .studio-workspace { grid-template-columns: minmax(260px, 300px) minmax(0, 1fr); }
+  .inspector-right { position: static; max-height: none; }
+}
+
+@media (max-width: 840px) {
+  .workspace-label { display: none; }
+  .inspector { position: static; max-height: none; }
+  .panel-heading { position: static; }
+  .game-canvas { min-height: 460px; }
+}

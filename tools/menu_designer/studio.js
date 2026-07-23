@@ -87,6 +87,7 @@ let previewHoverTarget = 0;
 let previewCursorX = 512;
 let previewCursorY = 301;
 let previewMenuPath = [];
+let activeInformationRow = 0;
 
 function escapeHtml(value) {
   return String(value ?? "")
@@ -324,15 +325,12 @@ function renderContent() {
         const runeCount = Array.from(row.sample).length;
         const rowSegments = Math.ceil(row.maxCharacters / 7);
         return `
-          <article class="list-card${runeCount > row.maxCharacters ? " is-warning" : ""}">
-            <div class="list-card-header">
-              <span class="list-index">第 ${index + 1} 行 · ${rowSegments} 个稳定文字段 · 当前 ${runeCount}/${row.maxCharacters} 字</span>
-              <div class="list-actions">
-                <button class="list-action" type="button" data-action="move-row-up" data-index="${index}" aria-label="上移" ${index === 0 ? "disabled" : ""}>↑</button>
-                <button class="list-action" type="button" data-action="move-row-down" data-index="${index}" aria-label="下移" ${index === project.information.rows.length - 1 ? "disabled" : ""}>↓</button>
-                <button class="list-action" type="button" data-action="remove-row" data-index="${index}" aria-label="删除">×</button>
-              </div>
-            </div>
+          <details class="list-card row-card${runeCount > row.maxCharacters ? " is-warning" : ""}"${index === activeInformationRow ? " open" : ""}>
+            <summary class="row-card-summary" data-row-summary="${index}">
+              <span><strong>${escapeHtml(row.label)}</strong><small>${informationSourceLabels[row.source]} · ${row.dataKind} · ${runeCount}/${row.maxCharacters} 字</small></span>
+              <span class="row-card-meta">第 ${index + 1} 行 · ${rowSegments} 段</span>
+            </summary>
+            <div class="row-card-body">
             <div class="field">
               <label for="row-label-${index}">固定行标签</label>
               <input id="row-label-${index}" value="${escapeHtml(row.label)}" data-row-index="${index}" data-row-key="label">
@@ -419,7 +417,13 @@ function renderContent() {
                   : "完整常用包已包含常用汉字、大小写英文、数字、中英文标点和常用符号；这里只需填写生僻字或特殊符号。"
               } 没有收录的字符会显示为 ?。</span>
             </div>
-          </article>`;
+            <div class="row-card-actions">
+              <button class="list-action" type="button" data-action="move-row-up" data-index="${index}" aria-label="上移" ${index === 0 ? "disabled" : ""}>上移</button>
+              <button class="list-action" type="button" data-action="move-row-down" data-index="${index}" aria-label="下移" ${index === project.information.rows.length - 1 ? "disabled" : ""}>下移</button>
+              <button class="list-action list-action-danger" type="button" data-action="remove-row" data-index="${index}" aria-label="删除">删除</button>
+            </div>
+            </div>
+          </details>`;
       }).join("")}
     </div>
     ${validation.messages.length > 0
@@ -1148,6 +1152,10 @@ document.addEventListener("change", (event) => {
 });
 
 document.addEventListener("click", (event) => {
+  const summary = event.target.closest("[data-row-summary]");
+  if (summary) {
+    activeInformationRow = Number(summary.dataset.rowSummary);
+  }
   const button = event.target.closest("button");
   if (!button) {
     return;
