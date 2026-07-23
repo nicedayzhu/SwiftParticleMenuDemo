@@ -916,9 +916,11 @@ function move(array, index, direction) {
   [array[index], array[target]] = [array[target], array[index]];
 }
 
-function handleAction(action, pathText) {
+function handleAction(action, pathText, rowIndexText) {
   const path = parseOptionPath(pathText);
-  const index = path[path.length - 1];
+  const index = action.includes("row")
+    ? Number(rowIndexText)
+    : path[path.length - 1];
   const siblingOptions = path.length > 0 ? optionsAtPath(path.slice(0, -1)) : [];
   let generatedResourcesChanged = false;
   switch (action) {
@@ -947,15 +949,18 @@ function handleAction(action, pathText) {
     }
     case "move-row-up":
       move(project.information.rows, index, -1);
+      activeInformationRow = Math.max(0, index - 1);
       generatedResourcesChanged = true;
       break;
     case "move-row-down":
       move(project.information.rows, index, 1);
+      activeInformationRow = Math.min(project.information.rows.length - 1, index + 1);
       generatedResourcesChanged = true;
       break;
     case "remove-row":
       if (project.information.rows.length > 1) {
         project.information.rows.splice(index, 1);
+        activeInformationRow = Math.min(index, project.information.rows.length - 1);
         generatedResourcesChanged = true;
       }
       break;
@@ -1168,7 +1173,11 @@ document.addEventListener("click", (event) => {
     return;
   }
   if (button.dataset.action) {
-    handleAction(button.dataset.action, button.dataset.path);
+    handleAction(
+      button.dataset.action,
+      button.dataset.path,
+      button.dataset.index
+    );
   }
 });
 

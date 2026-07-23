@@ -1121,12 +1121,44 @@ textarea:focus {
 .game-canvas {
   min-height: clamp(540px, 66vh, 760px);
   border-radius: 12px;
+  background:
+    radial-gradient(circle at 50% 48%, rgba(76, 143, 181, 0.16), transparent 31%),
+    linear-gradient(180deg, #15212b, #0d141b 78%);
   box-shadow: 0 24px 56px rgba(0, 0, 0, 0.26), inset 0 0 0 1px rgba(255,255,255,0.04);
 }
 
 .particle-preview {
-  width: min(82%, 760px);
+  width: min(88%, 820px);
 }
+
+.preview-grid {
+  position: absolute;
+  inset: 0;
+  z-index: -3;
+  opacity: 0.42;
+  background-image:
+    linear-gradient(rgba(151, 186, 205, 0.08) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(151, 186, 205, 0.08) 1px, transparent 1px);
+  background-size: 36px 36px;
+  mask-image: linear-gradient(to bottom, black, transparent 80%);
+}
+
+.preview-safe-area {
+  position: absolute;
+  inset: 9%;
+  z-index: -2;
+  border: 1px dashed rgba(144, 193, 220, 0.14);
+  border-radius: 6px;
+}
+
+.crosshair {
+  width: 11px;
+  height: 11px;
+  opacity: 0.22;
+}
+
+.crosshair::before { top: 5px; width: 11px; }
+.crosshair::after { left: 5px; height: 11px; }
 
 .preview-caption {
   min-height: 42px;

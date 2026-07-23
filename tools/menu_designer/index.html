@@ -12,8 +12,8 @@
       <div class="brand">
         <span class="brand-mark" aria-hidden="true">S</span>
         <div>
-          <p class="kicker">SWIFTLYS2 · PARTICLE UI</p>
-          <h1>Menu Studio <span>制作工作台</span></h1>
+          <p class="kicker">SWIFTLYS2 PARTICLE UI</p>
+          <h1>Menu Studio <span>菜单与 HUD 设计器</span></h1>
         </div>
       </div>
       <div class="header-actions">
@@ -26,14 +26,13 @@
     </header>
 
     <nav class="view-switcher" aria-label="界面类型">
-      <span class="workspace-label">工作区</span>
       <button class="view-tab" id="interactive-tab" type="button" data-view="interactive">
         <span class="view-icon" aria-hidden="true">↗</span>
-        <span><strong>交互菜单</strong><small>鼠标瞄准、选择、分页</small></span>
+        <span><strong>交互菜单</strong><small>层级、分页与选择行为</small></span>
       </button>
       <button class="view-tab" id="information-tab" type="button" data-view="information">
         <span class="view-icon" aria-hidden="true">i</span>
-        <span><strong>信息面板</strong><small>实时文字、无需鼠标</small></span>
+        <span><strong>信息面板</strong><small>实时字段与动态文字</small></span>
       </button>
       <div class="project-summary" id="project-summary" aria-live="polite"></div>
     </nav>
@@ -41,7 +40,7 @@
     <main class="studio-workspace">
       <aside class="inspector inspector-left" aria-labelledby="properties-title">
         <div class="panel-heading">
-          <p class="kicker">01 · DESIGN</p>
+          <p class="kicker">设计</p>
           <h2 id="properties-title">外观与布局</h2>
         </div>
         <div id="properties-panel"></div>
@@ -50,16 +49,14 @@
       <section class="canvas-column" aria-labelledby="canvas-title">
         <div class="canvas-toolbar">
           <div>
-            <p class="kicker">02 · LIVE PREVIEW</p>
-            <h2 id="canvas-title">游戏内效果 <span>真实资源</span></h2>
+            <p class="kicker">实时预览</p>
+            <h2 id="canvas-title">游戏内效果 <span>真实资源输出</span></h2>
           </div>
           <div class="canvas-status" id="canvas-status"></div>
         </div>
         <div class="game-canvas">
-          <div class="scene-light" aria-hidden="true"></div>
-          <div class="scene-building scene-building-left" aria-hidden="true"></div>
-          <div class="scene-building scene-building-right" aria-hidden="true"></div>
-          <div class="scene-road" aria-hidden="true"></div>
+          <div class="preview-grid" aria-hidden="true"></div>
+          <div class="preview-safe-area" aria-hidden="true"></div>
           <div class="crosshair" aria-hidden="true"></div>
           <div class="particle-preview" id="particle-preview"></div>
         </div>
@@ -69,7 +66,7 @@
       <aside class="inspector inspector-right" aria-labelledby="content-title">
         <div class="panel-heading panel-heading-row">
           <div>
-            <p class="kicker">03 · CONTENT</p>
+            <p class="kicker">内容</p>
             <h2 id="content-title">内容与数据</h2>
           </div>
           <button class="icon-button" id="add-content" type="button" aria-label="增加内容">＋</button>
