@@ -29,14 +29,15 @@
    含子项的节点只负责导航，只有叶子节点才会执行 C# 回调。
 3. 在“信息面板”中按需增删行。`Source=custom` 的行由你的插件提供值；常规姓名、
    速度、SteamID 和固定值无需自己写 provider。
-4. 点击“生成工程”，将下面两个生成 stub 的内容填入对应源码：
+4. 编辑时的 Live Preview 只写入 `build/menu-studio/preview` 临时目录；不会修改正式 JSON 或 `resources_src`。需要保留设计时点击“保存设计”，它只写入 `menu_studio_project.json`。
+5. 确认后点击“生成工程”，才会更新正式 JSON、资源源文件和下面两个生成 stub：
 
    ```text
    build/menu-authoring/MenuActions.generated.cs.txt
    build/menu-authoring/ParticleTextBinding.generated.cs.txt
    ```
 
-5. 继续执行“验证与部署”。Studio 的树形预览、最终生成的 JSON、资源页序和游戏运行时
+6. 继续执行“验证与部署”。Studio 的树形预览、最终生成的 JSON、资源页序和游戏运行时
    使用同一套菜单模型。
 
 完整的 Studio 字段说明见 [Menu Studio](menu-studio_CN.md)。

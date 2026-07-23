@@ -37,6 +37,14 @@ const menuParticleDirectory = path.join(
   "swift_particle_menu"
 );
 const buildDirectory = path.join(projectRoot, "build", "menu-studio");
+const previewWorkspaceDirectory = path.join(buildDirectory, "preview");
+const previewMenuDefinitionPath = path.join(previewWorkspaceDirectory, "menu_definition.json");
+const previewMenuConfigPath = path.join(previewWorkspaceDirectory, "menu_config.json");
+const previewParticleTextPath = path.join(previewWorkspaceDirectory, "particle_text_ui.json");
+const previewActionStubPath = path.join(previewWorkspaceDirectory, "MenuActions.generated.cs.txt");
+const previewMaterialDirectory = path.join(previewWorkspaceDirectory, "materials");
+const previewAssetBaseUrl = "/project/build/menu-studio/preview/materials";
+const previewInformationUrl = "/project/build/menu-studio/preview/particle_text_runtime.png";
 const runtimeConfigStubPath = path.join(buildDirectory, "ParticleMenuHud.generated.jsonc");
 const previewDirectory = path.join(projectRoot, "build", "previews");
 const informationStubPath = path.join(
@@ -199,37 +207,64 @@ async function saveProject(rawProject) {
   return validation;
 }
 
-async function exportDefinitions(rawProject) {
-  const validation = await saveProject(rawProject);
+async function exportDefinitions(rawProject, { persist = false } = {}) {
+  const validation = validateProject(rawProject);
+  if (validation.errors.length > 0) {
+    throw new Error(validation.errors.join("\n"));
+  }
   const menuDefinition = toMenuDefinition(validation.project);
   const particleTextDefinition = toParticleTextDefinition(validation.project);
-  await mkdir(path.dirname(informationStubPath), { recursive: true });
-  await Promise.all([
-    writeFile(menuDefinitionPath, `${JSON.stringify(menuDefinition, null, 2)}\n`, "utf8"),
-    writeFile(particleTextPath, `${JSON.stringify(particleTextDefinition, null, 2)}\n`, "utf8"),
-    writeFile(
-      informationStubPath,
-      buildInformationBindingStub(validation.project),
-      "utf8"
-    ),
-    writeFile(runtimeConfigStubPath, `${JSON.stringify({ ParticleMenu: { Hud: { PositionPreset: validation.project.interactive.positionPreset } } }, null, 2)}\n`, "utf8")
-  ]);
+  const output = persist
+    ? {
+        menuDefinitionPath,
+        particleTextPath,
+        actionStubPath: informationStubPath,
+        runtimeConfigPath: runtimeConfigStubPath
+      }
+    : {
+        menuDefinitionPath: previewMenuDefinitionPath,
+        particleTextPath: previewParticleTextPath,
+        actionStubPath: previewActionStubPath,
+        runtimeConfigPath: path.join(previewWorkspaceDirectory, "ParticleMenuHud.generated.json")
+      };
+  await mkdir(path.dirname(output.menuDefinitionPath), { recursive: true });
+  const writes = [
+    writeFile(output.menuDefinitionPath, `${JSON.stringify(menuDefinition, null, 2)}\n`, "utf8"),
+    writeFile(output.particleTextPath, `${JSON.stringify(particleTextDefinition, null, 2)}\n`, "utf8"),
+    writeFile(output.actionStubPath, buildInformationBindingStub(validation.project), "utf8"),
+    writeFile(output.runtimeConfigPath, `${JSON.stringify({ ParticleMenu: { Hud: { PositionPreset: validation.project.interactive.positionPreset } } }, null, 2)}\n`, "utf8")
+  ];
+  if (persist) {
+    writes.push(writeFile(projectPath, `${JSON.stringify(validation.project, null, 2)}\n`, "utf8"));
+  }
+  await Promise.all(writes);
   return { validation, menuDefinition, particleTextDefinition };
 }
 
-function runBuild(mode) {
+function runBuild(mode, isolated = false) {
+  const argumentsList = [
+    "-NoProfile",
+    "-ExecutionPolicy",
+    "Bypass",
+    "-File",
+    path.join(projectRoot, "tools", "build_studio_preview.ps1"),
+    "-Mode",
+    mode
+  ];
+  if (isolated) {
+    argumentsList.push(
+      "-MenuDefinitionPath", previewMenuDefinitionPath,
+      "-MenuConfigPath", previewMenuConfigPath,
+      "-ParticleTextDefinitionPath", previewParticleTextPath,
+      "-OutputDir", previewMaterialDirectory,
+      "-PreviewDir", previewWorkspaceDirectory,
+      "-ActionStubPath", previewActionStubPath
+    );
+  }
   return new Promise((resolve, reject) => {
     const child = spawn(
       "pwsh",
-      [
-        "-NoProfile",
-        "-ExecutionPolicy",
-        "Bypass",
-        "-File",
-        path.join(projectRoot, "tools", "build_studio_preview.ps1"),
-        "-Mode",
-        mode
-      ],
+      argumentsList,
       {
         cwd: projectRoot,
         windowsHide: true
@@ -323,7 +358,7 @@ const server = createServer(async (request, response) => {
     if (request.method === "POST" && url.pathname === "/api/definitions") {
       const requestProject = await readBody(request);
       const { value: exported, queue } = await writeBuildQueue.enqueue(() =>
-        exportDefinitions(requestProject)
+        exportDefinitions(requestProject, { persist: true })
       );
       json(response, 200, {
         ok: true,
@@ -340,14 +375,18 @@ const server = createServer(async (request, response) => {
         (url.pathname === "/api/generate" ||
          url.pathname === "/api/preview")) {
       const requestProject = await readBody(request);
+      const isPreview = url.pathname === "/api/preview";
       const { value: generated, queue } = await writeBuildQueue.enqueue(async () => {
-        const exported = await exportDefinitions(requestProject);
+        const exported = await exportDefinitions(requestProject, {
+          persist: !isPreview
+        });
         const build = await runBuild(
-          url.pathname === "/api/preview"
+          isPreview
             ? (exported.validation.project.activeView === "information"
               ? "InformationPreview"
               : "MenuPreview")
-            : "Full"
+            : "Full",
+          isPreview
         );
         return { exported, build };
       });
@@ -357,6 +396,12 @@ const server = createServer(async (request, response) => {
         warnings: exported.validation.warnings,
         glyphCount: exported.validation.glyphCount,
         previewReady: true,
+        assetBaseUrl: isPreview
+          ? previewAssetBaseUrl
+          : "/project/resources_src/materials/swift_particle_menu",
+        informationPreviewUrl: isPreview
+          ? previewInformationUrl
+          : "/project/build/previews/particle_text_runtime.png",
         generatedSources: await generatedSourceSummary(),
         output: [build.stdout, build.stderr].filter(Boolean).join("\n"),
         previewUrl: "/project/build/menu-preview/index.html",

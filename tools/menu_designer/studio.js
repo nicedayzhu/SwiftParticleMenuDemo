@@ -81,6 +81,8 @@ let exactPreviewError = "";
 let exactPreviewTimer = null;
 let exactPreviewRevision = 0;
 let exactPreviewAssetVersion = Date.now();
+let exactPreviewAssetBaseUrl = "/project/resources_src/materials/swift_particle_menu";
+let exactInformationPreviewUrl = "/project/build/previews/particle_text_runtime.png";
 let exactPreviewSyncRequested = false;
 let previewMenuOpen = true;
 let previewHoverTarget = 0;
@@ -459,7 +461,7 @@ function interactivePageCount() {
 }
 
 function previewAssetUrl(fileName) {
-  return `/project/resources_src/materials/swift_particle_menu/${fileName}?v=${exactPreviewAssetVersion}`;
+  return `${exactPreviewAssetBaseUrl}/${fileName}?v=${exactPreviewAssetVersion}`;
 }
 
 function interactivePageItems() {
@@ -631,7 +633,7 @@ function renderExactInformationPreview() {
     <div class="studio-exact-preview">
       <img class="studio-information-output"
            alt="最终生成器输出的信息面板"
-           src="/project/build/previews/particle_text_runtime.png?v=${exactPreviewAssetVersion}">
+           src="${exactInformationPreviewUrl}?v=${exactPreviewAssetVersion}">
       ${exactPreviewSyncing || exactPreviewDirty
         ? `<div class="preview-sync-state">${exactPreviewSyncing
           ? "正在按 rows[] 重新生成面板、图集和 VPCF…"
@@ -844,10 +846,12 @@ async function syncExactPreview() {
   renderPreview();
   renderMeta();
   try {
-    await request("/api/preview", {
+    const result = await request("/api/preview", {
       method: "POST",
       body: JSON.stringify(project)
     });
+    exactPreviewAssetBaseUrl = result.assetBaseUrl;
+    exactInformationPreviewUrl = result.informationPreviewUrl;
     exactPreviewAssetVersion = Date.now();
     exactPreviewReady = true;
     if (revision === exactPreviewRevision) {
@@ -902,6 +906,8 @@ async function generateProject() {
     exactPreviewDirty = false;
     exactPreviewReady = true;
     exactPreviewError = "";
+    exactPreviewAssetBaseUrl = result.assetBaseUrl;
+    exactInformationPreviewUrl = result.informationPreviewUrl;
     exactPreviewAssetVersion = Date.now();
     elements.buildLog.textContent = result.output || "生成完成。";
     elements.generatedLinks.hidden = false;
