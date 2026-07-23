@@ -1,5 +1,5 @@
 param(
-    [ValidateSet("Full", "MenuPreview", "InformationPreview")]
+    [ValidateSet("Full", "MenuOnly", "InformationOnly", "DefinitionsOnly", "MenuPreview", "InformationPreview")]
     [string]$Mode = "Full",
     [string]$MenuDefinitionPath = (Join-Path $PSScriptRoot "..\menu_definition.json"),
     [string]$MenuConfigPath = (Join-Path $PSScriptRoot "..\menu_config.json"),
@@ -33,6 +33,21 @@ switch ($Mode) {
             -ParticleTextDefinitionPath $ParticleTextDefinitionPath `
             -PreviewDir $PreviewDir `
             -SkipParticleTextGeneration
+    }
+    "MenuOnly" {
+        # A formal Studio export whose menu changed but whose Particle Text
+        # definition did not. Keep the existing 3,000+ glyph bank intact.
+        & (Join-Path $PSScriptRoot "build_menu.ps1") -NoOpen -NoPreview
+        & (Join-Path $PSScriptRoot "generate_menu_assets.ps1") `
+            -SkipParticleTextGeneration
+    }
+    "InformationOnly" {
+        # Menu source assets do not depend on the Information Panel.
+        & (Join-Path $PSScriptRoot "generate_particle_text_assets.ps1")
+    }
+    "DefinitionsOnly" {
+        # The server already wrote the JSON definitions and binding stubs.
+        Write-Host "Definitions are unchanged; skipped resource generation."
     }
     default {
         # Full project generation remains the explicit Generate Project action.

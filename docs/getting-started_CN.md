@@ -30,7 +30,7 @@
 3. 在“信息面板”中按需增删行。`Source=custom` 的行由你的插件提供值；常规姓名、
    速度、SteamID 和固定值无需自己写 provider。
 4. 编辑时的 Live Preview 只写入 `build/menu-studio/preview` 临时目录；不会修改正式 JSON 或 `resources_src`。需要保留设计时点击“保存设计”，它只写入 `menu_studio_project.json`。
-5. 确认后点击“生成工程”，才会更新正式 JSON、资源源文件和下面两个生成 stub：
+5. 确认后点击“生成工程”，才会更新正式 JSON、资源源文件和下面两个生成 stub。Studio 会自动按差异生成：只改菜单时复用动态字库；只改信息面板时不重建菜单；没有资源变化时跳过渲染。
 
    ```text
    build/menu-authoring/MenuActions.generated.cs.txt

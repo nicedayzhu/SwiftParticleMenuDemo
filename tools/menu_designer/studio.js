@@ -912,12 +912,21 @@ async function generateProject() {
     elements.buildLog.textContent = result.output || "生成完成。";
     elements.generatedLinks.hidden = false;
     const sources = result.generatedSources;
+    const buildPlanMessage = {
+      Full: "菜单与信息面板资源均已重建",
+      MenuOnly: "仅重建了菜单资源；已复用动态字库",
+      InformationOnly: "仅重建了信息面板与动态字库资源",
+      DefinitionsOnly: "定义未变化；已跳过资源重建"
+    }[result.buildPlan?.mode];
+    const buildDuration = Number.isFinite(result.buildElapsedMs)
+      ? `（${(result.buildElapsedMs / 1000).toFixed(1)} 秒）`
+      : "";
     setBusy(
       false,
       "工程生成完成",
-      sources
+      (buildPlanMessage ?? (sources
         ? `已生成 ${sources.png} PNG、${sources.mks} MKS、${sources.vtex} VTEX、${sources.vpcf} VPCF 源；游戏用 *_c 仍需部署编译。`
-        : `已生成 ${result.glyphCount} 个 Particle Text sequence；资源源文件已更新，游戏用 *_c 仍需部署编译。`
+        : `已生成 ${result.glyphCount} 个 Particle Text sequence；资源源文件已更新，游戏用 *_c 仍需部署编译。`)) + buildDuration
     );
     renderPreview();
   } catch (error) {

@@ -171,6 +171,70 @@ async function generatedPreviewReady(project) {
   }
 }
 
+async function formalAssetsReady(menuDefinition, particleTextDefinition) {
+  try {
+    const pageCount = Math.max(
+      1,
+      Math.ceil(menuDefinition.options.length / 6)
+    );
+    const requiredMenuAssets = [
+      "menu_shell.png",
+      "menu_page_total.png",
+      "menu_highlight.png",
+      "menu_cursor.png"
+    ];
+    for (let pageIndex = 0; pageIndex < pageCount; pageIndex += 1) {
+      requiredMenuAssets.push(`menu_page_status_${pageIndex + 1}.png`);
+      for (let itemIndex = 0; itemIndex < 6; itemIndex += 1) {
+        requiredMenuAssets.push(
+          pageIndex === 0
+            ? `menu_item_${itemIndex + 1}_idle.png`
+            : `menu_item_${itemIndex + 1}_page_${pageIndex + 1}_idle.png`
+        );
+      }
+    }
+    await Promise.all([
+      ...requiredMenuAssets.map((fileName) =>
+        access(path.join(menuMaterialDirectory, fileName))),
+      access(path.join(menuMaterialDirectory, `${particleTextDefinition.ResourceName}_panel.png`)),
+      access(path.join(menuMaterialDirectory, `${particleTextDefinition.ResourceName}_anchor.png`)),
+      access(path.join(menuMaterialDirectory, `${particleTextDefinition.ResourceName}_glyph_000.png`)),
+      access(path.join(menuMaterialDirectory, `${particleTextDefinition.ResourceName}_glyphs_bank_1.vtex`)),
+      access(path.join(menuParticleDirectory, `${particleTextDefinition.ResourceName}_root.vpcf`)),
+      access(path.join(menuParticleDirectory, "menu_hud_root.vpcf"))
+    ]);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+async function selectFormalBuildMode(menuDefinition, particleTextDefinition) {
+  const [currentMenuDefinition, currentParticleTextDefinition, assetsReady] =
+    await Promise.all([
+      readJsonOrNull(menuDefinitionPath),
+      readJsonOrNull(particleTextPath),
+      formalAssetsReady(menuDefinition, particleTextDefinition)
+    ]);
+  if (!assetsReady) {
+    return { mode: "Full", reason: "missing-assets" };
+  }
+  const menuChanged = JSON.stringify(currentMenuDefinition) !==
+    JSON.stringify(menuDefinition);
+  const informationChanged = JSON.stringify(currentParticleTextDefinition) !==
+    JSON.stringify(particleTextDefinition);
+  if (menuChanged && informationChanged) {
+    return { mode: "Full", reason: "menu-and-information" };
+  }
+  if (menuChanged) {
+    return { mode: "MenuOnly", reason: "menu" };
+  }
+  if (informationChanged) {
+    return { mode: "InformationOnly", reason: "information" };
+  }
+  return { mode: "DefinitionsOnly", reason: "unchanged" };
+}
+
 async function generatedSourceSummary() {
   const [materialFiles, particleFiles] = await Promise.all([
     readdir(menuMaterialDirectory, { withFileTypes: true }),
@@ -241,7 +305,16 @@ async function exportDefinitions(rawProject, { persist = false } = {}) {
   return { validation, menuDefinition, particleTextDefinition };
 }
 
+async function readJsonOrNull(filePath) {
+  try {
+    return JSON.parse(await readFile(filePath, "utf8"));
+  } catch {
+    return null;
+  }
+}
+
 function runBuild(mode, isolated = false) {
+  const startedAt = performance.now();
   const argumentsList = [
     "-NoProfile",
     "-ExecutionPolicy",
@@ -282,7 +355,11 @@ function runBuild(mode, isolated = false) {
         reject(new Error(`${stdout}\n${stderr}`.trim()));
         return;
       }
-      resolve({ stdout, stderr });
+      resolve({
+        stdout,
+        stderr,
+        elapsedMs: Math.round(performance.now() - startedAt)
+      });
     });
   });
 }
@@ -377,6 +454,16 @@ const server = createServer(async (request, response) => {
       const requestProject = await readBody(request);
       const isPreview = url.pathname === "/api/preview";
       const { value: generated, queue } = await writeBuildQueue.enqueue(async () => {
+        const validation = validateProject(requestProject);
+        if (validation.errors.length > 0) {
+          throw new Error(validation.errors.join("\n"));
+        }
+        const buildPlan = isPreview
+          ? null
+          : await selectFormalBuildMode(
+            toMenuDefinition(validation.project),
+            toParticleTextDefinition(validation.project)
+          );
         const exported = await exportDefinitions(requestProject, {
           persist: !isPreview
         });
@@ -385,12 +472,12 @@ const server = createServer(async (request, response) => {
             ? (exported.validation.project.activeView === "information"
               ? "InformationPreview"
               : "MenuPreview")
-            : "Full",
+            : buildPlan.mode,
           isPreview
         );
-        return { exported, build };
+        return { exported, build, buildPlan };
       });
-      const { exported, build } = generated;
+      const { exported, build, buildPlan } = generated;
       json(response, 200, {
         ok: true,
         warnings: exported.validation.warnings,
@@ -402,6 +489,8 @@ const server = createServer(async (request, response) => {
         informationPreviewUrl: isPreview
           ? previewInformationUrl
           : "/project/build/previews/particle_text_runtime.png",
+        buildPlan,
+        buildElapsedMs: build.elapsedMs,
         generatedSources: await generatedSourceSummary(),
         output: [build.stdout, build.stderr].filter(Boolean).join("\n"),
         previewUrl: "/project/build/menu-preview/index.html",
