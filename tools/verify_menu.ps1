@@ -85,7 +85,14 @@ try {
             & $buildMenu -NoOpen -NoPreview
             $generatedConfig = Join-Path $projectRoot "menu_config.json"
             $config = Get-Content -Raw -LiteralPath $generatedConfig | ConvertFrom-Json -Depth 100
-            Assert-Condition ($config.pages.Count -eq 3) "current definition must generate three pages"
+            # The default menu is editable through Studio, so its page count is
+            # intentionally data-driven. Compare the checked-in generated
+            # configuration to the isolated generation above rather than
+            # keeping a stale, hard-coded number of pages here.
+            $expectedConfig = Get-Content -Raw -LiteralPath $defaultConfig | ConvertFrom-Json -Depth 100
+            Assert-Condition ($config.pages.Count -eq $expectedConfig.pages.Count) (
+                "current definition page count ($($config.pages.Count)) does not match " +
+                "the isolated generator result ($($expectedConfig.pages.Count))")
         }
 
         Invoke-VerificationStep "Regenerate particle materials and VPCF sources" {
