@@ -188,6 +188,7 @@ function renderProperties() {
           ${themeOptions(information.theme)}
         </select>
       </div>
+      ${field("面板背景不透明度", "information.panelBackgroundOpacity", information.panelBackgroundOpacity, "0=完全透明背景；标题、固定标签和动态文字保持不变。", "number")}
       <div class="field">
         <label for="information-character-set">动态文字字符包</label>
         <select id="information-character-set" data-bind="information.characterSetPreset">

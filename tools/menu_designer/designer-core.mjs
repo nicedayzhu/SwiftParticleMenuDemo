@@ -362,6 +362,7 @@ export function normalizeProject(rawProject) {
       subtitle: text(information.subtitle, "LIVE PLAYER DATA"),
       footer: text(information.footer, "PARTICLE HUD · SERVER CONTROLLED"),
       theme: normalizeTheme(information.theme ?? "midnight-blue"),
+      panelBackgroundOpacity: boundedNumber(information.panelBackgroundOpacity, 1, 0, 1),
       fontFamily: text(information.fontFamily, "Microsoft YaHei UI").trim() || "Microsoft YaHei UI",
       characterSetPreset: normalizeCharacterSetPreset(
         information.characterSetPreset
@@ -548,7 +549,8 @@ export function toParticleTextDefinition(rawProject) {
       Title: project.information.title,
       Subtitle: project.information.subtitle,
       Footer: project.information.footer,
-      StylePreset: project.information.theme
+      StylePreset: project.information.theme,
+      BackgroundOpacity: project.information.panelBackgroundOpacity
     },
     Rows: project.information.rows.map((row) => ({
       Id: row.id,

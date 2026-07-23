@@ -35,6 +35,7 @@ test("default project exports both existing authoring formats", () => {
     characterSetPresets["full-common"].glyphCorpusFiles
   );
   assert.equal(information.MaximumSequences, 4096);
+  assert.equal(information.Panel.BackgroundOpacity, 1);
   assert.equal(validateProject(project).glyphCount, 3630);
 });
 
@@ -44,6 +45,15 @@ test("theme preset becomes generator-safe menu style", () => {
   const menu = toMenuDefinition(project);
   assert.equal(menu.accent, themePresets.emerald.accent);
   assert.equal(menu.style.panelTopColor, themePresets.emerald.panelTopColor);
+});
+
+test("information panel opacity is bounded and exported", () => {
+  const project = createDefaultProject();
+  project.information.panelBackgroundOpacity = 0.35;
+  assert.equal(toParticleTextDefinition(project).Panel.BackgroundOpacity, 0.35);
+
+  project.information.panelBackgroundOpacity = -1;
+  assert.equal(validateProject(project).project.information.panelBackgroundOpacity, 0);
 });
 
 test("nested options retain their tree and export only leaf callbacks", () => {

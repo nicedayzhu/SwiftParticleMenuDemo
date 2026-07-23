@@ -21,6 +21,10 @@
         "hint": { "type": "string" },
         "closeGlyph": { "type": "string" },
         "theme": { "$ref": "#/definitions/theme" },
+        "panelBackgroundOpacity": { "type": "number", "minimum": 0, "maximum": 1 },
+        "positionPreset": {
+          "enum": ["TopLeft", "TopRight", "BottomLeft", "BottomRight", "Center", "LeftCenter", "RightCenter", "Custom"]
+        },
         "options": {
           "type": "array",
           "minItems": 1,
@@ -39,6 +43,7 @@
         "subtitle": { "type": "string" },
         "footer": { "type": "string" },
         "theme": { "$ref": "#/definitions/theme" },
+        "panelBackgroundOpacity": { "type": "number", "minimum": 0, "maximum": 1 },
         "fontFamily": { "type": "string", "minLength": 1 },
         "characterSetPreset": {
           "enum": ["full-common", "latin-symbols", "project-subset"]

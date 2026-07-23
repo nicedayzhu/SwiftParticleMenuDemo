@@ -61,7 +61,8 @@ pwsh -NoProfile -ExecutionPolicy Bypass -File .\tools\generate_particle_text_ass
     "Title": "PLAYER INFORMATION",
     "Subtitle": "LIVE PLAYER DATA",
     "Footer": "PARTICLE HUD · SERVER CONTROLLED",
-    "StylePreset": "midnight-blue"
+    "StylePreset": "midnight-blue",
+    "BackgroundOpacity": 1.0
   },
   "Rows": [
     {
@@ -97,6 +98,8 @@ pwsh -NoProfile -ExecutionPolicy Bypass -File .\tools\generate_particle_text_ass
   ]
 }
 ```
+
+`Panel.BackgroundOpacity` 取值为 `0` 到 `1`：它只影响面板底色和投影，标题、固定标签与运行时动态文字保持原有显示强度。使用 Designer 时，在“信息面板 → 自动样式 → 面板背景不透明度”中设置；点击“生成工程”后会一并写入此配置。
 
 `SegmentCount` 由 Studio 根据 `MaxCharacters` 自动生成，不需要开发者计算。
 当前限制为最多 8 行、每行最多 21 个 Unicode 字形、最多 4096 个全局字形 ID。

@@ -243,6 +243,7 @@ function New-PanelBitmap {
         [object[]]$Rows,
         [object]$Geometry,
         [object]$Palette,
+        [double]$BackgroundOpacity,
         [string]$Path
     )
 
@@ -257,10 +258,13 @@ function New-PanelBitmap {
             [System.Drawing.Text.TextRenderingHint]::AntiAliasGridFit
         $graphics.Clear([System.Drawing.Color]::Transparent)
 
+        $backgroundOpacity = [Math]::Clamp($BackgroundOpacity, 0.0, 1.0)
+        $shadowAlpha = [int][Math]::Round(100 * $backgroundOpacity)
+        $panelAlpha = [int][Math]::Round(246 * $backgroundOpacity)
         $shadowBrush = [System.Drawing.SolidBrush]::new(
-            [System.Drawing.Color]::FromArgb(100, 0, 0, 0))
+            [System.Drawing.Color]::FromArgb($shadowAlpha, 0, 0, 0))
         $panelBrush = [System.Drawing.SolidBrush]::new(
-            [System.Drawing.Color]::FromArgb(246, $Palette.Background))
+            [System.Drawing.Color]::FromArgb($panelAlpha, $Palette.Background))
         $accentBrush = [System.Drawing.SolidBrush]::new(
             $Palette.Accent)
         $titleBrush = [System.Drawing.SolidBrush]::new(
@@ -1006,6 +1010,10 @@ $panelTitle = [string](Get-JsonValue $panel "Title" "PARTICLE TEXT RUNTIME")
 $panelSubtitle = [string](Get-JsonValue $panel "Subtitle" "CONFIG + LIVE GLYPH SLOTS")
 $panelFooter = [string](Get-JsonValue $panel "Footer" "SETTEXT -> GLYPH SEQUENCE -> CP")
 $panelStylePreset = [string](Get-JsonValue $panel "StylePreset" "midnight-blue")
+$panelBackgroundOpacity = [double](Get-JsonValue $panel "BackgroundOpacity" 1.0)
+if ($panelBackgroundOpacity -lt 0 -or $panelBackgroundOpacity -gt 1) {
+    throw "Particle Text Panel.BackgroundOpacity must be between 0 and 1."
+}
 $palette = Get-ParticleTextPalette -StylePreset $panelStylePreset
 $layoutX = [double](Get-JsonValue $layout "X" 0.0)
 $layoutY = [double](Get-JsonValue $layout "Y" 0.0)
@@ -1029,6 +1037,7 @@ New-PanelBitmap `
     -Rows @($rows) `
     -Geometry $geometry `
     -Palette $palette `
+    -BackgroundOpacity $panelBackgroundOpacity `
     -Path $panelPath
 New-TextureDefinition `
     -TextureName "${resourceName}_panel" `
@@ -1169,6 +1178,7 @@ $manifest = [ordered]@{
     SequenceBankSize = $sequenceBankSize
     SequenceBankCount = $sequenceBankCount
     StylePreset = $panelStylePreset
+    BackgroundOpacity = $panelBackgroundOpacity
     CharacterSetPreset = $characterSetPreset
     X = $layoutX
     Y = $layoutY
