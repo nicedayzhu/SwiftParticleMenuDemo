@@ -7,7 +7,7 @@
   <link rel="stylesheet" href="./studio.css">
 </head>
 <body>
-  <div class="studio-shell">
+  <div class="studio-shell" id="studio-shell">
     <header class="studio-header">
       <div class="brand">
         <span class="brand-mark" aria-hidden="true">S</span>
@@ -98,6 +98,21 @@
         <pre id="build-log">尚未运行生成器。</pre>
       </details>
     </footer>
+  </div>
+  <div class="generation-overlay" id="generation-overlay" hidden role="status" aria-live="assertive" aria-label="工程正在生成">
+    <div class="generation-dialog">
+      <div class="generation-spinner" aria-hidden="true"></div>
+      <p class="kicker">BUILD IN PROGRESS</p>
+      <h2>正在生成工程</h2>
+      <p class="generation-phase" id="generation-phase">正在准备生成任务…</p>
+      <ol class="generation-steps" id="generation-steps" aria-label="生成阶段">
+        <li data-step="0"><span>1</span>校验设计</li>
+        <li data-step="1"><span>2</span>输出定义</li>
+        <li data-step="2"><span>3</span>生成资源</li>
+      </ol>
+      <p class="generation-elapsed" id="generation-elapsed">已用时 0.0 秒</p>
+      <p class="generation-note">生成期间已锁定编辑，完成前请勿关闭此页面。</p>
+    </div>
   </div>
   <script src="/project/tools/menu_preview/preview_model.js"></script>
   <script type="module" src="./studio.js"></script>

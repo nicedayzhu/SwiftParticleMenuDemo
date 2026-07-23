@@ -100,6 +100,8 @@ menu_studio_project.json
    - `build/menu-authoring/ParticleTextBinding.generated.cs.txt`
 
 设计器底部会显示完整构建输出和三个可直接打开的结果链接。
+生成期间会显示阶段、实时计时和全屏工作锁；编辑、保存、导入导出均会暂时禁用，避免
+生成中的项目模型与落盘资源不一致。
 
 PNG、MKS、VTEX 和 VPCF 都是 Source 2 **源资源**。它们会随“生成工程”一起更新；
 游戏实际加载的 `*_c` 编译资源仍由 `tools/build_source2_assets.ps1` 调用

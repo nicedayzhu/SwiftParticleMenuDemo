@@ -878,6 +878,116 @@ input[type="range"] {
   white-space: pre-wrap;
 }
 
+.generation-overlay {
+  position: fixed;
+  z-index: 100;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  padding: 24px;
+  background: rgba(3, 7, 11, 0.76);
+  backdrop-filter: blur(5px);
+}
+
+.generation-overlay[hidden] {
+  display: none;
+}
+
+.generation-dialog {
+  width: min(420px, 100%);
+  padding: 30px;
+  border: 1px solid rgba(77, 171, 255, 0.42);
+  border-radius: 12px;
+  background: linear-gradient(145deg, #14202a, #0b1117);
+  box-shadow: 0 26px 80px rgba(0, 0, 0, 0.48);
+  text-align: center;
+}
+
+.generation-dialog h2 {
+  margin: 10px 0 7px;
+  color: #f2f7fb;
+  font-size: 20px;
+}
+
+.generation-spinner {
+  width: 36px;
+  height: 36px;
+  margin: 0 auto 16px;
+  border: 3px solid rgba(77, 171, 255, 0.2);
+  border-top-color: var(--accent);
+  border-radius: 50%;
+  animation: generation-spin 0.85s linear infinite;
+}
+
+.generation-phase {
+  min-height: 22px;
+  margin: 0;
+  color: #d9e9f5;
+  font-size: 13px;
+}
+
+.generation-steps {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 6px;
+  margin: 23px 0 16px;
+  padding: 0;
+  list-style: none;
+}
+
+.generation-steps li {
+  display: grid;
+  justify-items: center;
+  gap: 6px;
+  color: #6f8190;
+  font-size: 10px;
+}
+
+.generation-steps span {
+  display: grid;
+  width: 22px;
+  height: 22px;
+  place-items: center;
+  border: 1px solid #304250;
+  border-radius: 50%;
+  color: #91a5b5;
+  font-size: 10px;
+}
+
+.generation-steps li.is-active,
+.generation-steps li.is-complete {
+  color: #dcecf8;
+}
+
+.generation-steps li.is-active span {
+  border-color: var(--accent);
+  background: rgba(77, 171, 255, 0.17);
+  color: #e8f5ff;
+  box-shadow: 0 0 0 4px rgba(77, 171, 255, 0.1);
+}
+
+.generation-steps li.is-complete span {
+  border-color: var(--success);
+  background: rgba(85, 201, 154, 0.16);
+  color: #c8f7df;
+}
+
+.generation-elapsed {
+  margin: 0;
+  color: var(--accent);
+  font: 12px Consolas, monospace;
+}
+
+.generation-note {
+  margin: 12px 0 0;
+  color: #8393a0;
+  font-size: 11px;
+}
+
+@keyframes generation-spin {
+  to { transform: rotate(360deg); }
+}
+
 @media (max-width: 1260px) {
   .studio-workspace {
     grid-template-columns: 280px minmax(480px, 1fr);

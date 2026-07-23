@@ -49,6 +49,7 @@ const informationRefreshModeLabels = {
 };
 
 const elements = {
+  shell: document.getElementById("studio-shell"),
   properties: document.getElementById("properties-panel"),
   content: document.getElementById("content-panel"),
   preview: document.getElementById("particle-preview"),
@@ -67,13 +68,19 @@ const elements = {
   stateDot: document.getElementById("state-dot"),
   generatedLinks: document.getElementById("generated-links"),
   buildOutput: document.getElementById("build-output"),
-  buildLog: document.getElementById("build-log")
+  buildLog: document.getElementById("build-log"),
+  generationOverlay: document.getElementById("generation-overlay"),
+  generationPhase: document.getElementById("generation-phase"),
+  generationSteps: document.getElementById("generation-steps"),
+  generationElapsed: document.getElementById("generation-elapsed")
 };
 
 let project;
 let pageIndex = 0;
 let lastActivatedAction = "";
 let busy = false;
+let generationStartedAt = 0;
+let generationProgressTimer = null;
 let exactPreviewReady = false;
 let exactPreviewDirty = false;
 let exactPreviewSyncing = false;
@@ -804,6 +811,48 @@ function setBusy(isBusy, title, message, isError = false) {
   elements.stateDot.classList.toggle("is-error", isError);
 }
 
+function updateGenerationProgress() {
+  const elapsedMs = Date.now() - generationStartedAt;
+  const elapsedSeconds = (elapsedMs / 1000).toFixed(1);
+  const stage = elapsedMs < 700
+    ? 0
+    : elapsedMs < 1800
+      ? 1
+      : 2;
+  const labels = [
+    "正在校验设计并安排生成任务…",
+    "正在输出菜单定义与运行时绑定…",
+    "正在生成 PNG、MKS、VTEX 与 VPCF 源资源…"
+  ];
+  elements.generationPhase.textContent = labels[stage];
+  elements.generationElapsed.textContent = `已用时 ${elapsedSeconds} 秒`;
+  for (const step of elements.generationSteps.children) {
+    const index = Number(step.dataset.step);
+    step.classList.toggle("is-active", index === stage);
+    step.classList.toggle("is-complete", index < stage);
+  }
+}
+
+function setGenerationLock(isLocked) {
+  if (isLocked) {
+    document.activeElement?.blur();
+    generationStartedAt = Date.now();
+    elements.generationOverlay.hidden = false;
+    document.body.classList.add("is-generating");
+    elements.shell.inert = true;
+    updateGenerationProgress();
+    generationProgressTimer = window.setInterval(updateGenerationProgress, 100);
+    return;
+  }
+  if (generationProgressTimer !== null) {
+    window.clearInterval(generationProgressTimer);
+    generationProgressTimer = null;
+  }
+  elements.shell.inert = false;
+  document.body.classList.remove("is-generating");
+  elements.generationOverlay.hidden = true;
+}
+
 async function request(path, options = {}) {
   const response = await fetch(path, {
     ...options,
@@ -892,6 +941,7 @@ async function saveProject() {
 }
 
 async function generateProject() {
+  setGenerationLock(true);
   setBusy(true, "正在生成工程", "正在输出 JSON、PNG、VTEX/VPCF 源和 handle stub…");
   elements.buildLog.textContent = "生成器运行中…";
   try {
@@ -934,6 +984,8 @@ async function generateProject() {
     elements.buildLog.textContent = error.message;
     elements.buildOutput.open = true;
     setBusy(false, "生成失败", "请展开构建输出查看具体错误。", true);
+  } finally {
+    setGenerationLock(false);
   }
 }
 
