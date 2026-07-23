@@ -682,13 +682,14 @@ function New-Preview {
         $graphics.TextRenderingHint =
             [System.Drawing.Text.TextRenderingHint]::AntiAliasGridFit
         # The preview is a raster stand-in for the particle sprites. Keep its
-        # value type in step with TextScale so Studio does not show the former
-        # larger glyph scale after a runtime typography adjustment.
+        # value type in step with TextScale. Do not apply the retired 1.28x
+        # multiplier here: the current 0.36 TextScale was calibrated so a
+        # 39px source glyph matches a 24px baked panel label in-game.
         $previewTextScale = $Geometry.TextScale /
             (0.58 * ($Geometry.FrameSize / 512.0))
         $font = [System.Drawing.Font]::new(
             $FontFamily,
-            [single]($FontSize * 1.28 * $previewTextScale),
+            [single]($FontSize * $previewTextScale),
             [System.Drawing.FontStyle]::Bold,
             [System.Drawing.GraphicsUnit]::Pixel)
         $brush = [System.Drawing.SolidBrush]::new(

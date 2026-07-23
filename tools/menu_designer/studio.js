@@ -162,17 +162,17 @@ function dynamicValueFontSizeField(value) {
   // New-GlyphBitmap uses the global atlas font size while the preview applies
   // the packed glyph scale. This conversion makes its perceived height match
   // the active row's baked label as closely as the shared atlas permits.
-  const matchingSize = Math.round(activeLabelSize / (1.28 * 0.36 / 0.58));
+  const matchingSize = Math.round(activeLabelSize / (0.36 / 0.58));
   return `
     <div class="field dynamic-font-field">
       <div class="field-label-row">
-        <label for="field-information.valueFontSize">动态内容字号</label>
-        <output data-value-font-output>${Math.round(fontSize)} px</output>
+        <label for="field-information.valueFontSize">动态字形源字号</label>
+        <output data-value-font-output>${Math.round(fontSize)} px 源图</output>
       </div>
       <input id="field-information.valueFontSize" type="range" min="14" max="64" step="1"
              value="${fontSize}" data-bind="information.valueFontSize">
       <div class="field-inline-action">
-        <span class="field-hint">动态内容共用一套字形图集；修改后生成工程会重烘焙字形。</span>
+        <span class="field-hint">这是 64×64 字形源图字号，不是游戏屏幕像素；动态内容共用一套字形图集。</span>
         <button class="text-button" type="button" data-action="match-value-font-size" data-value="${matchingSize}">匹配当前标签（${matchingSize} px）</button>
       </div>
     </div>`;
@@ -1144,7 +1144,7 @@ document.addEventListener("input", (event) => {
     if (target.dataset.bind === "information.valueFontSize") {
       const valueFontOutput = document.querySelector("[data-value-font-output]");
       if (valueFontOutput) {
-        valueFontOutput.textContent = `${Math.round(value)} px`;
+        valueFontOutput.textContent = `${Math.round(value)} px 源图`;
       }
     }
     generatedResourcesChanged =
