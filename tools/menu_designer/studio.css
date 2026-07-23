@@ -376,6 +376,34 @@ input[type="color"] {
   font-variant-numeric: tabular-nums;
 }
 
+.dynamic-font-field output {
+  color: var(--accent);
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+}
+
+.field-inline-action {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.text-button {
+  flex: 0 0 auto;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--accent);
+  cursor: pointer;
+  font-size: 10px;
+}
+
+.text-button:hover {
+  color: #b5e4ff;
+  text-decoration: underline;
+}
+
 input[type="range"] {
   min-height: 20px;
   padding: 0;

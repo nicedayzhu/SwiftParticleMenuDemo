@@ -36,6 +36,7 @@ test("default project exports both existing authoring formats", () => {
   );
   assert.equal(information.MaximumSequences, 4096);
   assert.equal(information.Panel.BackgroundOpacity, 1);
+  assert.equal(information.FontSize, 39);
   assert.equal(validateProject(project).glyphCount, 3630);
 });
 
@@ -54,6 +55,15 @@ test("information panel opacity is bounded and exported", () => {
 
   project.information.panelBackgroundOpacity = -1;
   assert.equal(validateProject(project).project.information.panelBackgroundOpacity, 0);
+});
+
+test("dynamic text font size is global, bounded, and exported", () => {
+  const project = createDefaultProject();
+  project.information.valueFontSize = 30;
+  assert.equal(toParticleTextDefinition(project).FontSize, 30);
+
+  project.information.valueFontSize = 120;
+  assert.equal(validateProject(project).project.information.valueFontSize, 64);
 });
 
 test("nested options retain their tree and export only leaf callbacks", () => {

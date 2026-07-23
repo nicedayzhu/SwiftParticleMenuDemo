@@ -156,6 +156,28 @@ function opacitySlider(path, value, hint) {
     </div>`;
 }
 
+function dynamicValueFontSizeField(value) {
+  const fontSize = Math.max(14, Math.min(64, Number(value) || 39));
+  const activeLabelSize = project.information.rows[activeInformationRow]?.labelFontSize ?? 24;
+  // New-GlyphBitmap uses the global atlas font size while the preview applies
+  // the packed glyph scale. This conversion makes its perceived height match
+  // the active row's baked label as closely as the shared atlas permits.
+  const matchingSize = Math.round(activeLabelSize / (1.28 * 0.36 / 0.58));
+  return `
+    <div class="field dynamic-font-field">
+      <div class="field-label-row">
+        <label for="field-information.valueFontSize">动态内容字号</label>
+        <output data-value-font-output>${Math.round(fontSize)} px</output>
+      </div>
+      <input id="field-information.valueFontSize" type="range" min="14" max="64" step="1"
+             value="${fontSize}" data-bind="information.valueFontSize">
+      <div class="field-inline-action">
+        <span class="field-hint">动态内容共用一套字形图集；修改后生成工程会重烘焙字形。</span>
+        <button class="text-button" type="button" data-action="match-value-font-size" data-value="${matchingSize}">匹配当前标签（${matchingSize} px）</button>
+      </div>
+    </div>`;
+}
+
 function renderProperties() {
   if (project.activeView === "interactive") {
     const menu = project.interactive;
@@ -216,6 +238,7 @@ function renderProperties() {
         )} 默认推荐完整包；VPK 会更大，但开发者无需逐字维护字库。</span>
       </div>
       ${field("中文字体", "information.fontFamily", information.fontFamily)}
+      ${dynamicValueFontSizeField(information.valueFontSize)}
       <span class="field-hint">面板高度、行间距、文字段实体和控制点布局根据右侧 rows[] 自动生成。</span>
     </section>`;
 }
@@ -916,7 +939,7 @@ function move(array, index, direction) {
   [array[index], array[target]] = [array[target], array[index]];
 }
 
-function handleAction(action, pathText, rowIndexText) {
+function handleAction(action, pathText, rowIndexText, valueText) {
   const path = parseOptionPath(pathText);
   const index = action.includes("row")
     ? Number(rowIndexText)
@@ -963,6 +986,10 @@ function handleAction(action, pathText, rowIndexText) {
         activeInformationRow = Math.min(index, project.information.rows.length - 1);
         generatedResourcesChanged = true;
       }
+      break;
+    case "match-value-font-size":
+      project.information.valueFontSize = Number(valueText);
+      generatedResourcesChanged = true;
       break;
     case "refresh-exact-preview":
       scheduleExactPreviewSync(0);
@@ -1114,6 +1141,12 @@ document.addEventListener("input", (event) => {
     if (opacityOutput) {
       opacityOutput.textContent = `${Math.round(value * 100)}%`;
     }
+    if (target.dataset.bind === "information.valueFontSize") {
+      const valueFontOutput = document.querySelector("[data-value-font-output]");
+      if (valueFontOutput) {
+        valueFontOutput.textContent = `${Math.round(value)} px`;
+      }
+    }
     generatedResourcesChanged =
       target.dataset.bind.startsWith("interactive.") ||
       target.dataset.bind.startsWith("information.");
@@ -1176,7 +1209,8 @@ document.addEventListener("click", (event) => {
     handleAction(
       button.dataset.action,
       button.dataset.path,
-      button.dataset.index
+      button.dataset.index,
+      button.dataset.value
     );
   }
 });

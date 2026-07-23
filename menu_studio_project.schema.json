@@ -45,6 +45,7 @@
         "theme": { "$ref": "#/definitions/theme" },
         "panelBackgroundOpacity": { "type": "number", "minimum": 0, "maximum": 1 },
         "fontFamily": { "type": "string", "minLength": 1 },
+        "valueFontSize": { "type": "number", "minimum": 14, "maximum": 64 },
         "characterSetPreset": {
           "enum": ["full-common", "latin-symbols", "project-subset"]
         },

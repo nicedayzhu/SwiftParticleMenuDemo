@@ -50,6 +50,7 @@ pwsh -NoProfile -ExecutionPolicy Bypass -File .\tools\generate_particle_text_ass
 {
   "Version": 2,
   "ResourceName": "particle_text_runtime",
+  "FontSize": 39,
   "CharacterSetPreset": "full-common",
   "GlyphCorpusFiles": [
     "../All-Chinese-Character-Set/source/symbols.txt",
@@ -100,6 +101,8 @@ pwsh -NoProfile -ExecutionPolicy Bypass -File .\tools\generate_particle_text_ass
 ```
 
 `Panel.BackgroundOpacity` 取值为 `0` 到 `1`：它只影响面板底色和投影，标题、固定标签与运行时动态文字保持原有显示强度。使用 Designer 时，在“信息面板 → 自动样式 → 面板背景不透明度”中设置；点击“生成工程”后会一并写入此配置。
+
+`FontSize` 是动态内容（例如 `250`、`PlayerA`）共用的图集字号；`Rows[].LabelFontSize` 仅控制固定标签（例如“速度”）。两者使用同一个 `FontFamily`，但字号可独立配置。由于动态内容共用一套粒子字库，`FontSize` 是全局设置；修改后需点击“生成工程”重新烘焙字形资源。
 
 `SegmentCount` 由 Studio 根据 `MaxCharacters` 自动生成，不需要开发者计算。
 当前限制为最多 8 行、每行最多 21 个 Unicode 字形、最多 4096 个全局字形 ID。

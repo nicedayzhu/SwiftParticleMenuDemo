@@ -364,6 +364,7 @@ export function normalizeProject(rawProject) {
       theme: normalizeTheme(information.theme ?? "midnight-blue"),
       panelBackgroundOpacity: boundedNumber(information.panelBackgroundOpacity, 1, 0, 1),
       fontFamily: text(information.fontFamily, "Microsoft YaHei UI").trim() || "Microsoft YaHei UI",
+      valueFontSize: boundedNumber(information.valueFontSize, 39, 14, 64),
       characterSetPreset: normalizeCharacterSetPreset(
         information.characterSetPreset
       ),
@@ -531,7 +532,7 @@ export function toParticleTextDefinition(rawProject) {
     ResourceName: "particle_text_runtime",
     FontFamily: project.information.fontFamily,
     FrameSize: 64,
-    FontSize: 39,
+    FontSize: project.information.valueFontSize,
     Glyphs: collectInformationGlyphs(project.information),
     GlyphCorpusFiles: [...characterPreset.glyphCorpusFiles],
     CharacterSetPreset: project.information.characterSetPreset,
