@@ -140,6 +140,21 @@ function field(label, path, value, hint = "", type = "text") {
     </div>`;
 }
 
+function opacitySlider(path, value, hint) {
+  const opacity = Math.max(0, Math.min(1, Number(value) || 0));
+  const percent = Math.round(opacity * 100);
+  return `
+    <div class="field opacity-field">
+      <div class="field-label-row">
+        <label for="field-${path}">面板背景不透明度</label>
+        <output data-opacity-output="${path}">${percent}%</output>
+      </div>
+      <input id="field-${path}" type="range" min="0" max="1" step="0.01"
+             value="${opacity}" data-bind="${path}">
+      <span class="field-hint">${escapeHtml(hint)}</span>
+    </div>`;
+}
+
 function renderProperties() {
   if (project.activeView === "interactive") {
     const menu = project.interactive;
@@ -160,7 +175,7 @@ function renderProperties() {
           </select>
           <span class="field-hint">布局、行高、分页和粒子结构由工具自动处理。</span>
         </div>
-        ${field("面板背景不透明度", "interactive.panelBackgroundOpacity", menu.panelBackgroundOpacity, "0=完全透明背景；文字、图标和交互高亮保持不变。", "number")}
+        ${opacitySlider("interactive.panelBackgroundOpacity", menu.panelBackgroundOpacity, "0%=完全透明背景；文字、图标和交互高亮保持不变。")}
         <div class="field">
           <label for="interactive-position">默认显示位置</label>
           <select id="interactive-position" data-bind="interactive.positionPreset">
@@ -188,7 +203,7 @@ function renderProperties() {
           ${themeOptions(information.theme)}
         </select>
       </div>
-      ${field("面板背景不透明度", "information.panelBackgroundOpacity", information.panelBackgroundOpacity, "0=完全透明背景；标题、固定标签和动态文字保持不变。", "number")}
+      ${opacitySlider("information.panelBackgroundOpacity", information.panelBackgroundOpacity, "0%=完全透明背景；标题、固定标签和动态文字保持不变。")}
       <div class="field">
         <label for="information-character-set">动态文字字符包</label>
         <select id="information-character-set" data-bind="information.characterSetPreset">
@@ -1080,8 +1095,16 @@ document.addEventListener("input", (event) => {
   }
   let generatedResourcesChanged = false;
   if (target.dataset.bind) {
-    const value = target.type === "number" ? Number(target.value) : target.value;
+    const value = target.type === "number" || target.type === "range"
+      ? Number(target.value)
+      : target.value;
     writePath(target.dataset.bind, value);
+    const opacityOutput = document.querySelector(
+      `[data-opacity-output="${target.dataset.bind}"]`
+    );
+    if (opacityOutput) {
+      opacityOutput.textContent = `${Math.round(value * 100)}%`;
+    }
     generatedResourcesChanged =
       target.dataset.bind.startsWith("interactive.") ||
       target.dataset.bind.startsWith("information.");
