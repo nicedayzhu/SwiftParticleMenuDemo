@@ -533,6 +533,10 @@ export function toParticleTextDefinition(rawProject) {
     FontFamily: project.information.fontFamily,
     FrameSize: 64,
     FontSize: project.information.valueFontSize,
+    // Bump this when the raster contract changes.  Studio compares generated
+    // definitions, so this deliberately triggers the one-time migration
+    // rebuild required to replace an older themed glyph atlas.
+    GlyphRenderProfile: "neutral-text-v1",
     Glyphs: collectInformationGlyphs(project.information),
     GlyphCorpusFiles: [...characterPreset.glyphCorpusFiles],
     CharacterSetPreset: project.information.characterSetPreset,

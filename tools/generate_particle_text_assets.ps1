@@ -1113,7 +1113,7 @@ $glyphCodePoints = @(
     }
 ) -join ","
 $glyphCacheInput = @(
-    "schema=2",
+    "schema=3",
     "output=$([System.IO.Path]::GetFullPath($OutputDir))",
     "font=$fontFamily",
     "frame=$frameSize",
