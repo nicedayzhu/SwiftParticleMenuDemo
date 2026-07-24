@@ -393,6 +393,7 @@ function New-PanelBackdrop {
     param(
         [object]$Geometry,
         [double]$Opacity,
+        [object]$Palette,
         [string]$Path
     )
 
@@ -414,6 +415,16 @@ function New-PanelBackdrop {
             [System.Drawing.Color]::FromArgb($alpha, 4, 8, 12))
         $graphics.FillRectangle($backdropBrush, $left, $top, $width, $height)
         $backdropBrush.Dispose()
+
+        $borderAlpha = [int][Math]::Clamp([Math]::Round($Opacity * 200), 0, 255)
+        $borderColor = [System.Drawing.Color]::FromArgb(
+            $borderAlpha,
+            $Palette.Accent.R,
+            $Palette.Accent.G,
+            $Palette.Accent.B)
+        $borderPen = [System.Drawing.Pen]::new($borderColor, 2)
+        $graphics.DrawRectangle($borderPen, $left, $top, $width - 1, $height - 1)
+        $borderPen.Dispose()
 
         Save-BitmapIfChanged -Bitmap $bitmap -Path $Path
     }
@@ -932,6 +943,7 @@ if ($PreviewOnly) {
     New-PanelBackdrop `
         -Geometry $geometry `
         -Opacity $backdropPreviewOpacity `
+        -Palette $palette `
         -Path $backdropPreviewPath
     New-Preview `
         -PanelPath $panelPath `
@@ -1163,6 +1175,7 @@ $backdropPath = Join-Path $OutputDir "${resourceName}_panel_backdrop.png"
 New-PanelBackdrop `
     -Geometry $geometry `
     -Opacity $backdropOpacity `
+    -Palette $palette `
     -Path $backdropPath
 New-TextureDefinition `
     -TextureName "${resourceName}_panel_backdrop" `
