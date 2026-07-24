@@ -158,8 +158,9 @@ seven glyph slots; a row may request 1–21 Unicode glyphs and is automatically 
 into one to three roots. Runtime updates mutate their existing control points
 without respawning. See [Particle Text Runtime](docs/particle-text-runtime.md).
 
-The default full character pack turns the sibling `All-Chinese-Character-Set`
-corpus into 57 automatically sharded 64-sequence glyph banks covering 3500 common
+The default full character pack uses `tools/charset/` (sourced from
+[wy-luke/All-Chinese-Character-Set](https://github.com/wy-luke/All-Chinese-Character-Set), with thanks)
+to generate 57 automatically sharded 64-sequence glyph banks covering 3500 common
 Chinese characters plus English, digits, punctuation, and common symbols. Runtime
 creates only the currently used per-segment/per-bank `segment_bank_M` roots; each
 renderer-less root owns seven direct glyph children. The intact baked panel remains

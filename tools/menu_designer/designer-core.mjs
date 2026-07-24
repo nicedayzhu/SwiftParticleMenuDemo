@@ -75,8 +75,8 @@ export const characterSetPresets = Object.freeze({
     estimatedGlyphCount: 3630,
     maximumSequences: 4096,
     glyphCorpusFiles: Object.freeze([
-      "../All-Chinese-Character-Set/source/symbols.txt",
-      "../All-Chinese-Character-Set/source/3500.txt"
+      "tools/charset/symbols.txt",
+      "tools/charset/3500.txt"
     ])
   }),
   "latin-symbols": Object.freeze({
@@ -85,7 +85,7 @@ export const characterSetPresets = Object.freeze({
     estimatedGlyphCount: 128,
     maximumSequences: 512,
     glyphCorpusFiles: Object.freeze([
-      "../All-Chinese-Character-Set/source/symbols.txt"
+      "tools/charset/symbols.txt"
     ])
   }),
   "project-subset": Object.freeze({
@@ -391,7 +391,7 @@ export function normalizeProject(rawProject) {
       rows: normalizeInformationRows(information.rows),
       coverageFile: text(
         information.coverageFile,
-        "../All-Chinese-Character-Set/source/3500.txt"
+        "tools/charset/3500.txt"
       )
     }
   };

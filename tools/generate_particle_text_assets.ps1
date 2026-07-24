@@ -1049,7 +1049,14 @@ foreach ($corpusFile in $glyphCorpusFiles) {
     $corpusPath = [System.IO.Path]::GetFullPath(
         (Join-Path $definitionDir $relativeCorpusFile))
     if (!(Test-Path -LiteralPath $corpusPath -PathType Leaf)) {
-        throw "Particle Text glyph corpus file was not found: $corpusPath"
+        # Try local fallback if the external repo isn't cloned alongside.
+        $localFallback = [System.IO.Path]::GetFullPath(
+            (Join-Path $PSScriptRoot "..\tools\charset" (Split-Path -Leaf $relativeCorpusFile)))
+        if (Test-Path -LiteralPath $localFallback -PathType Leaf) {
+            $corpusPath = $localFallback
+        } else {
+            throw "Particle Text glyph corpus file was not found: $corpusPath`nClone https://github.com/wy-luke/All-Chinese-Character-Set alongside this repo, or ensure tools/charset/ contains the required files."
+        }
     }
 
     $glyphCountBeforeCorpus = $glyphs.Count

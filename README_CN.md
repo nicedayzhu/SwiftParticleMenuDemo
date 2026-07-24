@@ -157,8 +157,9 @@ ScreenLocked 模式只创建一个网络根粒子。根粒子直接挂载静态�
 不会按刷新频率重建实体。完整流程见
 [Particle Text Runtime](docs/particle-text-runtime_CN.md)。
 
-默认完整字符包会把 `All-Chinese-Character-Set` 的 3500 常用汉字及英文、数字、
-中英文标点和常用符号生成到 57 个自动分片、每个 64-sequence 的字形 bank。运行时只为
+默认完整字符包使用 `tools/charset/` 中的 3500 常用汉字及英文、数字、
+中英文标点和常用符号（源自 [wy-luke/All-Chinese-Character-Set](https://github.com/wy-luke/All-Chinese-Character-Set)，感谢），
+生成到 57 个自动分片、每个 64-sequence 的字形 bank。运行时只为
 实际使用的“文字段 + bank”创建 `segment_bank_M` root；每个无 renderer 的 root 直接拥有
 7 个字形子粒子。完整固定面板是唯一背景，不挖空文字区域，也没有每段 backdrop。开发者
 只需为生僻字或特殊符号填写补充字符；插件仍直接传入普通字符串。
