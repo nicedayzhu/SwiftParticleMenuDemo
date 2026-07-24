@@ -668,20 +668,20 @@ function renderExactInformationPreview() {
   const layoutX = project.information.layoutX ?? 0;
   const layoutY = project.information.layoutY ?? 0;
   const layoutScale = project.information.layoutScale ?? 0.45;
-  const cssScale = layoutScale / 0.45;
-  // m_flMaxSize=1.0 defines the visible range: 1 CenterOffset unit = 1 screen.
-  // CSS: 1 unit = 100% container. Panel edge formula: ±(0.5 - m_flMinSize/2).
-  const frameLeft = 50 + layoutX * 100;
-  const frameTop = 50 - layoutY * 100;
+  // m_flMinSize=0.45 → 45vh square. CenterOffset 1.0 = 100vh.
+  // Position in vw/vh directly from screen center (50vw, 50vh).
+  const imgW = 45 * layoutScale / 0.45; // vw
+  const imgH = 45 * layoutScale / 0.45; // vh
+  const left = 50 + layoutX * 100; // vw from left edge
+  const top = 50 - layoutY * 100;  // vh from top edge
   elements.preview.innerHTML = `
     <div class="studio-exact-preview">
-      <div class="studio-information-frame">
-        <img class="studio-information-output"
-             alt="最终生成器输出的信息面板"
-             src="${exactInformationPreviewUrl}?v=${exactPreviewAssetVersion}"
-             style="left:${frameLeft}%;top:${frameTop}%;
-                    transform:translate(-50%,-50%) scale(${cssScale})">
-      </div>
+      <img class="studio-information-output"
+           alt="最终生成器输出的信息面板"
+           src="${exactInformationPreviewUrl}?v=${exactPreviewAssetVersion}"
+           style="width:${imgW}vw;height:${imgH}vh;
+                  left:${left}vw;top:${top}vh;
+                  transform:translate(-50%,-50%)">
       ${exactPreviewSyncing || exactPreviewDirty
         ? `<div class="preview-sync-state">${exactPreviewSyncing
           ? "正在按 rows[] 重新生成面板、图集和 VPCF…"

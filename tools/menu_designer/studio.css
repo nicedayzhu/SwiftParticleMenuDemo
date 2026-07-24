@@ -526,6 +526,7 @@ input[type="range"] {
   position: relative;
   width: 100%;
   aspect-ratio: 1;
+  overflow: visible;
 }
 
 .studio-menu-frame {
@@ -536,13 +537,12 @@ input[type="range"] {
 }
 
 .studio-information-output {
-  position: absolute;
-  width: 45%;
-  height: 45%;
+  position: fixed;
   object-fit: contain;
   pointer-events: none;
   user-select: none;
-  transition: left 0.15s ease-out, top 0.15s ease-out, transform 0.15s ease-out;
+  z-index: 100;
+  transition: left 0.15s ease-out, top 0.15s ease-out, width 0.15s, height 0.15s;
 }
 .studio-information-output-meta {
   font-size: 11px;
