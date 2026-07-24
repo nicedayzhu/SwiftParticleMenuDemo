@@ -537,11 +537,10 @@ input[type="range"] {
 }
 
 .studio-information-output {
-  position: fixed;
+  position: absolute;
   object-fit: contain;
   pointer-events: none;
   user-select: none;
-  z-index: 100;
   transition: left 0.15s ease-out, top 0.15s ease-out, width 0.15s, height 0.15s;
 }
 .studio-information-output-meta {

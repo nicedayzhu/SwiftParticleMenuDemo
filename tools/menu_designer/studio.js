@@ -668,19 +668,18 @@ function renderExactInformationPreview() {
   const layoutX = project.information.layoutX ?? 0;
   const layoutY = project.information.layoutY ?? 0;
   const layoutScale = project.information.layoutScale ?? 0.45;
-  // m_flMinSize=0.45 → 45vh square. CenterOffset 1.0 = 100vh.
-  // Position in vw/vh directly from screen center (50vw, 50vh).
-  const imgW = 45 * layoutScale / 0.45; // vw
-  const imgH = 45 * layoutScale / 0.45; // vh
-  const left = 50 + layoutX * 100; // vw from left edge
-  const top = 50 - layoutY * 100;  // vh from top edge
+  // Treat the preview container as the full screen.
+  // m_flMinSize=0.45 → 45% of container. CenterOffset 1.0 → 100% of container.
+  const imgPct = 45 * layoutScale / 0.45;
+  const leftPct = 50 + layoutX * 100;
+  const topPct = 50 - layoutY * 100;
   elements.preview.innerHTML = `
-    <div class="studio-exact-preview">
+    <div class="studio-exact-preview" style="overflow:visible">
       <img class="studio-information-output"
            alt="最终生成器输出的信息面板"
            src="${exactInformationPreviewUrl}?v=${exactPreviewAssetVersion}"
-           style="width:${imgW}vw;height:${imgH}vh;
-                  left:${left}vw;top:${top}vh;
+           style="width:${imgPct}%;height:${imgPct}%;
+                  left:${leftPct}%;top:${topPct}%;
                   transform:translate(-50%,-50%)">
       ${exactPreviewSyncing || exactPreviewDirty
         ? `<div class="preview-sync-state">${exactPreviewSyncing
@@ -711,6 +710,7 @@ function renderPreview() {
           ? "内容已变化，真实图层正在排队刷新；当前显示的是上一批已生成资源。"
           : previewTargetDescription();
   } else {
+    elements.preview.parentElement.style.overflow = "visible";
     const information = project.information;
     const segmentCount = information.rows.reduce(
       (total, row) => total + Math.ceil(row.maxCharacters / 7),
