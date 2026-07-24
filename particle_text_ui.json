@@ -17,7 +17,7 @@
   "SlotCount": 7,
   "CoverageFile": "../All-Chinese-Character-Set/source/3500.txt",
   "Layout": {
-    "X": 0,
+    "X": -0.22,
     "Y": 0,
     "Scale": 0.45
   },
@@ -25,8 +25,9 @@
     "Title": "服务器信息面板",
     "Subtitle": "欢迎来到僵尸世界",
     "Footer": "面板设计 - 我不当学长",
-    "StylePreset": "emerald",
-    "BackgroundOpacity": 0.62
+    "StylePreset": "carbon-gold",
+    "BackgroundOpacity": 0,
+    "BackdropOpacity": 0.78
   },
   "Rows": [
     {

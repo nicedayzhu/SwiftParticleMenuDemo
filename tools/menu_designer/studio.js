@@ -266,13 +266,13 @@ function renderProperties() {
       <div class="field-row">
         <div class="field">
           <label for="field-information.layoutX">X</label>
-          <input id="field-information.layoutX" type="range" min="-0.5" max="0.5" step="0.01"
+          <input id="field-information.layoutX" type="range" min="-2" max="2" step="0.01"
                  value="${information.layoutX ?? 0}" data-bind="information.layoutX">
           <output style="font-size:11px;color:var(--muted)">${(information.layoutX ?? 0).toFixed(2)}</output>
         </div>
         <div class="field">
           <label for="field-information.layoutY">Y</label>
-          <input id="field-information.layoutY" type="range" min="-0.5" max="0.5" step="0.01"
+          <input id="field-information.layoutY" type="range" min="-2" max="2" step="0.01"
                  value="${information.layoutY ?? 0}" data-bind="information.layoutY">
           <output style="font-size:11px;color:var(--muted)">${(information.layoutY ?? 0).toFixed(2)}</output>
         </div>
@@ -669,8 +669,10 @@ function renderExactInformationPreview() {
   const layoutY = project.information.layoutY ?? 0;
   const layoutScale = project.information.layoutScale ?? 0.45;
   const cssScale = layoutScale / 0.45;
-  const tx = (layoutX * 100).toFixed(1);
-  const ty = (-layoutY * 100).toFixed(1);
+  // In-game overlay CenterOffset units map to ~60% of CSS-percent.
+  // A layout offset of 0.22 ≈ 13% screen offset, not 22%.
+  const tx = (layoutX * 60).toFixed(1);
+  const ty = (-layoutY * 60).toFixed(1);
   elements.preview.innerHTML = `
     <div class="studio-exact-preview">
       <div class="studio-information-frame" style="transform: translate(${tx}%, ${ty}%) scale(${cssScale})">

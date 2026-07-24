@@ -59,12 +59,12 @@ export const informationRefreshModes = Object.freeze([
 
 export const informationPositionPresets = Object.freeze({
   "Center": Object.freeze({ label: "居中", x: 0, y: 0, scale: 0.45 }),
-  "TopLeft": Object.freeze({ label: "左上", x: -0.22, y: 0.22, scale: 0.45 }),
-  "TopRight": Object.freeze({ label: "右上", x: 0.22, y: 0.22, scale: 0.45 }),
-  "BottomLeft": Object.freeze({ label: "左下", x: -0.22, y: -0.22, scale: 0.45 }),
-  "BottomRight": Object.freeze({ label: "右下", x: 0.22, y: -0.22, scale: 0.45 }),
-  "LeftCenter": Object.freeze({ label: "左中", x: -0.22, y: 0, scale: 0.45 }),
-  "RightCenter": Object.freeze({ label: "右中", x: 0.22, y: 0, scale: 0.45 }),
+  "TopLeft": Object.freeze({ label: "左上", x: -1.2, y: 0.8, scale: 0.45 }),
+  "TopRight": Object.freeze({ label: "右上", x: 1.2, y: 0.8, scale: 0.45 }),
+  "BottomLeft": Object.freeze({ label: "左下", x: -1.2, y: -0.8, scale: 0.45 }),
+  "BottomRight": Object.freeze({ label: "右下", x: 1.2, y: -0.8, scale: 0.45 }),
+  "LeftCenter": Object.freeze({ label: "左中", x: -1.2, y: 0, scale: 0.45 }),
+  "RightCenter": Object.freeze({ label: "右中", x: 1.2, y: 0, scale: 0.45 }),
   "Custom": Object.freeze({ label: "自定义", x: 0, y: 0, scale: 0.45 })
 });
 
@@ -380,8 +380,8 @@ export function normalizeProject(rawProject) {
       backdropOpacity: boundedNumber(information.backdropOpacity, 0.55, 0, 1),
       positionPreset: Object.hasOwn(informationPositionPresets, information.positionPreset)
         ? information.positionPreset : "Center",
-      layoutX: boundedNumber(information.layoutX, 0, -0.5, 0.5),
-      layoutY: boundedNumber(information.layoutY, 0, -0.5, 0.5),
+      layoutX: boundedNumber(information.layoutX, 0, -2, 2),
+      layoutY: boundedNumber(information.layoutY, 0, -2, 2),
       layoutScale: boundedNumber(information.layoutScale, 0.45, 0.05, 2),
       fontFamily: text(information.fontFamily, "Microsoft YaHei UI").trim() || "Microsoft YaHei UI",
       valueFontSize: boundedNumber(information.valueFontSize, 39, 14, 64),
