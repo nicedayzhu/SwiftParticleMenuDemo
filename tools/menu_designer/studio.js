@@ -668,11 +668,11 @@ function renderExactInformationPreview() {
   const layoutX = project.information.layoutX ?? 0;
   const layoutY = project.information.layoutY ?? 0;
   const layoutScale = project.information.layoutScale ?? 0.45;
-  // Treat the preview container as the full screen.
-  // m_flMinSize=0.45 → 45% of container. CenterOffset 1.0 → 100% of container.
-  const imgPct = 45 * layoutScale / 0.45;
-  const leftPct = 50 + layoutX * 100;
-  const topPct = 50 - layoutY * 100;
+  // Empirical: X=-2→left edge, Y=1→top edge. 16:9 aspect ratio.
+  // Container is square → X factor 25, Y factor 50.
+  const imgPct = 22.5 * layoutScale / 0.45; // 0.45/2 = 22.5% of Y-range
+  const leftPct = 50 + layoutX * 25;
+  const topPct = 50 - layoutY * 50;
   const srcUrl = `${exactInformationPreviewUrl}?v=${exactPreviewAssetVersion}`;
   elements.preview.innerHTML = `
     <div class="studio-exact-preview" style="overflow:visible">
@@ -1232,12 +1232,12 @@ function updateInfoFullscreenOverlay(x, y, scale, srcUrl) {
   if (!fs) return;
   const img = fs.querySelector("img");
   if (!img) return;
-  const imgPct = 45 * scale / 0.45;
+  const imgPct = 22.5 * scale / 0.45;
   img.src = srcUrl;
   img.style.width = imgPct + "vw";
   img.style.height = imgPct + "vh";
-  img.style.left = (50 + x * 100) + "vw";
-  img.style.top = (50 - y * 100) + "vh";
+  img.style.left = (50 + x * 25) + "vw";
+  img.style.top = (50 - y * 50) + "vh";
 }
 
 function createInfoFullscreenOverlay() {
