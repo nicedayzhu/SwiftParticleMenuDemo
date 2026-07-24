@@ -673,20 +673,32 @@ function renderExactInformationPreview() {
   const imgPct = 45 * layoutScale / 0.45;
   const leftPct = 50 + layoutX * 100;
   const topPct = 50 - layoutY * 100;
+  const srcUrl = `${exactInformationPreviewUrl}?v=${exactPreviewAssetVersion}`;
   elements.preview.innerHTML = `
     <div class="studio-exact-preview" style="overflow:visible">
       <img class="studio-information-output"
            alt="最终生成器输出的信息面板"
-           src="${exactInformationPreviewUrl}?v=${exactPreviewAssetVersion}"
+           src="${srcUrl}"
            style="width:${imgPct}%;height:${imgPct}%;
                   left:${leftPct}%;top:${topPct}%;
                   transform:translate(-50%,-50%)">
+      <button class="info-fullscreen-btn" type="button"
+              data-action="toggle-info-fullscreen"
+              title="全屏预览 (Esc 关闭)"
+              style="position:absolute;right:8px;top:8px;z-index:10;
+                     background:rgba(0,0,0,0.6);color:#fff;border:1px solid #555;
+                     border-radius:4px;padding:4px 10px;font-size:12px;cursor:pointer;">⛶ 全屏</button>
       ${exactPreviewSyncing || exactPreviewDirty
         ? `<div class="preview-sync-state">${exactPreviewSyncing
           ? "正在按 rows[] 重新生成面板、图集和 VPCF…"
           : "行设计已变化，等待刷新最终资源…"}</div>`
         : ""}
     </div>`;
+  // Ensure fullscreen overlay uses current layout.
+  updateInfoFullscreenOverlay(layoutX, layoutY, layoutScale, srcUrl);
+  // Hide fullscreen if switching away from information tab.
+  const fsOverlay = document.getElementById("info-fullscreen-overlay");
+  if (fsOverlay) fsOverlay.hidden = false;
 }
 
 function renderPreview() {
@@ -697,6 +709,8 @@ function renderPreview() {
   elements.informationTab.classList.toggle("is-active", activeTab === elements.informationTab);
 
   if (project.activeView === "interactive") {
+    const fs = document.getElementById("info-fullscreen-overlay");
+    if (fs) fs.hidden = true;
     const menu = project.interactive;
     const pageCount = interactivePageCount();
     renderExactInteractivePreview();
@@ -1104,6 +1118,9 @@ function handleAction(action, pathText, rowIndexText, valueText) {
       renderPreview();
       renderMeta();
       return;
+    case "toggle-info-fullscreen":
+      toggleInfoFullscreen();
+      return;
     case "reopen-exact-preview":
       previewMenuOpen = true;
       lastActivatedAction = "";
@@ -1210,6 +1227,47 @@ document.addEventListener("pointermove", (event) => {
   const frame = target.closest("[data-exact-menu-frame]");
   if (frame) {
     updateExactPreviewPointer(event, frame);
+  }
+});
+
+function updateInfoFullscreenOverlay(x, y, scale, srcUrl) {
+  const fs = document.getElementById("info-fullscreen-overlay");
+  if (!fs) return;
+  const img = fs.querySelector("img");
+  if (!img) return;
+  const imgPct = 45 * scale / 0.45;
+  img.src = srcUrl;
+  img.style.width = imgPct + "vw";
+  img.style.height = imgPct + "vh";
+  img.style.left = (50 + x * 100) + "vw";
+  img.style.top = (50 - y * 100) + "vh";
+}
+
+function createInfoFullscreenOverlay() {
+  if (document.getElementById("info-fullscreen-overlay")) return;
+  const fs = document.createElement("div");
+  fs.id = "info-fullscreen-overlay";
+  fs.hidden = true;
+  fs.innerHTML = `<div style="position:fixed;inset:0;background:rgba(0,0,0,0.85);z-index:9999;
+    cursor:pointer;display:flex;align-items:center;justify-content:center">
+    <img style="position:fixed;object-fit:contain;pointer-events:none;
+      transform:translate(-50%,-50%);z-index:10000" src="">
+    <span style="position:fixed;top:16px;right:24px;color:#888;font-size:14px;z-index:10001;
+      pointer-events:none">点击任意位置或按 Esc 关闭</span>
+  </div>`;
+  fs.addEventListener("click", () => { fs.hidden = true; });
+  document.body.appendChild(fs);
+}
+
+function toggleInfoFullscreen() {
+  const fs = document.getElementById("info-fullscreen-overlay");
+  if (fs) { fs.hidden = !fs.hidden; }
+}
+
+document.addEventListener("keydown", (event) => {
+  if (event.key === "Escape") {
+    const fs = document.getElementById("info-fullscreen-overlay");
+    if (fs && !fs.hidden) { fs.hidden = true; }
   }
 });
 
@@ -1404,6 +1462,7 @@ try {
   exactPreviewReady = result.previewReady === true;
   exactPreviewDirty = !exactPreviewReady;
   renderAll();
+  createInfoFullscreenOverlay();
   if (!exactPreviewReady) {
     scheduleExactPreviewSync(0);
   }
