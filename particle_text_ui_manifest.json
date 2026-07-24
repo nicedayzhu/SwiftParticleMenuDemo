@@ -13,7 +13,7 @@
   "Y": 0.0,
   "Scale": 0.45,
   "TextScale": 0.045,
-  "SegmentAdvance": 0.46484375,
+  "SegmentAdvance": 0.3486328125,
   "Rows": [
     {
       "Id": "speed",
@@ -142,7 +142,7 @@
       "Alignment": "Left",
       "MaxCharacters": 11,
       "SegmentCount": 2,
-      "X": -0.498046875,
+      "X": -0.55615234375,
       "Y": 0.091796875,
       "EncodedSequences": [
         [
@@ -170,7 +170,7 @@
       "Alignment": "Left",
       "MaxCharacters": 10,
       "SegmentCount": 2,
-      "X": -0.498046875,
+      "X": -0.55615234375,
       "Y": -0.013671875,
       "EncodedSequences": [
         [
@@ -198,7 +198,7 @@
       "Alignment": "Left",
       "MaxCharacters": 5,
       "SegmentCount": 1,
-      "X": -0.498046875,
+      "X": -0.55615234375,
       "Y": -0.119140625,
       "EncodedSequences": [
         [
@@ -217,7 +217,7 @@
       "Alignment": "Left",
       "MaxCharacters": 8,
       "SegmentCount": 2,
-      "X": -0.498046875,
+      "X": -0.55615234375,
       "Y": -0.224609375,
       "EncodedSequences": [
         [

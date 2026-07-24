@@ -63,7 +63,7 @@
 			// This affine remap adds the generated slot offset to CP33.x. Its
 			// input span must cover the text-space value (layout / TextScale),
 			// otherwise Source 2 clamps at an endpoint and glyphs stop moving.
-			m_flCenterXOffset = { m_nType = "PF_TYPE_CONTROL_POINT_COMPONENT" m_nMapType = "PF_MAP_TYPE_REMAP" m_nControlPoint = 33 m_nVectorComponent = 0 m_flInput0 = -1000.000000 m_flInput1 = 1000.000000 m_flOutput0 = -998.524306 m_flOutput1 = 1001.475694 }
+			m_flCenterXOffset = { m_nType = "PF_TYPE_CONTROL_POINT_COMPONENT" m_nMapType = "PF_MAP_TYPE_REMAP" m_nControlPoint = 33 m_nVectorComponent = 0 m_flInput0 = -1000.000000 m_flInput1 = 1000.000000 m_flOutput0 = -998.893229 m_flOutput1 = 1001.106771 }
 		// Glyph depth bias (2.0) dominates within the bank root's own
 		// CParticleCollection. Cross-collection overlay ordering between the
 		// panel entity and bank-root entities is governed by

@@ -4,6 +4,7 @@
   "FontFamily": "Microsoft YaHei UI",
   "FrameSize": 64,
   "FontSize": 39,
+  "GlyphSpacingFactor": 0.75,
   "GlyphRenderProfile": "neutral-text-v1",
   "Glyphs": "0123456789-nicedayhu /",
   "GlyphCorpusFiles": [
