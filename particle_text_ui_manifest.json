@@ -29,7 +29,7 @@
       "RefreshMode": "Poll",
       "UpdateIntervalMs": 250,
       "X": 0.265625,
-      "Y": 0.150390625
+      "Y": 0.091796875
     },
     {
       "Id": "player_name",
@@ -45,7 +45,7 @@
       "RefreshMode": "Once",
       "UpdateIntervalMs": 996,
       "X": 0.265625,
-      "Y": 0.005859375
+      "Y": -0.013671875
     },
     {
       "Id": "level",
@@ -61,7 +61,7 @@
       "RefreshMode": "Push",
       "UpdateIntervalMs": 1000,
       "X": 0.265625,
-      "Y": -0.138671875
+      "Y": -0.119140625
     },
     {
       "Id": "map_level",
@@ -77,7 +77,7 @@
       "RefreshMode": "Push",
       "UpdateIntervalMs": 1000,
       "X": 0.265625,
-      "Y": -0.283203125
+      "Y": -0.224609375
     }
   ],
   "StaticTexts": [
@@ -87,7 +87,7 @@
       "MaxCharacters": 7,
       "SegmentCount": 1,
       "X": 0.0,
-      "Y": 0.40234375,
+      "Y": 0.32421875,
       "EncodedSequences": [
         [
           1618,
@@ -106,7 +106,7 @@
       "MaxCharacters": 8,
       "SegmentCount": 2,
       "X": 0.0,
-      "Y": 0.330078125,
+      "Y": 0.251953125,
       "EncodedSequences": [
         [
           1782,
@@ -134,7 +134,7 @@
       "MaxCharacters": 2,
       "SegmentCount": 1,
       "X": -0.498046875,
-      "Y": 0.150390625,
+      "Y": 0.091796875,
       "EncodedSequences": [
         [
           3263,
@@ -153,7 +153,7 @@
       "MaxCharacters": 4,
       "SegmentCount": 1,
       "X": -0.498046875,
-      "Y": 0.005859375,
+      "Y": -0.013671875,
       "EncodedSequences": [
         [
           2141,
@@ -172,7 +172,7 @@
       "MaxCharacters": 2,
       "SegmentCount": 1,
       "X": -0.498046875,
-      "Y": -0.138671875,
+      "Y": -0.119140625,
       "EncodedSequences": [
         [
           2445,
@@ -191,7 +191,7 @@
       "MaxCharacters": 2,
       "SegmentCount": 1,
       "X": -0.498046875,
-      "Y": -0.283203125,
+      "Y": -0.224609375,
       "EncodedSequences": [
         [
           372,
@@ -210,7 +210,7 @@
       "MaxCharacters": 12,
       "SegmentCount": 2,
       "X": 0.0,
-      "Y": -0.384765625,
+      "Y": -0.306640625,
       "EncodedSequences": [
         [
           3482,

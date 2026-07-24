@@ -186,7 +186,7 @@ function Get-PanelGeometry {
         default { 900 }
     }
     $headerHeight = 116
-    $rowHeight = 74
+    $rowHeight = 54
     $footerHeight = 48
     $panelHeight = $headerHeight + ($rowCount * $rowHeight) + $footerHeight
     $panelLeft = [int]((1024 - $panelWidth) / 2)
