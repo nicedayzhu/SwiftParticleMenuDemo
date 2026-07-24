@@ -724,6 +724,7 @@ function Remove-StaleParticleTextBankAssets {
 function New-Preview {
     param(
         [string]$PanelPath,
+        [string]$BackdropPath,
         [object[]]$Rows,
         [object]$Geometry,
         [string]$FontFamily,
@@ -741,6 +742,12 @@ function New-Preview {
         [System.Drawing.Imaging.PixelFormat]::Format32bppArgb)
     $graphics = [System.Drawing.Graphics]::FromImage($bitmap)
     try {
+        # Draw backdrop layer first (behind panel text).
+        if ($BackdropPath -and (Test-Path -LiteralPath $BackdropPath)) {
+            $backdropBitmap = [System.Drawing.Bitmap]::new($BackdropPath)
+            $graphics.DrawImageUnscaled($backdropBitmap, 0, 0)
+            $backdropBitmap.Dispose()
+        }
         $graphics.DrawImageUnscaled($panelBitmap, 0, 0)
         $graphics.TextRenderingHint =
             [System.Drawing.Text.TextRenderingHint]::AntiAliasGridFit
@@ -947,6 +954,7 @@ if ($PreviewOnly) {
         -Path $backdropPreviewPath
     New-Preview `
         -PanelPath $panelPath `
+        -BackdropPath $backdropPreviewPath `
         -Rows @($rows) `
         -Geometry $geometry `
         -FontFamily $fontFamily `
@@ -1468,6 +1476,7 @@ Save-TextFileIfChanged `
 
 New-Preview `
     -PanelPath $panelPath `
+    -BackdropPath $backdropPath `
     -Rows @($rows) `
     -Geometry $geometry `
     -FontFamily $fontFamily `
