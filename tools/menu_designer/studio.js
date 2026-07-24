@@ -668,9 +668,9 @@ function renderExactInformationPreview() {
   const layoutX = project.information.layoutX ?? 0;
   const layoutY = project.information.layoutY ?? 0;
   const layoutScale = project.information.layoutScale ?? 0.45;
-  // Empirical: X=-2→left edge, Y=1→top edge. 16:9 aspect ratio.
-  // Container is square → X factor 25, Y factor 50.
-  const imgPct = 22.5 * layoutScale / 0.45; // 0.45/2 = 22.5% of Y-range
+  // Container-relative preview: 2x scale for readability.
+  // Fullscreen button provides game-accurate 1x scale.
+  const imgPct = 45 * layoutScale / 0.45; // 0.45/2 = 22.5% of Y-range
   const leftPct = 50 + layoutX * 25;
   const topPct = 50 - layoutY * 50;
   const srcUrl = `${exactInformationPreviewUrl}?v=${exactPreviewAssetVersion}`;
