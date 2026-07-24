@@ -67,20 +67,28 @@ function Assert-PathExists {
     }
 }
 
+function Assert-FileHashEqual {
+    param(
+        [Parameter(Mandatory = $true)][string]$ExpectedPath,
+        [Parameter(Mandatory = $true)][string]$ActualPath,
+        [Parameter(Mandatory = $true)][string]$Description
+    )
+
+    Assert-PathExists -Path $ExpectedPath -Description "$Description source"
+    Assert-PathExists -Path $ActualPath -Description "$Description destination"
+    $expectedHash = (Get-FileHash -Algorithm SHA256 -LiteralPath $ExpectedPath).Hash
+    $actualHash = (Get-FileHash -Algorithm SHA256 -LiteralPath $ActualPath).Hash
+    if ($expectedHash -ne $actualHash) {
+        throw "$Description hash mismatch: $ExpectedPath <> $ActualPath"
+    }
+}
+
 Push-Location $ProjectRoot
 try {
     Write-Host "Publishing $PluginName..."
     dotnet publish -c Release /p:SkipZip=true
 
     Assert-PathExists -Path $PublishDir -Description "Publish output"
-
-    if ((Test-Path -LiteralPath $ServerPluginDir) -and !$NoClean) {
-        Remove-Item -LiteralPath $ServerPluginDir -Recurse -Force
-    }
-
-    New-Item -ItemType Directory -Force -Path $ServerPluginDir | Out-Null
-    Copy-Item -Path (Join-Path $PublishDir "*") -Destination $ServerPluginDir -Recurse -Force
-    Write-Host "$PluginName deployed to $ServerPluginDir"
 
     if (!$SkipAssetBuild) {
         Write-Host "Compiling Source 2 menu assets..."
@@ -138,6 +146,32 @@ try {
         Write-Host "Ensuring dedicated server gameinfo.gi mounts the override VPK..."
         & (Join-Path $ProjectRoot "tools\install_gameinfo_override.ps1") -Cs2Root $ServerRoot -AddonName $AddonName
     }
+
+    # Do not replace the server plugin until the VPCF_C batch and VPK have
+    # completed.  The plugin manifest and client particles share a coordinate
+    # contract; deploying either one first can leave a live server on a mixed
+    # release if a later build step fails.
+    if ((Test-Path -LiteralPath $ServerPluginDir) -and !$NoClean) {
+        Remove-Item -LiteralPath $ServerPluginDir -Recurse -Force
+    }
+
+    New-Item -ItemType Directory -Force -Path $ServerPluginDir | Out-Null
+    Copy-Item -Path (Join-Path $PublishDir "*") -Destination $ServerPluginDir -Recurse -Force
+    Assert-FileHashEqual `
+        -ExpectedPath (Join-Path $PublishDir "SwiftParticleMenuDemo.dll") `
+        -ActualPath (Join-Path $ServerPluginDir "SwiftParticleMenuDemo.dll") `
+        -Description "Server plugin DLL"
+    Assert-FileHashEqual `
+        -ExpectedPath (Join-Path $PublishDir "particle_text_ui_manifest.json") `
+        -ActualPath (Join-Path $ServerPluginDir "particle_text_ui_manifest.json") `
+        -Description "Particle text manifest"
+    if (!$SkipServerVpk) {
+        Assert-FileHashEqual `
+            -ExpectedPath $LocalOverrideVpk `
+            -ActualPath $ServerOverrideVpk `
+            -Description "Server override VPK"
+    }
+    Write-Host "$PluginName deployed and release hashes verified at $ServerPluginDir"
 
     Write-Host "Done."
 }

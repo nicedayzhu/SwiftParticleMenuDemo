@@ -4,7 +4,8 @@
   "FontFamily": "Microsoft YaHei UI",
   "FrameSize": 64,
   "FontSize": 39,
-  "Glyphs": "0123456789-PlayerA示例",
+  "GlyphRenderProfile": "neutral-text-v1",
+  "Glyphs": "0123456789-PlayerA /",
   "GlyphCorpusFiles": [
     "../All-Chinese-Character-Set/source/symbols.txt",
     "../All-Chinese-Character-Set/source/3500.txt"
@@ -21,10 +22,11 @@
     "Scale": 0.45
   },
   "Panel": {
-    "Title": "PLAYER INFORMATION",
-    "Subtitle": "LIVE PLAYER DATA",
-    "Footer": "PARTICLE HUD · SERVER CONTROLLED",
-    "StylePreset": "midnight-blue"
+    "Title": "服务器信息面板",
+    "Subtitle": "欢迎来到僵尸世界",
+    "Footer": "面板设计 - 我不当学长",
+    "StylePreset": "emerald",
+    "BackgroundOpacity": 0.62
   },
   "Rows": [
     {
@@ -37,14 +39,14 @@
       "LabelAlignment": "Left",
       "MaxCharacters": 4,
       "SegmentCount": 1,
-      "Alignment": "Right",
+      "Alignment": "Left",
       "ExtraGlyphs": "",
       "RefreshMode": "Poll",
       "UpdateIntervalMs": 250
     },
     {
       "Id": "player_name",
-      "Label": "玩家名称",
+      "Label": "玩家昵称",
       "Source": "player_name",
       "DataKind": "text",
       "Sample": "PlayerA",
@@ -52,7 +54,7 @@
       "LabelAlignment": "Left",
       "MaxCharacters": 14,
       "SegmentCount": 2,
-      "Alignment": "Right",
+      "Alignment": "Left",
       "ExtraGlyphs": "",
       "RefreshMode": "Once",
       "UpdateIntervalMs": 996
@@ -67,22 +69,22 @@
       "LabelAlignment": "Left",
       "MaxCharacters": 4,
       "SegmentCount": 1,
-      "Alignment": "Right",
+      "Alignment": "Left",
       "ExtraGlyphs": "",
       "RefreshMode": "Push",
       "UpdateIntervalMs": 1000
     },
     {
-      "Id": "custom_4",
-      "Label": "公告",
+      "Id": "map_level",
+      "Label": "关卡",
       "Source": "custom",
       "DataKind": "text",
-      "Sample": "示例",
+      "Sample": "1 / 8",
       "LabelFontSize": 24,
       "LabelAlignment": "Left",
       "MaxCharacters": 7,
       "SegmentCount": 1,
-      "Alignment": "Right",
+      "Alignment": "Left",
       "ExtraGlyphs": "",
       "RefreshMode": "Push",
       "UpdateIntervalMs": 1000

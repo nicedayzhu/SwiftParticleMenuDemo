@@ -9,7 +9,7 @@ namespace SwiftParticleMenuDemo;
 /// </summary>
 public sealed class ParticleGlyphAtlas
 {
-    private readonly Dictionary<Rune, int> sequencesByRune;
+        private readonly Dictionary<Rune, int> sequencesByRune;
 
     private ParticleGlyphAtlas(
         string resourceName,
@@ -24,6 +24,7 @@ public sealed class ParticleGlyphAtlas
         float textScale,
         float segmentAdvance,
         IReadOnlyList<ParticleTextRowDefinition> rows,
+        IReadOnlyList<ParticleTextStaticTextDefinition> staticTexts,
         Dictionary<Rune, int> sequencesByRune)
     {
         ResourceName = resourceName;
@@ -38,6 +39,7 @@ public sealed class ParticleGlyphAtlas
         TextScale = textScale;
         SegmentAdvance = segmentAdvance;
         Rows = rows;
+        StaticTexts = staticTexts;
         this.sequencesByRune = sequencesByRune;
     }
 
@@ -53,6 +55,7 @@ public sealed class ParticleGlyphAtlas
     public float TextScale { get; }
     public float SegmentAdvance { get; }
     public IReadOnlyList<ParticleTextRowDefinition> Rows { get; }
+    public IReadOnlyList<ParticleTextStaticTextDefinition> StaticTexts { get; }
     public int GlyphCount => sequencesByRune.Count;
 
     public static ParticleGlyphAtlas Load(string manifestPath)
@@ -188,10 +191,47 @@ public sealed class ParticleGlyphAtlas
                 row.X,
                 row.Y));
         }
-        if (rows.Count is < 1 or > 8)
+        if (rows.Count is < 1 or > 16)
         {
             throw new InvalidDataException(
-                $"Particle text manifest requires 1-8 rows; got {rows.Count}.");
+                $"Particle text manifest requires 1-16 rows; got {rows.Count}.");
+        }
+
+        var staticTexts = new List<ParticleTextStaticTextDefinition>();
+        foreach (var staticText in manifest.StaticTexts ?? [])
+        {
+            if (string.IsNullOrWhiteSpace(staticText.Text))
+            {
+                throw new InvalidDataException(
+                    "Particle text StaticText requires non-empty Text.");
+            }
+            if (!Enum.TryParse<ParticleTextAlignment>(
+                    staticText.Alignment,
+                    ignoreCase: true,
+                    out var textAlignment))
+            {
+                throw new InvalidDataException(
+                    $"Particle text StaticText has invalid alignment '{staticText.Alignment}'.");
+            }
+            if (staticText.MaxCharacters is < 1 or > 21 ||
+                staticText.SegmentCount != (int)Math.Ceiling(staticText.MaxCharacters / 7d))
+            {
+                throw new InvalidDataException(
+                    $"Particle text StaticText has invalid character/segment counts.");
+            }
+            if (!float.IsFinite(staticText.X) || !float.IsFinite(staticText.Y))
+            {
+                throw new InvalidDataException(
+                    "Particle text StaticText X/Y must be finite.");
+            }
+            staticTexts.Add(new ParticleTextStaticTextDefinition(
+                staticText.Text,
+                staticText.MaxCharacters,
+                staticText.SegmentCount,
+                textAlignment,
+                staticText.X,
+                staticText.Y,
+                staticText.EncodedSequences));
         }
 
         var sequencesByRune = new Dictionary<Rune, int>();
@@ -273,6 +313,7 @@ public sealed class ParticleGlyphAtlas
             manifest.TextScale,
             manifest.SegmentAdvance,
             rows,
+            staticTexts,
             sequencesByRune);
     }
 
@@ -355,6 +396,7 @@ public sealed class ParticleGlyphAtlas
         public float TextScale { get; init; }
         public float SegmentAdvance { get; init; }
         public ParticleTextRowManifestEntry[]? Rows { get; init; }
+        public ParticleTextStaticTextManifestEntry[]? StaticTexts { get; init; }
         public ParticleGlyphManifestEntry[]? Glyphs { get; init; }
     }
 
@@ -378,6 +420,17 @@ public sealed class ParticleGlyphAtlas
     {
         public int Sequence { get; init; }
         public string? Text { get; init; }
+    }
+
+    private sealed class ParticleTextStaticTextManifestEntry
+    {
+        public string Text { get; init; } = string.Empty;
+        public int MaxCharacters { get; init; }
+        public int SegmentCount { get; init; }
+        public string Alignment { get; init; } = "Left";
+        public float X { get; init; }
+        public float Y { get; init; }
+        public int[][]? EncodedSequences { get; init; }
     }
 }
 
@@ -408,6 +461,15 @@ public sealed record ParticleTextRowDefinition(
     long UpdateIntervalMs,
     float X,
     float Y);
+
+public sealed record ParticleTextStaticTextDefinition(
+    string Text,
+    int MaxCharacters,
+    int SegmentCount,
+    ParticleTextAlignment Alignment,
+    float X,
+    float Y,
+    int[][]? EncodedSequences);
 
 public sealed record ParticleTextEncoding(
     int[] Sequences,

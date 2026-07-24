@@ -291,13 +291,6 @@ public sealed partial class SwiftParticleMenuDemoPlugin
             session.Layout = particleTextRuntimeLayout.Copy();
             ApplyParticleTextPanelLayout(session);
         }
-        else if (particleTextDemoSessions.ContainsKey(player.Slot))
-        {
-            context.Reply(
-                "[ParticleText] The panel particle is no longer valid; " +
-                "close and reopen the panel to apply the new layout.");
-            return;
-        }
 
         ReplyParticleTextLayout(
             context,
@@ -435,8 +428,8 @@ public sealed partial class SwiftParticleMenuDemoPlugin
                 $"particles/swift_particle_menu/{atlas.ResourceName}_root.vpcf",
                 particle => ParticleTextControlPointCodec.SetPanelLayout(
                     particle,
-                    layout.X / ts,
-                    layout.Y / ts,
+                    layout.X,
+                    layout.Y,
                     layout.Scale));
             createdParticles.Add(panelParticle);
             var rowSessions = new List<ParticleTextRowSession>();
@@ -673,12 +666,10 @@ public sealed partial class SwiftParticleMenuDemoPlugin
         row.LastValueCheckAtMs = Environment.TickCount64;
         Logger.LogDebug(
             "PARTICLE_TEXT_ROW_SET slot={Slot} row={Row} text={Text} " +
-            "segmentRoots={SegmentRoots} " +
             "missing={Missing} truncated={Truncated}",
             session.Slot,
             row.Definition.Id,
             text,
-            row.ActiveEntityCount,
             encoding.MissingGlyphCount,
             encoding.TruncatedGlyphCount);
         return encoding;
@@ -746,15 +737,13 @@ public sealed partial class SwiftParticleMenuDemoPlugin
 
     private void ApplyParticleTextPanelLayout(ParticleTextPanelSession session)
     {
-        // Divide X/Y by TextScale so the panel shares the same text-space
-        // coordinate system as the glyph segments.  Without this division
-        // the panel moves at 1x speed while segments move at 1/TextScale
-        // (~13x) during ptext_layout repositioning, causing text drift.
+        // Chrome uses the same text-space CP33/CP34 contract as dynamic rows.
+        // It is a transparent text-only sprite, not a background panel.
         var ts = session.Atlas.TextScale;
         ParticleTextControlPointCodec.SetPanelLayout(
             session.PanelParticle,
-            session.Layout.X / ts,
-            session.Layout.Y / ts,
+            session.Layout.X,
+            session.Layout.Y,
             session.Layout.Scale);
         foreach (var row in session.Rows)
         {
@@ -768,16 +757,25 @@ public sealed partial class SwiftParticleMenuDemoPlugin
         ParticleTextLayout layout,
         int segmentIndex)
     {
-        var centeredSegment =
-            segmentIndex - ((row.SegmentCount - 1) * 0.5f);
+        // Align segments according to the row alignment so that multi-segment
+        // rows flush with single-segment rows that share the same row.X.
+        var centeredSegment = row.Alignment switch
+        {
+            // Left: seg 0 starts at row.X, subsequent segments advance right.
+            ParticleTextAlignment.Left => segmentIndex,
+            // Right: last seg ends at row.X, preceding segments shift left.
+            ParticleTextAlignment.Right =>
+                segmentIndex - (row.SegmentCount - 1),
+            // Center: existing symmetric spread around row.X.
+            _ => segmentIndex - ((row.SegmentCount - 1) * 0.5f)
+        };
         var logicalX =
             layout.X +
             row.X +
             (centeredSegment * atlas.SegmentAdvance);
         var logicalY = layout.Y + row.Y;
-        // X/Y are in text-space (divided by TextScale) so the panel, every
-        // segment, and the VPCF SlotXOffset all share one coordinate system.
-        // TextScale also governs the CP34.x size multiplier.
+        // The established text-space coordinates keep rows, segment origins,
+        // and generated slots aligned. CP34.x supplies the verified glyph size.
         return (
             logicalX / atlas.TextScale,
             logicalY / atlas.TextScale,
@@ -1065,7 +1063,7 @@ public sealed partial class SwiftParticleMenuDemoPlugin
         private CParticleSystem? panelParticle;
         public int Slot { get; } = slot;
         public CParticleSystem PanelParticle => panelParticle ??
-            throw new InvalidOperationException("Particle text panel has not been created.");
+            throw new InvalidOperationException("Particle text chrome has not been created.");
         public uint PanelEntityIndex { get; private set; }
         public IReadOnlyList<ParticleTextRowSession> Rows { get; } = rows;
         public ParticleGlyphAtlas Atlas { get; } = atlas;
@@ -1118,10 +1116,9 @@ public sealed partial class SwiftParticleMenuDemoPlugin
             if (panelParticle is null || !panelParticle.IsValidEntity)
             {
                 entityIndex = PanelEntityIndex;
-                role = panelParticle is null ? "panel-pending" : "panel";
+                role = panelParticle is null ? "chrome-pending" : "chrome";
                 return true;
             }
-
             foreach (var row in Rows)
             {
                 for (var segmentIndex = 0;

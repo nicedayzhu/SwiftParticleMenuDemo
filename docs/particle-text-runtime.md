@@ -1,5 +1,7 @@
 # Particle Text Runtime v2
 
+> The current runtime uses a transparent static-text sprite for the title, labels, and footer, plus CP-backed glyph segments only for live values. There is no opaque background panel. The static chrome and live rows share the same text-space CP33/CP34 layout contract, eliminating drift without spawning one glyph-bank entity per fixed CJK character.
+
 `!ptext` is a configurable, non-interactive Particle HUD independent from
 `!pmenu`, `!pspeed`, and custom Panorama XML/VSS/VJS.
 
@@ -124,11 +126,11 @@ One session contains:
 - 57 shared 64-sequence glyph VTEX banks for the current `full-common` preset.
 
 This is per-segment/per-bank batching, not one networked entity per glyph.
-The full panel is the only background surface: there is no segment backdrop and
-no cut-out in the panel texture. Cross-collection overlay ordering is controlled
-by `m_flDepthSortBias`: the panel root VPCF uses `+10` (backmost, drawn first),
-each bank root uses `-10` (frontmost, drawn last), guaranteeing glyphs appear
-above the panel. Changing a value updates retained bank-root
+The root is a transparent static-text surface, not a background: there is no
+segment backdrop or opaque fill. Cross-collection overlay ordering is controlled
+by `m_flDepthSortBias`: the static-text root uses `+10` (backmost, drawn first),
+each bank root uses `-10` (frontmost, drawn last), guaranteeing live glyphs appear
+above the static chrome. Changing a value updates retained bank-root
 control points; it does not create, stop, or replace a particle entity for each
 changed character.
 
@@ -210,8 +212,8 @@ outputs and should not be edited by hand.
 - Assign and replicate initial CPs before `Start`. Panel roots use the persistent
   lifetime value and bank roots use CP17.x=`1`; close, map change, disconnect,
   manifest reload, and invalid handles must share one cleanup path.
-- The full panel is the only background. Its `m_flDepthSortBias=+10` draws
-  before bank roots at `-10`; do not restore per-segment backdrops or cut-outs.
+- The transparent static-text root uses `m_flDepthSortBias=+10` and draws
+  before live bank roots at `-10`; do not restore opaque backgrounds or per-segment backdrops.
 
 After changing rows, a character pack, or supplemental glyphs, run:
 

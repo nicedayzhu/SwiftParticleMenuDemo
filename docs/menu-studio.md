@@ -34,7 +34,8 @@ Before generation, Studio applies that same expansion and blocks projects exceed
 
 ## Information panel
 
-Add, remove, and reorder developer-defined rows. Each row owns a baked label,
+Add, remove, and reorder developer-defined rows. Each row owns a label baked
+into the transparent static-text layer,
 stable ID, source, sample/fallback, data type, maximum length, alignment, glyph
 subset, label font size/alignment, and update interval. The default
 speed/name/level/SteamID rows are only
@@ -53,7 +54,7 @@ build/menu-authoring/ParticleTextBinding.generated.cs.txt
 
 The generated TODO covers only rows whose source is `custom`. Built-in speed,
 player-name, SteamID64, and literal providers are already wired. The central
-preview loads the generated whole-panel PNG rather than a CSS approximation.
+preview loads the generated transparent static-text layer rather than a CSS approximation.
 Studio calls `Sample` **Preview content** and calls `ExtraGlyphs`
 **Supplemental characters outside the pack**. Unlisted runtime characters
 render as `?`.
@@ -90,4 +91,6 @@ unbounded runtime font. Studio packs a glyph bank at 64 sequences; the
 3630-glyph full preset therefore emits 57 banks. Runtime creates only the used
 segment/bank roots; each renderer-less root owns seven direct glyph children, so
 normal updates change control points rather than creating a server entity for every
-glyph. The intact panel is the sole background, with no per-segment backdrop.
+glyph. Fixed title, labels, and footer use one transparent static-text sprite,
+so they do not fan out over glyph banks; there is no opaque panel background or
+per-segment backdrop.

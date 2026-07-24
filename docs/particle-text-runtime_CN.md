@@ -1,5 +1,7 @@
 # Particle Text Runtime v2：可配置信息面板
 
+> 当前实现采用“透明静态文字层 + 动态字形段”：标题、标签和页脚被合并为一张透明文字贴图，只有实时值使用 CP 驱动字形段；没有不透明背景面板。静态文字层和动态行共享同一套 text-space CP33/CP34 布局契约，既避免漂移，也不会让每个固定中文字符跨字库 bank 生成粒子实体。
+
 ## 设计目标
 
 `!ptext` 是独立于 `!pmenu`、`!pspeed` 和 Panorama XML/VSS/VJS 的非交互
@@ -100,7 +102,7 @@ pwsh -NoProfile -ExecutionPolicy Bypass -File .\tools\generate_particle_text_ass
 }
 ```
 
-`Panel.BackgroundOpacity` 取值为 `0` 到 `1`：它只影响面板底色和投影，标题、固定标签与运行时动态文字保持原有显示强度。使用 Designer 时，在“信息面板 → 自动样式 → 面板背景不透明度”中设置；点击“生成工程”后会一并写入此配置。
+当前透明静态文字层不生成底色或投影；`Panel.BackgroundOpacity` 仅为兼容旧项目保留，Designer 会固定导出为 `0`。标题、固定标签与页脚在同一透明贴图中，动态文字仍独立通过字形段更新。
 
 `FontSize` 是动态内容（例如 `250`、`PlayerA`）共用的 64×64 字形源图字号，不是游戏屏幕像素；`Rows[].LabelFontSize` 仅控制固定标签（例如“速度”）。两者使用同一个 `FontFamily`，但字号可独立配置。当前默认组合 `FontSize=39`、`TextScale=0.045` 经过校准，在游戏内视觉上约等于 `LabelFontSize=24`。由于动态内容共用一套粒子字库，`FontSize` 是全局设置；修改后需点击“生成工程”重新烘焙字形资源。
 
@@ -172,7 +174,7 @@ ptext_layout reload
 
 一个逻辑面板会话包含：
 
-- 1 个 `${ResourceName}_root.vpcf`：只绘制固定面板；
+- 1 个 `${ResourceName}_root.vpcf`：只绘制透明的固定文字层（标题、标签、页脚），不绘制背景；
 - 每个 7 字符逻辑文字段按实际使用的字库创建并复用稳定的
   `${ResourceName}_segment_bank_M.vpcf` 银行根；一个根对应一个“文字段 + bank”组合，
   根本身没有可见 renderer；
@@ -181,8 +183,8 @@ ptext_layout reload
 - 当前完整常用包共享 57 个、每个 64-sequence 的字形 VTEX bank。
 
 这是一种“每文字段 / 每 bank”的批处理结构，**不是每个字形创建一个网络实体**。
-完整面板是唯一背景面：不再有 segment backdrop，也不在面板纹理中挖空。文字在面板之上
-稳定渲染，由跨 collection 的 `m_flDepthSortBias` 排序保证——面板根 VPCF 使用 `+10`
+根粒子是透明固定文字层：不再有 segment backdrop 或不透明面板。动态文字在固定文字层之上
+稳定渲染，由跨 collection 的 `m_flDepthSortBias` 排序保证——固定文字根 VPCF 使用 `+10`
 （先绘制、在底层），银行根使用 `−10`（后绘制、在上层）。文字变化只更新保留银行根的
 控制点，不会因每个字符变化而创建、停止或替换粒子实体。
 
@@ -196,10 +198,10 @@ ptext_layout reload
 | 字形 6–7 | CP34.yz |
 | HUD X/Y | CP33.xy（文字段中心） |
 | HUD 缩放 | CP34.x |
-| CP17.x | 面板：持久生命周期；银行根：激活标记 `1` |
+| CP17.x | 透明固定文字根：持久生命周期；银行根：激活标记 `1` |
 | CP17.y | 共享 alpha/清理分量 |
 
-Particle Text 在 `Start` 前写入并复制服务端 CP。面板根直接使用持久生命周期；银行根和字形
+Particle Text 在 `Start` 前写入并复制服务端 CP。透明固定文字根直接使用持久生命周期；银行根和字形
 VPCF 会把 CP17.x = `1` 映射为持久生命周期，其他激活值会使根 decay。关闭时统一清理路径会
 先结束粒子，再删除服务端实体。
 
@@ -234,10 +236,10 @@ ResourceCompiler 会因无法装入透明边界而强制 alpha crop。当前 64�
 ## 生成结果
 
 - `particle_text_ui_manifest.json`：字形映射、面板布局和每行坐标；
-- `${ResourceName}_panel.png/.vtex`：固定面板；
+- `${ResourceName}_panel.png/.vtex`：透明固定文字层；
 - `${ResourceName}_glyphs_bank_1..57.vtex`：当前完整常用包的分片动态字形图集，
   每个 bank 64 个 sequence；
-- `${ResourceName}_root.vpcf`：完整固定面板根；
+- `${ResourceName}_root.vpcf`：透明固定文字根；
 - 57 个无可见 renderer 的 `${ResourceName}_segment_bank_M.vpcf` 银行根，及其 7 槽字形
   子粒子 VPCF；
 - `build/previews/particle_text_runtime.png`：包含全部行示例的最终生成预览。
@@ -265,8 +267,8 @@ ResourceCompiler 会因无法装入透明边界而强制 alpha crop。当前 64�
   后要清理其 root，不能按字符创建实体，也不能让跨 CJK bank 的历史输入无限累积实体。
 - 初始化 CP 必须在 `Start` 前设置并复制。面板 root 用持久生命周期值，bank root 用
   CP17.x=`1`；关闭、换图、断线、manifest 重载和无效句柄都必须走同一清理路径。
-- 完整面板是唯一背景。面板根以 `m_flDepthSortBias=+10` 先绘制，bank root 以 `-10`
-  后绘制；不要恢复逐段 backdrop 或文字挖空。
+- 透明固定文字根以 `m_flDepthSortBias=+10` 先绘制，bank root 以 `-10`
+  后绘制；不要恢复不透明背景或逐段 backdrop。
 
 修改行、字符包或补充字后，执行：
 

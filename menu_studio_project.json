@@ -12,89 +12,105 @@
     "hint": "MOUSE AIM   E SELECT   R / ESC CLOSE",
     "closeGlyph": "X",
     "theme": "carbon-gold",
+    "panelBackgroundOpacity": 1,
+    "positionPreset": "Center",
     "options": [
       {
         "id": "inventory",
         "title": "Inventory",
         "subtitle": "Browse player items",
-        "accent": ""
+        "accent": "",
+        "children": []
       },
       {
         "id": "loadout",
         "title": "Loadout",
         "subtitle": "Equip saved presets",
-        "accent": ""
+        "accent": "",
+        "children": []
       },
       {
         "id": "market",
         "title": "Market",
         "subtitle": "Open trade actions",
-        "accent": ""
+        "accent": "",
+        "children": []
       },
       {
         "id": "craft",
         "title": "Craft",
         "subtitle": "Combine materials",
-        "accent": ""
+        "accent": "",
+        "children": []
       },
       {
         "id": "settings",
         "title": "Settings",
         "subtitle": "Tune menu options",
-        "accent": ""
+        "accent": "",
+        "children": []
       },
       {
         "id": "help",
         "title": "Help",
         "subtitle": "View menu guidance",
-        "accent": ""
+        "accent": "",
+        "children": []
       },
       {
         "id": "profile",
         "title": "Profile",
         "subtitle": "View player profile",
-        "accent": ""
+        "accent": "",
+        "children": []
       },
       {
         "id": "collection",
         "title": "Collection",
         "subtitle": "Browse saved collection",
-        "accent": ""
+        "accent": "",
+        "children": []
       },
       {
         "id": "favorites",
         "title": "Favorites",
         "subtitle": "Open favorite items",
-        "accent": ""
+        "accent": "",
+        "children": []
       },
       {
         "id": "trade_offers",
         "title": "Trade Offers",
         "subtitle": "Review active offers",
-        "accent": ""
+        "accent": "",
+        "children": []
       },
       {
         "id": "history",
         "title": "History",
         "subtitle": "View recent activity",
-        "accent": ""
+        "accent": "",
+        "children": []
       },
       {
         "id": "about",
         "title": "About",
         "subtitle": "Plugin information",
-        "accent": ""
+        "accent": "",
+        "children": []
       }
     ]
   },
   "information": {
     "active": true,
     "command": "ptext",
-    "title": "PLAYER INFORMATION",
-    "subtitle": "LIVE PLAYER DATA",
-    "footer": "PARTICLE HUD · SERVER CONTROLLED",
-    "theme": "midnight-blue",
+    "title": "服务器信息面板",
+    "subtitle": "欢迎来到僵尸世界",
+    "footer": "面板设计 - 我不当学长",
+    "theme": "emerald",
+    "panelBackgroundOpacity": 0,
     "fontFamily": "Microsoft YaHei UI",
+    "valueFontSize": 39,
     "characterSetPreset": "full-common",
     "rows": [
       {
@@ -103,24 +119,24 @@
         "source": "player_speed",
         "dataKind": "integer",
         "sample": "250",
-      "labelFontSize": 24,
+        "labelFontSize": 24,
         "labelAlignment": "Left",
         "maxCharacters": 4,
-        "alignment": "Right",
+        "alignment": "Left",
         "extraGlyphs": "",
         "refreshMode": "Poll",
         "updateIntervalMs": 250
       },
       {
         "id": "player_name",
-        "label": "玩家名称",
+        "label": "玩家昵称",
         "source": "player_name",
         "dataKind": "text",
         "sample": "PlayerA",
-      "labelFontSize": 24,
+        "labelFontSize": 24,
         "labelAlignment": "Left",
         "maxCharacters": 14,
-        "alignment": "Right",
+        "alignment": "Left",
         "extraGlyphs": "",
         "refreshMode": "Once",
         "updateIntervalMs": 996
@@ -131,24 +147,24 @@
         "source": "custom",
         "dataKind": "integer",
         "sample": "45",
-      "labelFontSize": 24,
+        "labelFontSize": 24,
         "labelAlignment": "Left",
         "maxCharacters": 4,
-        "alignment": "Right",
+        "alignment": "Left",
         "extraGlyphs": "",
         "refreshMode": "Push",
         "updateIntervalMs": 1000
       },
       {
-        "id": "custom_4",
-        "label": "自定义信息 4",
+        "id": "map_level",
+        "label": "关卡",
         "source": "custom",
         "dataKind": "text",
-        "sample": "示例",
-      "labelFontSize": 24,
+        "sample": "1 / 8",
+        "labelFontSize": 24,
         "labelAlignment": "Left",
         "maxCharacters": 7,
-        "alignment": "Right",
+        "alignment": "Left",
         "extraGlyphs": "",
         "refreshMode": "Push",
         "updateIntervalMs": 1000

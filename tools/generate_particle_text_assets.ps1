@@ -245,6 +245,7 @@ function New-PanelBitmap {
         [object]$Geometry,
         [object]$Palette,
         [double]$BackgroundOpacity,
+        [switch]$TextOnly,
         [string]$Path
     )
 
@@ -296,18 +297,22 @@ function New-PanelBitmap {
             $width = $Geometry.PanelWidth
             $height = $Geometry.PanelHeight
             $right = $left + $width
-            $graphics.FillRectangle($shadowBrush, $left + 8, $top + 9, $width, $height)
-            $graphics.FillRectangle($panelBrush, $left, $top, $width, $height)
-            $graphics.FillRectangle($accentBrush, $left, $top, 6, $height)
+            if (!$TextOnly) {
+                $graphics.FillRectangle($shadowBrush, $left + 8, $top + 9, $width, $height)
+                $graphics.FillRectangle($panelBrush, $left, $top, $width, $height)
+                $graphics.FillRectangle($accentBrush, $left, $top, 6, $height)
+            }
             $graphics.DrawString($Title, $titleFont, $titleBrush, $left + 36, $top + 24)
             $graphics.DrawString($Subtitle, $subtitleFont, $mutedBrush, $left + 38, $top + 61)
             $headerDividerY = $top + $Geometry.HeaderHeight - 12
-            $graphics.DrawLine(
-                $dividerPen,
-                $left + 36,
-                $headerDividerY,
-                $right - 28,
-                $headerDividerY)
+            if (!$TextOnly) {
+                $graphics.DrawLine(
+                    $dividerPen,
+                    $left + 36,
+                    $headerDividerY,
+                    $right - 28,
+                    $headerDividerY)
+            }
 
             for ($rowIndex = 0; $rowIndex -lt $Rows.Count; $rowIndex++) {
                 $row = $Rows[$rowIndex]
@@ -346,7 +351,7 @@ function New-PanelBitmap {
                     $labelFormat.Dispose()
                     $rowLabelFont.Dispose()
                 }
-                if ($rowIndex -lt $Rows.Count - 1) {
+                if (!$TextOnly -and $rowIndex -lt $Rows.Count - 1) {
                     $dividerY = $top + $Geometry.HeaderHeight +
                         (($rowIndex + 1) * $Geometry.RowHeight)
                     $graphics.DrawLine(
@@ -359,7 +364,9 @@ function New-PanelBitmap {
             }
 
             $footerY = $top + $height - $Geometry.FooterHeight + 15
-            $graphics.FillEllipse($accentBrush, $left + 37, $footerY + 4, 7, 7)
+            if (!$TextOnly) {
+                $graphics.FillEllipse($accentBrush, $left + 37, $footerY + 4, 7, 7)
+            }
             $graphics.DrawString($Footer, $footerFont, $mutedBrush, $left + 52, $footerY)
         }
         finally {
@@ -548,8 +555,14 @@ function New-SegmentBankParticle {
             BANK_LOCAL_END = ($BankGlyphCount - 1).ToString("0.000000", $culture)
             BANK_VISIBILITY_START = ($BankGlobalStart - 0.25).ToString("0.000000", $culture)
             BANK_VISIBILITY_END = ($bankGlobalEnd + 0.25).ToString("0.000000", $culture)
-            SLOT_X_OUTPUT_MIN = ($SlotXOffset - 5.0).ToString("0.000000", $culture)
-            SLOT_X_OUTPUT_MAX = ($SlotXOffset + 5.0).ToString("0.000000", $culture)
+            # Keep slope = 1: the remap must evaluate to CP33.x + slotOffset.
+            # CP33 uses text-space (layout / TextScale), so the old [-5, 5]
+            # span saturated for normal row origins and made glyphs appear
+            # stationary while the unbounded panel root kept moving.
+            POSITION_MAP_INPUT_MIN = "-1000.000000"
+            POSITION_MAP_INPUT_MAX = "1000.000000"
+            SLOT_X_OUTPUT_MIN = ($SlotXOffset - 1000.0).ToString("0.000000", $culture)
+            SLOT_X_OUTPUT_MAX = ($SlotXOffset + 1000.0).ToString("0.000000", $culture)
         }
 
     if (([regex]::Matches($content, 'm_nOutputField = 9')).Count -ne 1 -or
@@ -872,7 +885,8 @@ if ($PreviewOnly) {
         -Rows @($rows) `
         -Geometry $geometry `
         -Palette $palette `
-        -BackgroundOpacity $panelBackgroundOpacity `
+        -BackgroundOpacity 0.0 `
+        -TextOnly `
         -Path $panelPath
     New-Preview `
         -PanelPath $panelPath `
@@ -990,6 +1004,7 @@ foreach ($corpusFile in $glyphCorpusFiles) {
 if ($glyphs.Count -gt $maximumSequences) {
     throw "Particle Text requires $($glyphs.Count) sequences, exceeding MaximumSequences=$maximumSequences. Use a smaller project-specific glyph subset."
 }
+
 if ($preservedSequenceCount -gt 0) {
     Write-Host "Particle Text sequence contract: preserved $preservedSequenceCount existing glyph sequence(s); appended $($glyphs.Count - $preservedSequenceCount)."
 }
@@ -1074,6 +1089,10 @@ New-Item -ItemType Directory -Force -Path $OutputDir, $ParticleDir | Out-Null
 $geometry = Get-PanelGeometry `
     -Rows @($rows) `
     -FrameSize $frameSize
+
+# Static chrome is one transparent text sprite, not a background panel. This
+# avoids spreading fixed CJK labels over dozens of glyph-bank entities while
+# live values remain independently updatable CP-backed glyph segments.
 $panelPath = Join-Path $OutputDir "${resourceName}_panel.png"
 New-PanelBitmap `
     -Title $panelTitle `
@@ -1083,7 +1102,8 @@ New-PanelBitmap `
     -Rows @($rows) `
     -Geometry $geometry `
     -Palette $palette `
-    -BackgroundOpacity $panelBackgroundOpacity `
+    -BackgroundOpacity 0.0 `
+    -TextOnly `
     -Path $panelPath
 New-TextureDefinition `
     -TextureName "${resourceName}_panel" `
@@ -1171,10 +1191,8 @@ for ($bankIndex = 0; $bankIndex -lt $sequenceBankCount; $bankIndex++) {
         -Path (Join-Path $OutputDir "${resourceName}_glyphs_bank_${bankNumber}.mks")
 
     for ($slotIndex = 0; $slotIndex -lt $slotCount; $slotIndex++) {
-        # Slot X offset is in raw layout units so segment positions match the
-        # panel coordinate space. TextScale only governs the SIZE multiplier
-        # (CP34.x), NOT the position, because the panel VPCF also uses raw
-        # CP33.xy without a TextScale division.
+        # Slot offsets are in text-space, matching the CP33 coordinates sent
+        # by the established panel and segment render paths.
         $slotXOffset = ($slotIndex - (($slotCount - 1) * 0.5)) *
             ($geometry.SegmentAdvance / $slotCount / $geometry.TextScale)
         New-SegmentBankParticle `
@@ -1202,7 +1220,6 @@ for ($bankNumber = 1; $bankNumber -le $sequenceBankCount; $bankNumber++) {
 New-PanelRootParticle `
     -ResourceName $resourceName `
     -Path (Join-Path $ParticleDir "${resourceName}_root.vpcf")
-
 $manifestGlyphs = @(
     for ($sequence = 0; $sequence -lt $glyphs.Count; $sequence++) {
         $value = Get-RuneValue -Glyph $glyphs[$sequence]
@@ -1215,6 +1232,121 @@ $manifestGlyphs = @(
         }
     }
 )
+
+# Pre-build a rune→sequence lookup so static texts can be pre-encoded.
+$glyphSequenceByRune = @{}
+for ($seq = 0; $seq -lt $glyphs.Count; $seq++) {
+    $glyphSequenceByRune[$glyphs[$seq]] = $seq
+}
+
+function Get-EncodedStaticTextSequences {
+    param(
+        [string[]]$Runes,
+        [string]$Alignment,
+        [int]$SegmentCount,
+        [int]$BlankSequence = 0,
+        [int]$FallbackSequence = 1
+    )
+    $allSegments = [System.Collections.Generic.List[int[]]]::new()
+    for ($seg = 0; $seg -lt $SegmentCount; $seg++) {
+        $startIdx = $seg * 7
+        $segRunes = [System.Collections.Generic.List[string]]::new()
+        for ($i = 0; $i -lt 7; $i++) {
+            $idx = $startIdx + $i
+            if ($idx -lt $Runes.Count) {
+                $segRunes.Add($Runes[$idx])
+            }
+        }
+        $seqs = @($BlankSequence) * 7
+        $glyphCount = $segRunes.Count
+        $start = switch ($Alignment) {
+            "Left" { 0 }
+            "Right" { 7 - $glyphCount }
+            default { [int][Math]::Floor((7 - $glyphCount) / 2.0) }
+        }
+        for ($i = 0; $i -lt $glyphCount; $i++) {
+            $seqs[$start + $i] = if ($glyphSequenceByRune.ContainsKey($segRunes[$i])) {
+                $glyphSequenceByRune[$segRunes[$i]]
+            } else {
+                $FallbackSequence
+            }
+        }
+        $allSegments.Add($seqs)
+    }
+    return ,$allSegments.ToArray()
+}
+
+# Build static text entries for pure glyph-segment rendering.
+# Each title / subtitle / label / footer becomes one or more 7-glyph
+# segments positioned at the same coordinates the legacy panel bitmap
+# would have used.
+$segmentPixelWidth = $geometry.SegmentAdvance * 512.0
+$labelSegmentCenterXPixel = $geometry.LabelLeft + ($segmentPixelWidth / 2.0)
+$panelCenterXPixel = $geometry.PanelLeft + ($geometry.PanelWidth / 2.0)
+
+function Add-ManifestStaticText {
+    param(
+        [string]$Text,
+        [string]$Alignment,
+        [double]$PixelX,
+        [double]$PixelY
+    )
+    $runes = @(ConvertTo-RuneStrings -Text $Text)
+    $maxChars = $runes.Count
+    if ($maxChars -eq 0) { return }
+    $segCount = [int][Math]::Ceiling($maxChars / 7.0)
+    $encoded = Get-EncodedStaticTextSequences `
+        -Runes $runes `
+        -Alignment $Alignment `
+        -SegmentCount $segCount
+    [ordered]@{
+        Text = $Text
+        Alignment = $Alignment
+        MaxCharacters = $maxChars
+        SegmentCount = $segCount
+        X = [double](($PixelX - 512.0) / 512.0)
+        Y = [double]((512.0 - $PixelY) / 512.0)
+        EncodedSequences = @($encoded | ForEach-Object { ,$_ })
+    }
+}
+
+$manifestStaticTexts = [System.Collections.Generic.List[object]]::new()
+
+# Title – centered at panel top
+$titleEntry = Add-ManifestStaticText `
+    -Text $panelTitle `
+    -Alignment "Center" `
+    -PixelX $panelCenterXPixel `
+    -PixelY ($geometry.PanelTop + 24)
+if ($titleEntry) { $manifestStaticTexts.Add($titleEntry) }
+
+# Subtitle – centered below title
+$subtitleEntry = Add-ManifestStaticText `
+    -Text $panelSubtitle `
+    -Alignment "Center" `
+    -PixelX $panelCenterXPixel `
+    -PixelY ($geometry.PanelTop + 61)
+if ($subtitleEntry) { $manifestStaticTexts.Add($subtitleEntry) }
+
+# Row labels – positioned at the label column, each at its row centre
+for ($rowIndex = 0; $rowIndex -lt $rows.Count; $rowIndex++) {
+    $row = $rows[$rowIndex]
+    $labelEntry = Add-ManifestStaticText `
+        -Text $row.Label `
+        -Alignment $row.LabelAlignment `
+        -PixelX $labelSegmentCenterXPixel `
+        -PixelY $geometry.RowCentersY[$rowIndex]
+    if ($labelEntry) { $manifestStaticTexts.Add($labelEntry) }
+}
+
+# Footer – centered at panel bottom
+$footerEntry = Add-ManifestStaticText `
+    -Text $panelFooter `
+    -Alignment "Center" `
+    -PixelX $panelCenterXPixel `
+    -PixelY ($geometry.PanelTop + $geometry.PanelHeight - $geometry.FooterHeight + 15)
+if ($footerEntry) { $manifestStaticTexts.Add($footerEntry) }
+
 $manifest = [ordered]@{
     Version = 2
     ResourceName = $resourceName
@@ -1252,6 +1384,7 @@ $manifest = [ordered]@{
             }
         }
     )
+    StaticTexts = @($manifestStaticTexts)
     Coverage = $coverageStatus
     Corpora = @($corpusStatus)
     Glyphs = $manifestGlyphs
@@ -1271,12 +1404,14 @@ New-Preview `
     -Path $PreviewPath
 
 Write-Host (
-    "Generated Particle Text UI '{0}': {1} glyph sequences in {2} banks, {3} developer rows, {4} logical stable segments, font {5} {6}px." -f
+    "Generated Particle Text UI '{0}': {1} glyph sequences in {2} banks, {3} live rows + {4} static labels, {5} logical stable segments, font {6} {7}px." -f
     $resourceName,
     $glyphs.Count,
     $sequenceBankCount,
     $rows.Count,
-    (($rows | Measure-Object -Property SegmentCount -Sum).Sum),
+    $manifestStaticTexts.Count,
+    (($rows | Measure-Object -Property SegmentCount -Sum).Sum +
+        ($manifestStaticTexts | ForEach-Object { $_.SegmentCount } | Measure-Object -Sum).Sum),
     $fontFamily,
     $fontSize)
 Write-Host "Particle Text manifest: $ManifestPath"

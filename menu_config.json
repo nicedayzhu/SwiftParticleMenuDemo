@@ -16,7 +16,8 @@
     "rowBackgroundColor": "#F1EEE7",
     "backgroundTextureOpacity": 0,
     "backgroundTextureTileSize": 576,
-    "backgroundTextureTint": "#D6D0C4"
+    "backgroundTextureTint": "#D6D0C4",
+    "panelBackgroundOpacity": 1
   },
   "pages": [
     {
@@ -40,7 +41,7 @@
           "subtitle": "Equip saved presets",
           "accent": "#E4AE39",
           "enabled": true,
-          "targetPage": 3
+          "targetPage": null
         },
         {
           "id": "market",
@@ -137,67 +138,6 @@
           "subtitle": "Plugin information",
           "accent": "#E4AE39",
           "enabled": true,
-          "targetPage": null
-        }
-      ]
-    },
-    {
-      "menuId": "loadout",
-      "previousPage": 1,
-      "nextPage": null,
-      "items": [
-        {
-          "id": "loadout.rifle",
-          "number": "1",
-          "title": "Rifle preset",
-          "subtitle": "Equip the rifle build",
-          "accent": "#E4AE39",
-          "enabled": true,
-          "targetPage": null
-        },
-        {
-          "id": "loadout.pistol",
-          "number": "2",
-          "title": "Pistol preset",
-          "subtitle": "Equip the pistol build",
-          "accent": "#E4AE39",
-          "enabled": true,
-          "targetPage": null
-        },
-        {
-          "id": "loadout.reset",
-          "number": "3",
-          "title": "Reset loadout",
-          "subtitle": "Restore defaults",
-          "accent": "#E4AE39",
-          "enabled": true,
-          "targetPage": null
-        },
-        {
-          "id": "__empty_page_3_item_4",
-          "number": "",
-          "title": "",
-          "subtitle": "",
-          "accent": "#E4AE39",
-          "enabled": false,
-          "targetPage": null
-        },
-        {
-          "id": "__empty_page_3_item_5",
-          "number": "",
-          "title": "",
-          "subtitle": "",
-          "accent": "#E4AE39",
-          "enabled": false,
-          "targetPage": null
-        },
-        {
-          "id": "__empty_page_3_item_6",
-          "number": "",
-          "title": "",
-          "subtitle": "",
-          "accent": "#E4AE39",
-          "enabled": false,
           "targetPage": null
         }
       ]

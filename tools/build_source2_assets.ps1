@@ -163,6 +163,43 @@ function Get-CompiledOutputPath {
     return Join-Path $outputRoot ($SourceFile.Name + "_c")
 }
 
+function Assert-ParticleTextAssetContract {
+    param(
+        [Parameter(Mandatory = $true)][string]$SourceParticleDir,
+        [Parameter(Mandatory = $true)][string]$ContentParticleDir,
+        [Parameter(Mandatory = $true)][string]$GameParticleDir
+    )
+
+    # Particle text has a three-part release contract: generator output,
+    # content source, and the game-loadable VPCF_C.  A stale member of this
+    # set changes the CP33/CP34 interpretation without changing the resource
+    # name, which is indistinguishable from a layout bug at runtime.
+    $particleTextSources = @(
+        Get-ChildItem -LiteralPath $SourceParticleDir -File -Filter "particle_text_runtime*.vpcf")
+    if ($particleTextSources.Count -eq 0) {
+        throw "Particle text generator produced no VPCF sources under $SourceParticleDir"
+    }
+
+    foreach ($sourceFile in $particleTextSources) {
+        $contentPath = Join-Path $ContentParticleDir $sourceFile.Name
+        if (!(Test-FileContentEqual -Source $sourceFile -Destination $contentPath)) {
+            throw "Particle text content source is stale or missing: $contentPath"
+        }
+
+        $compiledPath = Join-Path $GameParticleDir ($sourceFile.Name + "_c")
+        if (!(Test-Path -LiteralPath $compiledPath)) {
+            throw "Particle text compiled resource is missing: $compiledPath"
+        }
+
+        $compiledFile = Get-Item -LiteralPath $compiledPath
+        if ($compiledFile.LastWriteTimeUtc -lt $sourceFile.LastWriteTimeUtc) {
+            throw "Particle text compiled resource is older than its source: $compiledPath"
+        }
+    }
+
+    Write-Host "Particle text asset contract verified: $($particleTextSources.Count) VPCF source/compiled pairs."
+}
+
 if (!(Test-Path $resourceCompiler)) {
     throw "resourcecompiler.exe not found: $resourceCompiler"
 }
@@ -304,6 +341,11 @@ if ($needsCompiler) {
 else {
     Write-Host "Source 2 inputs are unchanged and all compiled outputs exist; skipping resourcecompiler."
 }
+
+Assert-ParticleTextAssetContract `
+    -SourceParticleDir $sourceParticleDir `
+    -ContentParticleDir $contentParticleDir `
+    -GameParticleDir $gameParticleDir
 
 Write-Host "Compiled Source 2 assets for addon '$AddonName'."
 Write-Host "Content source: $contentAddonRoot"

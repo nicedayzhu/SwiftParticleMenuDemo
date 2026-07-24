@@ -234,9 +234,12 @@ function renderProperties() {
         <select id="information-theme" data-bind="information.theme">
           ${themeOptions(information.theme)}
         </select>
-        <span class="field-hint">主题改变面板与固定标签色；动态数值保持中性白色并复用现有字库。</span>
+        <span class="field-hint">主题改变透明静态文字层的颜色；动态数值保持中性白色并复用现有字库。</span>
       </div>
-      ${opacitySlider("information.panelBackgroundOpacity", information.panelBackgroundOpacity, "0%=完全透明背景；标题、固定标签和动态文字保持不变。")}
+      <div class="field">
+        <label>静态文字层</label>
+        <span class="field-hint">标题、说明、固定标签和页脚会合并为一张透明文字贴图；不会生成背景面板。这样固定中文不会拆成大量字库粒子，保证稳定帧率。</span>
+      </div>
       <div class="field">
         <label for="information-character-set">动态文字字符包</label>
         <select id="information-character-set" data-bind="information.characterSetPreset">

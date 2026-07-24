@@ -6,7 +6,8 @@
   "FallbackSequence": 1,
   "SequenceBankSize": 64,
   "SequenceBankCount": 57,
-  "StylePreset": "midnight-blue",
+  "StylePreset": "emerald",
+  "BackgroundOpacity": 0.62,
   "CharacterSetPreset": "full-common",
   "X": 0.0,
   "Y": 0.0,
@@ -24,7 +25,7 @@
       "LabelAlignment": "Left",
       "MaxCharacters": 4,
       "SegmentCount": 1,
-      "Alignment": "Right",
+      "Alignment": "Left",
       "RefreshMode": "Poll",
       "UpdateIntervalMs": 250,
       "X": 0.265625,
@@ -32,7 +33,7 @@
     },
     {
       "Id": "player_name",
-      "Label": "玩家名称",
+      "Label": "玩家昵称",
       "Source": "player_name",
       "DataKind": "text",
       "Sample": "PlayerA",
@@ -40,7 +41,7 @@
       "LabelAlignment": "Left",
       "MaxCharacters": 14,
       "SegmentCount": 2,
-      "Alignment": "Right",
+      "Alignment": "Left",
       "RefreshMode": "Once",
       "UpdateIntervalMs": 996,
       "X": 0.265625,
@@ -56,27 +57,180 @@
       "LabelAlignment": "Left",
       "MaxCharacters": 4,
       "SegmentCount": 1,
-      "Alignment": "Right",
+      "Alignment": "Left",
       "RefreshMode": "Push",
       "UpdateIntervalMs": 1000,
       "X": 0.265625,
       "Y": -0.138671875
     },
     {
-      "Id": "custom_4",
-      "Label": "公告",
+      "Id": "map_level",
+      "Label": "关卡",
       "Source": "custom",
       "DataKind": "text",
-      "Sample": "示例",
+      "Sample": "1 / 8",
       "LabelFontSize": 24,
       "LabelAlignment": "Left",
       "MaxCharacters": 7,
       "SegmentCount": 1,
-      "Alignment": "Right",
+      "Alignment": "Left",
       "RefreshMode": "Push",
       "UpdateIntervalMs": 1000,
       "X": 0.265625,
       "Y": -0.283203125
+    }
+  ],
+  "StaticTexts": [
+    {
+      "Text": "服务器信息面板",
+      "Alignment": "Center",
+      "MaxCharacters": 7,
+      "SegmentCount": 1,
+      "X": 0.0,
+      "Y": 0.40234375,
+      "EncodedSequences": [
+        [
+          1618,
+          475,
+          734,
+          308,
+          1223,
+          3482,
+          1655
+        ]
+      ]
+    },
+    {
+      "Text": "欢迎来到僵尸世界",
+      "Alignment": "Center",
+      "MaxCharacters": 8,
+      "SegmentCount": 2,
+      "X": 0.0,
+      "Y": 0.330078125,
+      "EncodedSequences": [
+        [
+          1782,
+          3231,
+          1649,
+          447,
+          346,
+          1006,
+          144
+        ],
+        [
+          0,
+          0,
+          0,
+          2191,
+          0,
+          0,
+          0
+        ]
+      ]
+    },
+    {
+      "Text": "速度",
+      "Alignment": "Left",
+      "MaxCharacters": 2,
+      "SegmentCount": 1,
+      "X": -0.498046875,
+      "Y": 0.150390625,
+      "EncodedSequences": [
+        [
+          3263,
+          1118,
+          0,
+          0,
+          0,
+          0,
+          0
+        ]
+      ]
+    },
+    {
+      "Text": "玩家昵称",
+      "Alignment": "Left",
+      "MaxCharacters": 4,
+      "SegmentCount": 1,
+      "X": -0.498046875,
+      "Y": 0.005859375,
+      "EncodedSequences": [
+        [
+          2141,
+          968,
+          1580,
+          2386,
+          0,
+          0,
+          0
+        ]
+      ]
+    },
+    {
+      "Text": "等级",
+      "Alignment": "Left",
+      "MaxCharacters": 2,
+      "SegmentCount": 1,
+      "X": -0.498046875,
+      "Y": -0.138671875,
+      "EncodedSequences": [
+        [
+          2445,
+          2514,
+          0,
+          0,
+          0,
+          0,
+          0
+        ]
+      ]
+    },
+    {
+      "Text": "关卡",
+      "Alignment": "Left",
+      "MaxCharacters": 2,
+      "SegmentCount": 1,
+      "X": -0.498046875,
+      "Y": -0.283203125,
+      "EncodedSequences": [
+        [
+          372,
+          528,
+          0,
+          0,
+          0,
+          0,
+          0
+        ]
+      ]
+    },
+    {
+      "Text": "面板设计 - 我不当学长",
+      "Alignment": "Center",
+      "MaxCharacters": 12,
+      "SegmentCount": 2,
+      "X": 0.0,
+      "Y": -0.384765625,
+      "EncodedSequences": [
+        [
+          3482,
+          1655,
+          3021,
+          3003,
+          0,
+          12,
+          0
+        ],
+        [
+          0,
+          1292,
+          138,
+          1150,
+          935,
+          3391,
+          0
+        ]
+      ]
     }
   ],
   "Coverage": {

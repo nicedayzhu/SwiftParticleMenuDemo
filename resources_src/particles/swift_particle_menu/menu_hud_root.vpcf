@@ -191,27 +191,6 @@
 			m_ChildRef = resource:"particles/swift_particle_menu/menu_page_2_item_6.vpcf"
 		},
 		{
-			m_ChildRef = resource:"particles/swift_particle_menu/menu_page_3_status.vpcf"
-		},
-		{
-			m_ChildRef = resource:"particles/swift_particle_menu/menu_page_3_item_1.vpcf"
-		},
-		{
-			m_ChildRef = resource:"particles/swift_particle_menu/menu_page_3_item_2.vpcf"
-		},
-		{
-			m_ChildRef = resource:"particles/swift_particle_menu/menu_page_3_item_3.vpcf"
-		},
-		{
-			m_ChildRef = resource:"particles/swift_particle_menu/menu_page_3_item_4.vpcf"
-		},
-		{
-			m_ChildRef = resource:"particles/swift_particle_menu/menu_page_3_item_5.vpcf"
-		},
-		{
-			m_ChildRef = resource:"particles/swift_particle_menu/menu_page_3_item_6.vpcf"
-		},
-		{
 			m_ChildRef = resource:"particles/swift_particle_menu/menu_page_total.vpcf"
 		},
 		{

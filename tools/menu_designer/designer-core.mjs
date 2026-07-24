@@ -362,7 +362,10 @@ export function normalizeProject(rawProject) {
       subtitle: text(information.subtitle, "LIVE PLAYER DATA"),
       footer: text(information.footer, "PARTICLE HUD · SERVER CONTROLLED"),
       theme: normalizeTheme(information.theme ?? "midnight-blue"),
-      panelBackgroundOpacity: boundedNumber(information.panelBackgroundOpacity, 1, 0, 1),
+      // Information panels use transparent static chrome. Keep the legacy
+      // field in the project model for backward-compatible imports, but never
+      // expose a background surface in generated Particle Text assets.
+      panelBackgroundOpacity: 0,
       fontFamily: text(information.fontFamily, "Microsoft YaHei UI").trim() || "Microsoft YaHei UI",
       valueFontSize: boundedNumber(information.valueFontSize, 39, 14, 64),
       characterSetPreset: normalizeCharacterSetPreset(
@@ -555,7 +558,7 @@ export function toParticleTextDefinition(rawProject) {
       Subtitle: project.information.subtitle,
       Footer: project.information.footer,
       StylePreset: project.information.theme,
-      BackgroundOpacity: project.information.panelBackgroundOpacity
+      BackgroundOpacity: 0
     },
     Rows: project.information.rows.map((row) => ({
       Id: row.id,
