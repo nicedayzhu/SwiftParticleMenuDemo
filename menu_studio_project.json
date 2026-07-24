@@ -106,7 +106,7 @@
     "command": "ptext",
     "title": "ServerInfoPanel",
     "subtitle": "Welcome",
-    "footer": "Designed by nicedayzhu",
+    "footer": "Made By Nicedaychu",
     "theme": "carbon-gold",
     "panelBackgroundOpacity": 0,
     "backdropOpacity": 0.68,
@@ -116,6 +116,7 @@
     "layoutScale": 0.45,
     "fontFamily": "Microsoft YaHei UI",
     "valueFontSize": 39,
+    "glyphSpacingFactor": 1.0,
     "characterSetPreset": "full-common",
     "rows": [
       {

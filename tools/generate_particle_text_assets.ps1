@@ -231,7 +231,7 @@ function Get-PanelGeometry {
         ValueCenterX = $valueCenterX
         RowCentersY = $rowCenters
         TextScale = $packedGlyphTextScale
-        SegmentAdvance = 238.0 / 512.0
+        SegmentAdvance = (238.0 * $glyphSpacingFactor) / 512.0
     }
 }
 
@@ -813,6 +813,13 @@ if ($resourceName -notmatch '^[a-z0-9_]+$') {
 $fontFamily = [string](Get-JsonValue $definition "FontFamily" "Microsoft YaHei UI")
 $frameSize = [int](Get-JsonValue $definition "FrameSize" 64)
 $fontSize = [double](Get-JsonValue $definition "FontSize" 39)
+# GlyphSpacingFactor scales the inter-glyph advance.  1.0 (238 px) is
+# calibrated for full-width CJK; 0.70–0.75 tightens the gap for
+# narrow ASCII / digits without making CJK illegible.
+$glyphSpacingFactor = [double](Get-JsonValue $definition "GlyphSpacingFactor" 1.0)
+if ($glyphSpacingFactor -lt 0.3 -or $glyphSpacingFactor -gt 2.5) {
+    throw "Particle Text GlyphSpacingFactor must be between 0.3 and 2.5."
+}
 $maximumSequences = [int](Get-JsonValue $definition "MaximumSequences" 64)
 $slotCount = [int](Get-JsonValue $definition "SlotCount" 7)
 $characterSetPreset = [string](

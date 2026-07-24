@@ -241,39 +241,39 @@
       ]
     },
     {
-      "Text": "Designed by nicedayzhu",
+      "Text": "Made By Nicedaychu",
       "Alignment": "Center",
-      "MaxCharacters": 21,
+      "MaxCharacters": 18,
       "SegmentCount": 3,
       "X": 0.0,
       "Y": -0.306640625,
       "EncodedSequences": [
         [
+          55,
+          19,
           48,
           25,
-          60,
-          52,
-          50,
-          56,
-          25
-        ],
-        [
-          48,
           0,
           46,
-          44,
-          0,
-          56,
-          52
+          44
         ],
         [
+          0,
+          56,
+          52,
           47,
           25,
           48,
-          19,
+          19
+        ],
+        [
+          0,
           44,
-          66,
-          51
+          47,
+          51,
+          62,
+          0,
+          0
         ]
       ]
     }
