@@ -266,19 +266,22 @@ function renderProperties() {
       <div class="field-row">
         <div class="field">
           <label for="field-information.layoutX">X</label>
-          <input id="field-information.layoutX" type="number" step="0.01" min="-0.5" max="0.5"
+          <input id="field-information.layoutX" type="range" min="-0.5" max="0.5" step="0.01"
                  value="${information.layoutX ?? 0}" data-bind="information.layoutX">
+          <output style="font-size:11px;color:var(--muted)">${(information.layoutX ?? 0).toFixed(2)}</output>
         </div>
         <div class="field">
           <label for="field-information.layoutY">Y</label>
-          <input id="field-information.layoutY" type="number" step="0.01" min="-0.5" max="0.5"
+          <input id="field-information.layoutY" type="range" min="-0.5" max="0.5" step="0.01"
                  value="${information.layoutY ?? 0}" data-bind="information.layoutY">
+          <output style="font-size:11px;color:var(--muted)">${(information.layoutY ?? 0).toFixed(2)}</output>
         </div>
       </div>
       <div class="field">
         <label for="field-information.layoutScale">缩放</label>
-        <input id="field-information.layoutScale" type="number" step="0.01" min="0.05" max="2"
+        <input id="field-information.layoutScale" type="range" min="0.05" max="2" step="0.01"
                value="${information.layoutScale ?? 0.45}" data-bind="information.layoutScale">
+        <output style="font-size:11px;color:var(--muted)">${(information.layoutScale ?? 0.45).toFixed(2)}</output>
       </div>
     </section>
     <section class="field-group">
@@ -1252,6 +1255,11 @@ document.addEventListener("input", (event) => {
       // Auto-derive label font size to maintain visual parity with glyphs.
       const labelSize = Math.round(value / 1.625);
       project.information.rows.forEach((row) => { row.labelFontSize = labelSize; });
+    }
+    // Update sibling <output> for layout sliders.
+    if (target.type === "range") {
+      const output = target.parentElement?.querySelector("output");
+      if (output) { output.textContent = Number(value).toFixed(2); }
     }
     generatedResourcesChanged =
       target.dataset.bind.startsWith("interactive.") ||
