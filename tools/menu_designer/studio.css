@@ -537,12 +537,16 @@ input[type="range"] {
 
 .studio-information-output {
   position: absolute;
-  inset: 0;
-  width: 100%;
-  height: 100%;
+  max-width: 45%;
+  max-height: 45%;
   object-fit: contain;
   pointer-events: none;
   user-select: none;
+  transition: left 0.15s ease-out, top 0.15s ease-out, transform 0.15s ease-out;
+}
+.studio-information-output-meta {
+  font-size: 11px;
+  color: var(--muted);
 }
 
 .studio-menu-layer,
@@ -1420,7 +1424,9 @@ textarea:focus {
 
 .studio-information-frame {
   position: absolute;
-  inset: 0;
-  transform-origin: center center;
-  transition: transform 0.15s ease-out;
+  width: 300%;
+  height: 300%;
+  left: -100%;
+  top: -100%;
+  pointer-events: none;
 }

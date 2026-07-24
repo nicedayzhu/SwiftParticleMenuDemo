@@ -669,15 +669,18 @@ function renderExactInformationPreview() {
   const layoutY = project.information.layoutY ?? 0;
   const layoutScale = project.information.layoutScale ?? 0.45;
   const cssScale = layoutScale / 0.45;
-  // Overlay sprites use NDC [-1,1] coordinates. 1 NDC unit = 50% of CSS viewport.
-  const tx = (layoutX * 50).toFixed(1);
-  const ty = (-layoutY * 50).toFixed(1);
+  // Use a 3× oversized frame so the panel can translate ±50% without clipping.
+  // NDC [-1,1] → CSS left/top offset: 50% + layout*50%.
+  const frameLeft = 50 + layoutX * 50;
+  const frameTop = 50 - layoutY * 50;
   elements.preview.innerHTML = `
     <div class="studio-exact-preview">
-      <div class="studio-information-frame" style="transform: translate(${tx}%, ${ty}%) scale(${cssScale})">
+      <div class="studio-information-frame">
         <img class="studio-information-output"
              alt="最终生成器输出的信息面板"
-             src="${exactInformationPreviewUrl}?v=${exactPreviewAssetVersion}">
+             src="${exactInformationPreviewUrl}?v=${exactPreviewAssetVersion}"
+             style="left:${frameLeft}%;top:${frameTop}%;
+                    transform:translate(-50%,-50%) scale(${cssScale})">
       </div>
       ${exactPreviewSyncing || exactPreviewDirty
         ? `<div class="preview-sync-state">${exactPreviewSyncing
@@ -695,7 +698,6 @@ function renderPreview() {
   elements.informationTab.classList.toggle("is-active", activeTab === elements.informationTab);
 
   if (project.activeView === "interactive") {
-    elements.preview.parentElement.style.overflow = "hidden";
     const menu = project.interactive;
     const pageCount = interactivePageCount();
     renderExactInteractivePreview();
@@ -709,7 +711,6 @@ function renderPreview() {
           ? "内容已变化，真实图层正在排队刷新；当前显示的是上一批已生成资源。"
           : previewTargetDescription();
   } else {
-    elements.preview.parentElement.style.overflow = "visible";
     const information = project.information;
     const segmentCount = information.rows.reduce(
       (total, row) => total + Math.ceil(row.maxCharacters / 7),

@@ -111,7 +111,7 @@
     "panelBackgroundOpacity": 0,
     "backdropOpacity": 0.78,
     "positionPreset": "LeftCenter",
-    "layoutX": -0.22,
+    "layoutX": -0.75,
     "layoutY": 0,
     "layoutScale": 0.45,
     "fontFamily": "Microsoft YaHei UI",
