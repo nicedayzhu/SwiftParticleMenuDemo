@@ -669,10 +669,10 @@ function renderExactInformationPreview() {
   const layoutY = project.information.layoutY ?? 0;
   const layoutScale = project.information.layoutScale ?? 0.45;
   const cssScale = layoutScale / 0.45;
-  // Overlay CenterOffset range = [-5,5] (matching dynamic text demo REMAP).
-  // 10 units = full screen → 1 unit = 10% CSS.
-  const frameLeft = 50 + layoutX * 10;
-  const frameTop = 50 - layoutY * 10;
+  // m_flMaxSize=1.0 defines the visible range: 1 CenterOffset unit = 1 screen.
+  // CSS: 1 unit = 100% container. Panel edge formula: ±(0.5 - m_flMinSize/2).
+  const frameLeft = 50 + layoutX * 100;
+  const frameTop = 50 - layoutY * 100;
   elements.preview.innerHTML = `
     <div class="studio-exact-preview">
       <div class="studio-information-frame">
