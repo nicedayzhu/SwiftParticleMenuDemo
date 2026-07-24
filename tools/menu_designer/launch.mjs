@@ -14,16 +14,22 @@ async function isStudioRunning() {
       signal: AbortSignal.timeout(800)
     });
     const health = await response.json();
-    return health.ok === true &&
-      health.app === "swift-particle-menu-studio";
+    if (health.ok === true &&
+        health.app === "swift-particle-menu-studio") {
+      return { running: true, pid: health.pid ?? null };
+    }
+    return { running: false, pid: null };
   } catch {
-    return false;
+    return { running: false, pid: null };
   }
 }
 
 // Shut down any previously running instance so that Node.js ESM
 // module cache is cleared and the latest designer-core.mjs is used.
-if (await isStudioRunning()) {
+const current = await isStudioRunning();
+if (current.running) {
+  // Try graceful shutdown first.
+  let stopped = false;
   try {
     await fetch(`${url}/api/shutdown`, {
       method: "POST",
@@ -31,16 +37,33 @@ if (await isStudioRunning()) {
     });
     for (let attempt = 0; attempt < 20; attempt += 1) {
       await new Promise((resolve) => setTimeout(resolve, 150));
-      if (!(await isStudioRunning())) {
+      if (!(await isStudioRunning()).running) {
+        stopped = true;
         break;
       }
     }
   } catch {
-    // Ignore shutdown errors; the process may already be gone.
+    // Graceful shutdown not available on old server versions.
+  }
+
+  // Force-kill if graceful shutdown didn't work.
+  if (!stopped && current.pid != null) {
+    try {
+      process.kill(current.pid, "SIGTERM");
+      for (let attempt = 0; attempt < 10; attempt += 1) {
+        await new Promise((resolve) => setTimeout(resolve, 200));
+        if (!(await isStudioRunning()).running) {
+          stopped = true;
+          break;
+        }
+      }
+    } catch {
+      // Process already gone.
+    }
   }
 }
 
-if (!(await isStudioRunning())) {
+if (!(await isStudioRunning()).running) {
   const server = spawn(
     process.execPath,
     [path.join(directory, "server.mjs"), "--port", String(port)],
@@ -56,7 +79,7 @@ if (!(await isStudioRunning())) {
   let started = false;
   for (let attempt = 0; attempt < 40; attempt += 1) {
     await new Promise((resolve) => setTimeout(resolve, 125));
-    if (await isStudioRunning()) {
+    if ((await isStudioRunning()).running) {
       started = true;
       break;
     }

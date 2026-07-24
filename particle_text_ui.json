@@ -5,7 +5,7 @@
   "FrameSize": 64,
   "FontSize": 39,
   "GlyphRenderProfile": "neutral-text-v1",
-  "Glyphs": "0123456789-PlayerA /",
+  "Glyphs": "0123456789-nicedayhu /",
   "GlyphCorpusFiles": [
     "tools/charset/symbols.txt",
     "tools/charset/3500.txt"
@@ -50,7 +50,7 @@
       "Label": "PlayerName",
       "Source": "player_name",
       "DataKind": "text",
-      "Sample": "PlayerA",
+      "Sample": "nicedaychu",
       "LabelFontSize": 24,
       "LabelAlignment": "Left",
       "MaxCharacters": 14,

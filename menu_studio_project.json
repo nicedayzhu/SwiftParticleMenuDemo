@@ -137,7 +137,7 @@
         "label": "PlayerName",
         "source": "player_name",
         "dataKind": "text",
-        "sample": "PlayerA",
+        "sample": "nicedaychu",
         "labelFontSize": 24,
         "labelAlignment": "Left",
         "maxCharacters": 14,

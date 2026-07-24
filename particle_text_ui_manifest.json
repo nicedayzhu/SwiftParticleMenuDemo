@@ -36,7 +36,7 @@
       "Label": "PlayerName",
       "Source": "player_name",
       "DataKind": "text",
-      "Sample": "PlayerA",
+      "Sample": "nicedaychu",
       "LabelFontSize": 24,
       "LabelAlignment": "Left",
       "MaxCharacters": 14,
@@ -301,12 +301,12 @@
   },
   "Corpora": [
     {
-      "File": "../All-Chinese-Character-Set/source/symbols.txt",
+      "File": "tools/charset/symbols.txt",
       "Sha256": "F767EC8B0F00F6E6D13175FE07D6215B1811397F0DE739E8EA1515F8EB97E3F8",
       "AddedGlyphs": 0
     },
     {
-      "File": "../All-Chinese-Character-Set/source/3500.txt",
+      "File": "tools/charset/3500.txt",
       "Sha256": "4A5238CC8F5DA0DC889F56BA299C135A1590F67C0425B0000F17A7FB0C966150",
       "AddedGlyphs": 0
     }

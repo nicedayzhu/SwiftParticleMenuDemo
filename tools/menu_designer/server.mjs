@@ -405,7 +405,7 @@ const server = createServer(async (request, response) => {
   const url = new URL(request.url ?? "/", `http://127.0.0.1:${port}`);
   try {
     if (request.method === "GET" && url.pathname === "/api/health") {
-      json(response, 200, { ok: true, app: "swift-particle-menu-studio" });
+      json(response, 200, { ok: true, app: "swift-particle-menu-studio", pid: process.pid });
       return;
     }
 
