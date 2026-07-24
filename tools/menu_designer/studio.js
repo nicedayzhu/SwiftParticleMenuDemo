@@ -668,20 +668,22 @@ function renderExactInformationPreview() {
   const layoutX = project.information.layoutX ?? 0;
   const layoutY = project.information.layoutY ?? 0;
   const layoutScale = project.information.layoutScale ?? 0.45;
-  // Container-relative preview: 2x scale for readability.
-  // Fullscreen button provides game-accurate 1x scale.
-  const imgPct = 45 * layoutScale / 0.45; // 0.45/2 = 22.5% of Y-range
-  const leftPct = 50 + layoutX * 25;
-  const topPct = 50 - layoutY * 50;
+  // Constrain within preview safe area (.preview-safe-area, inset:9%).
+  // SafeLeft=9, SafeCenter=50. leftPct/topPct are top-left of panel.
+  // X=-2→safe-left: 9 = 50 - 2*fx - 22.5 → fx=9.25
+  // Y=1→safe-top:   9 = 50 - 1*fy - 22.5 → fy=18.5
+  const imgPct = 45 * layoutScale / 0.45;
+  const half = imgPct / 2;
+  const leftPct = 50 + layoutX * 9.25 - half;
+  const topPct = 50 - layoutY * 18.5 - half;
   const srcUrl = `${exactInformationPreviewUrl}?v=${exactPreviewAssetVersion}`;
   elements.preview.innerHTML = `
     <div class="studio-exact-preview" style="overflow:visible">
       <img class="studio-information-output"
            alt="最终生成器输出的信息面板"
            src="${srcUrl}"
-           style="width:${imgPct}%;height:${imgPct}%;
-                  left:${leftPct}%;top:${topPct}%;
-                  transform:translate(-50%,-50%)">
+            style="width:${imgPct}%;height:${imgPct}%;
+                   left:${leftPct}%;top:${topPct}%">
       <button class="info-fullscreen-btn" type="button"
               data-action="toggle-info-fullscreen"
               title="全屏预览 (Esc 关闭)"
