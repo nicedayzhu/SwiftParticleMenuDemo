@@ -696,9 +696,6 @@ function renderExactInformationPreview() {
     </div>`;
   // Ensure fullscreen overlay uses current layout.
   updateInfoFullscreenOverlay(layoutX, layoutY, layoutScale, srcUrl);
-  // Hide fullscreen if switching away from information tab.
-  const fsOverlay = document.getElementById("info-fullscreen-overlay");
-  if (fsOverlay) fsOverlay.hidden = false;
 }
 
 function renderPreview() {
