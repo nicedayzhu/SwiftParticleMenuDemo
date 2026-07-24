@@ -266,13 +266,13 @@ function renderProperties() {
       <div class="field-row">
         <div class="field">
           <label for="field-information.layoutX">X</label>
-          <input id="field-information.layoutX" type="range" min="-2" max="2" step="0.01"
+          <input id="field-information.layoutX" type="range" min="-5" max="5" step="0.01"
                  value="${information.layoutX ?? 0}" data-bind="information.layoutX">
           <output style="font-size:11px;color:var(--muted)">${(information.layoutX ?? 0).toFixed(2)}</output>
         </div>
         <div class="field">
           <label for="field-information.layoutY">Y</label>
-          <input id="field-information.layoutY" type="range" min="-2" max="2" step="0.01"
+          <input id="field-information.layoutY" type="range" min="-5" max="5" step="0.01"
                  value="${information.layoutY ?? 0}" data-bind="information.layoutY">
           <output style="font-size:11px;color:var(--muted)">${(information.layoutY ?? 0).toFixed(2)}</output>
         </div>
@@ -669,10 +669,10 @@ function renderExactInformationPreview() {
   const layoutY = project.information.layoutY ?? 0;
   const layoutScale = project.information.layoutScale ?? 0.45;
   const cssScale = layoutScale / 0.45;
-  // Use a 3× oversized frame so the panel can translate ±50% without clipping.
-  // NDC [-1,1] → CSS left/top offset: 50% + layout*50%.
-  const frameLeft = 50 + layoutX * 50;
-  const frameTop = 50 - layoutY * 50;
+  // Overlay CenterOffset range = [-5,5] (matching dynamic text demo REMAP).
+  // 10 units = full screen → 1 unit = 10% CSS.
+  const frameLeft = 50 + layoutX * 10;
+  const frameTop = 50 - layoutY * 10;
   elements.preview.innerHTML = `
     <div class="studio-exact-preview">
       <div class="studio-information-frame">
