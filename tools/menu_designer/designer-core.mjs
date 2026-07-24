@@ -57,6 +57,17 @@ export const informationRefreshModes = Object.freeze([
   "Push"
 ]);
 
+export const informationPositionPresets = Object.freeze({
+  "Center": Object.freeze({ label: "居中", x: 0, y: 0, scale: 0.45 }),
+  "TopLeft": Object.freeze({ label: "左上", x: -0.22, y: 0.22, scale: 0.45 }),
+  "TopRight": Object.freeze({ label: "右上", x: 0.22, y: 0.22, scale: 0.45 }),
+  "BottomLeft": Object.freeze({ label: "左下", x: -0.22, y: -0.22, scale: 0.45 }),
+  "BottomRight": Object.freeze({ label: "右下", x: 0.22, y: -0.22, scale: 0.45 }),
+  "LeftCenter": Object.freeze({ label: "左中", x: -0.22, y: 0, scale: 0.45 }),
+  "RightCenter": Object.freeze({ label: "右中", x: 0.22, y: 0, scale: 0.45 }),
+  "Custom": Object.freeze({ label: "自定义", x: 0, y: 0, scale: 0.45 })
+});
+
 export const characterSetPresets = Object.freeze({
   "full-common": Object.freeze({
     label: "完整中英文常用字符包",
@@ -333,7 +344,7 @@ export function normalizeProject(rawProject) {
   const interactive = project.interactive ?? {};
   const information = project.information ?? {};
 
-  return {
+  const result = {
     $schema: "./menu_studio_project.schema.json",
     version: 1,
     projectName: text(project.projectName, "Swift Particle UI").trim() || "Swift Particle UI",
@@ -367,6 +378,11 @@ export function normalizeProject(rawProject) {
       // expose a background surface in generated Particle Text assets.
       panelBackgroundOpacity: 0,
       backdropOpacity: boundedNumber(information.backdropOpacity, 0.55, 0, 1),
+      positionPreset: Object.hasOwn(informationPositionPresets, information.positionPreset)
+        ? information.positionPreset : "Center",
+      layoutX: boundedNumber(information.layoutX, 0, -0.5, 0.5),
+      layoutY: boundedNumber(information.layoutY, 0, -0.5, 0.5),
+      layoutScale: boundedNumber(information.layoutScale, 0.45, 0.05, 2),
       fontFamily: text(information.fontFamily, "Microsoft YaHei UI").trim() || "Microsoft YaHei UI",
       valueFontSize: boundedNumber(information.valueFontSize, 39, 14, 64),
       characterSetPreset: normalizeCharacterSetPreset(
@@ -379,6 +395,13 @@ export function normalizeProject(rawProject) {
       )
     }
   };
+
+  // Auto-derive label font size from unified value font size.
+  // Glyphs render at FontSize in a 64x64 frame and are scaled by
+  // TextScale (~0.045), so a 1.625x multiplier keeps visual parity.
+  const labelSize = Math.round(result.information.valueFontSize / 1.625);
+  result.information.rows.forEach((row) => { row.labelFontSize = labelSize; });
+  return result;
 }
 
 export function collectInformationGlyphs(information) {
@@ -550,9 +573,9 @@ export function toParticleTextDefinition(rawProject) {
     SlotCount: 7,
     CoverageFile: project.information.coverageFile,
     Layout: {
-      X: 0,
-      Y: 0,
-      Scale: 0.45
+      X: project.information.layoutX,
+      Y: project.information.layoutY,
+      Scale: project.information.layoutScale
     },
     Panel: {
       Title: project.information.title,

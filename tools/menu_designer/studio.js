@@ -1,4 +1,4 @@
-import { characterSetPresets, countMenuPages } from "./designer-core.mjs";
+import { characterSetPresets, countMenuPages, informationPositionPresets } from "./designer-core.mjs";
 
 const themes = {
   "carbon-gold": {
@@ -222,46 +222,73 @@ function renderProperties() {
   const information = project.information;
   elements.properties.innerHTML = `
     <section class="field-group">
-      <p class="field-group-title">固定面板</p>
+      <p class="field-group-title">面板内容</p>
       ${field("面板标题", "information.title", information.title)}
       ${field("说明文字", "information.subtitle", information.subtitle)}
       ${field("底部说明", "information.footer", information.footer)}
     </section>
     <section class="field-group">
-      <p class="field-group-title">自动样式</p>
+      <p class="field-group-title">样式</p>
       <div class="field">
         <label for="information-theme">视觉主题</label>
         <select id="information-theme" data-bind="information.theme">
           ${themeOptions(information.theme)}
         </select>
-        <span class="field-hint">主题改变透明静态文字层的颜色；动态数值保持中性白色并复用现有字库。</span>
-      </div>
-      <div class="field">
-        <label>静态文字层</label>
-        <span class="field-hint">标题、说明、固定标签和页脚会合并为一张透明文字贴图；不会生成背景面板。这样固定中文不会拆成大量字库粒子，保证稳定帧率。</span>
       </div>
       <div class="field opacity-field">
         <div class="field-label-row">
-          <label for="field-information.backdropOpacity">光晕衬底不透明度</label>
+          <label for="field-information.backdropOpacity">光晕衬底</label>
           <output data-opacity-output="information.backdropOpacity">${Math.round((information.backdropOpacity ?? 0.55) * 100)}%</output>
         </div>
         <input id="field-information.backdropOpacity" type="range" min="0" max="1" step="0.01"
                value="${information.backdropOpacity ?? 0.55}" data-bind="information.backdropOpacity">
-        <span class="field-hint">暗色光晕衬底，提高明亮地图上的文字可见性。0%=关闭，100%=最深。</span>
+      </div>
+      <div class="field opacity-field">
+        <div class="field-label-row">
+          <label for="field-information.valueFontSize">统一字号</label>
+          <output data-value-font-output>${Math.round(information.valueFontSize)} px</output>
+        </div>
+        <input id="field-information.valueFontSize" type="range" min="14" max="64" step="1"
+               value="${information.valueFontSize}" data-bind="information.valueFontSize">
+        <span class="field-hint">同时控制标签和动态字形</span>
+      </div>
+      ${field("中文字体", "information.fontFamily", information.fontFamily)}
+    </section>
+    <section class="field-group">
+      <p class="field-group-title">位置</p>
+      <div class="field">
+        <label for="information-position">默认位置</label>
+        <select id="information-position" data-bind="information.positionPreset">
+          ${Object.entries(informationPositionPresets).map(([value, preset]) =>
+            `<option value="${value}"${information.positionPreset === value ? " selected" : ""}>${preset.label}</option>`).join("")}
+        </select>
+      </div>
+      <div class="field-row">
+        <div class="field">
+          <label for="field-information.layoutX">X</label>
+          <input id="field-information.layoutX" type="number" step="0.01" min="-0.5" max="0.5"
+                 value="${information.layoutX ?? 0}" data-bind="information.layoutX">
+        </div>
+        <div class="field">
+          <label for="field-information.layoutY">Y</label>
+          <input id="field-information.layoutY" type="number" step="0.01" min="-0.5" max="0.5"
+                 value="${information.layoutY ?? 0}" data-bind="information.layoutY">
+        </div>
       </div>
       <div class="field">
-        <label for="information-character-set">动态文字字符包</label>
+        <label for="field-information.layoutScale">缩放</label>
+        <input id="field-information.layoutScale" type="number" step="0.01" min="0.05" max="2"
+               value="${information.layoutScale ?? 0.45}" data-bind="information.layoutScale">
+      </div>
+    </section>
+    <section class="field-group">
+      <p class="field-group-title">字形</p>
+      <div class="field">
+        <label for="information-character-set">字符包</label>
         <select id="information-character-set" data-bind="information.characterSetPreset">
           ${characterSetOptions(information.characterSetPreset)}
         </select>
-        <span class="field-hint">${escapeHtml(
-          characterSetPresets[information.characterSetPreset]?.description ??
-          characterSetPresets["full-common"].description
-        )} 默认推荐完整包；VPK 会更大，但开发者无需逐字维护字库。</span>
       </div>
-      ${field("中文字体", "information.fontFamily", information.fontFamily)}
-      ${dynamicValueFontSizeField(information.valueFontSize)}
-      <span class="field-hint">面板高度、行间距、文字段实体和控制点布局根据右侧 rows[] 自动生成。</span>
     </section>`;
 }
 
@@ -379,20 +406,6 @@ function renderContent() {
             <div class="field">
               <label for="row-label-${index}">固定行标签</label>
               <input id="row-label-${index}" value="${escapeHtml(row.label)}" data-row-index="${index}" data-row-key="label">
-            </div>
-            <div class="field-row">
-              <div class="field">
-                <label for="row-label-size-${index}">标签字号</label>
-                <input id="row-label-size-${index}" type="number" min="14" max="36" value="${row.labelFontSize}" data-row-index="${index}" data-row-key="labelFontSize">
-              </div>
-              <div class="field">
-                <label for="row-label-alignment-${index}">标签对齐</label>
-                <select id="row-label-alignment-${index}" data-row-index="${index}" data-row-key="labelAlignment">
-                  <option value="Left"${row.labelAlignment === "Left" ? " selected" : ""}>左</option>
-                  <option value="Center"${row.labelAlignment === "Center" ? " selected" : ""}>居中</option>
-                  <option value="Right"${row.labelAlignment === "Right" ? " selected" : ""}>右</option>
-                </select>
-              </div>
             </div>
             <div class="field-row">
               <div class="field">
@@ -649,11 +662,19 @@ function renderExactInformationPreview() {
     return;
   }
 
+  const layoutX = project.information.layoutX ?? 0;
+  const layoutY = project.information.layoutY ?? 0;
+  const layoutScale = project.information.layoutScale ?? 0.45;
+  const cssScale = layoutScale / 0.45;
+  const tx = (layoutX * 100).toFixed(1);
+  const ty = (-layoutY * 100).toFixed(1);
   elements.preview.innerHTML = `
     <div class="studio-exact-preview">
-      <img class="studio-information-output"
-           alt="最终生成器输出的信息面板"
-           src="${exactInformationPreviewUrl}?v=${exactPreviewAssetVersion}">
+      <div class="studio-information-frame" style="transform: translate(${tx}%, ${ty}%) scale(${cssScale})">
+        <img class="studio-information-output"
+             alt="最终生成器输出的信息面板"
+             src="${exactInformationPreviewUrl}?v=${exactPreviewAssetVersion}">
+      </div>
       ${exactPreviewSyncing || exactPreviewDirty
         ? `<div class="preview-sync-state">${exactPreviewSyncing
           ? "正在按 rows[] 重新生成面板、图集和 VPCF…"
@@ -670,6 +691,7 @@ function renderPreview() {
   elements.informationTab.classList.toggle("is-active", activeTab === elements.informationTab);
 
   if (project.activeView === "interactive") {
+    elements.preview.parentElement.style.overflow = "hidden";
     const menu = project.interactive;
     const pageCount = interactivePageCount();
     renderExactInteractivePreview();
@@ -683,6 +705,7 @@ function renderPreview() {
           ? "内容已变化，真实图层正在排队刷新；当前显示的是上一批已生成资源。"
           : previewTargetDescription();
   } else {
+    elements.preview.parentElement.style.overflow = "visible";
     const information = project.information;
     const segmentCount = information.rows.reduce(
       (total, row) => total + Math.ceil(row.maxCharacters / 7),
@@ -1224,8 +1247,11 @@ document.addEventListener("input", (event) => {
     if (target.dataset.bind === "information.valueFontSize") {
       const valueFontOutput = document.querySelector("[data-value-font-output]");
       if (valueFontOutput) {
-        valueFontOutput.textContent = `${Math.round(value)} px 源图`;
+        valueFontOutput.textContent = `${Math.round(value)} px`;
       }
+      // Auto-derive label font size to maintain visual parity with glyphs.
+      const labelSize = Math.round(value / 1.625);
+      project.information.rows.forEach((row) => { row.labelFontSize = labelSize; });
     }
     generatedResourcesChanged =
       target.dataset.bind.startsWith("interactive.") ||
@@ -1258,6 +1284,14 @@ document.addEventListener("change", (event) => {
   }
   if (target.dataset.bind) {
     writePath(target.dataset.bind, target.value);
+    if (target.dataset.bind === "information.positionPreset" && target.value !== "Custom") {
+      const preset = informationPositionPresets[target.value];
+      if (preset) {
+        project.information.layoutX = preset.x;
+        project.information.layoutY = preset.y;
+        project.information.layoutScale = preset.scale;
+      }
+    }
     scheduleExactPreviewSync();
   } else if (target.dataset.rowIndex !== undefined) {
     const row = project.information.rows[Number(target.dataset.rowIndex)];
