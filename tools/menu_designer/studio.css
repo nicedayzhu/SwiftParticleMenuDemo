@@ -537,8 +537,8 @@ input[type="range"] {
 
 .studio-information-output {
   position: absolute;
-  max-width: 45%;
-  max-height: 45%;
+  width: 45%;
+  height: 45%;
   object-fit: contain;
   pointer-events: none;
   user-select: none;
