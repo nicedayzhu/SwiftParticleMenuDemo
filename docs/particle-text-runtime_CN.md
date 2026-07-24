@@ -209,11 +209,22 @@ VPCF 会把 CP17.x = `1` 映射为持久生命周期，其他激活值会使根 
 bank，但只为当前值真正使用到的 bank 保留 live batch；后续会更新保留 batch 的
 sequence/可见性 CP，并移除已不再使用的 bank。这样玩家依次输入不同 CJK bank 的
 文本时，会话实体不会持续增长，也不会触发每字 Stop/Start。每个粒子的稳定槽位偏移
-在 VPCF 生成时烘焙，面板、文字段、VPCF 槽三者统一除以 `TextScale`（通常约 0.045），
-共享同一套 text-space 坐标体系。面板根 VPCF 直接使用 CP33.xy，字形槽 VPCF 通过 REMAP
-将烘焙的槽偏移加上 CP33.x 得到最终渲染位置。`ptext_layout` 重定位面板时，面板和所有
-文字段同步更新相同的 text-space 值到 CP33.xy —— 位置和槽偏移同除 TextScale，不会漂移。
-`TextScale` 同时控制 CP34.x 的单粒子尺寸倍率和全部位置坐标的缩放。
+在 VPCF 生成时烘焙。
+
+动态文字段使用 text-space 坐标体系：位置和槽偏移统一除以 `TextScale`（通常约 0.045）
+后写入 CP33.xy。字形槽 VPCF 通过 REMAP 将烘焙的槽偏移加上 CP33.x 得到最终渲染位置。
+面板根 VPCF 的 `m_flCenterXOffset` / `m_flCenterYOffset` 已配置 slope=1 的 REMAP
+（映射范围 [-1000, 1000]），运行时直接传入原始 `layout.X` / `layout.Y`（不除以
+TextScale），由 VPCF 侧的 REMAP 处理到 overlay 坐标空间。
+
+`ptext_layout` 重定位面板时，面板根 CP33.xy 更新为 `(layout.X, layout.Y)`，动态文字段
+更新为 `((layout.X+row.X)/ts, (layout.Y+row.Y)/ts)`；由于面板根 VPCF 的 REMAP 与
+文字段 VPCF 的 REMAP 使用同一斜率，两者在 overlay 中的偏移量保持同步，不会漂移。
+
+多段行根据 `Alignment` 分别计算 segment 偏移：Left 模式下首段中心在 `row.X`，
+后续段依次右移 `SegmentAdvance`；Right 模式下末段中心在 `row.X`，前续段依次左移；
+Center 保持对称分布。`TextScale` 控制 CP34.x 的单粒子尺寸倍率（文字段
+`layout.Scale * TextScale`，面板根 `layout.Scale`）。
 
 ## 完整中英文常用字符包
 
@@ -235,7 +246,7 @@ ResourceCompiler 会因无法装入透明边界而强制 alpha crop。当前 64�
 
 ## 生成结果
 
-- `particle_text_ui_manifest.json`：字形映射、面板布局和每行坐标；
+- `particle_text_ui_manifest.json`：字形映射、面板布局、每行坐标，以及为未来纯字形渲染预留的 `StaticTexts`（标题/标签/页脚的预编码序列 `EncodedSequences`）；
 - `${ResourceName}_panel.png/.vtex`：透明固定文字层；
 - `${ResourceName}_glyphs_bank_1..57.vtex`：当前完整常用包的分片动态字形图集，
   每个 bank 64 个 sequence；
@@ -269,6 +280,12 @@ ResourceCompiler 会因无法装入透明边界而强制 alpha crop。当前 64�
   CP17.x=`1`；关闭、换图、断线、manifest 重载和无效句柄都必须走同一清理路径。
 - 透明固定文字根以 `m_flDepthSortBias=+10` 先绘制，bank root 以 `-10`
   后绘制；不要恢复不透明背景或逐段 backdrop。
+- 面板根 VPCF 的 `m_flCenterXOffset` / `m_flCenterYOffset` 依赖 slope=1 REMAP
+  （映射 [-1000,1000]）；运行时传入原始 `layout.X/Y`（不除 TextScale）。动态文字段
+  仍使用 `((layout+row)/ts)` 写入 CP33.xy。不要改写为统一除 TextScale 的设计——
+  面板根 overlay sprite 的 CenterOffset 需要较小量程。
+- 多段行的 segment 偏移必须按 `Alignment` 分派：Left→`segmentIndex`，
+  Right→`segmentIndex-(count-1)`，Center→对称分布。不要对所有行使用相同的居中逻辑。
 
 修改行、字符包或补充字后，执行：
 

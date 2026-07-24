@@ -157,12 +157,26 @@ one atlas bank, but only the banks required by its current value have a live
 batch. Later values update sequence and visibility CPs in retained batches and
 remove batches for banks no longer present, preventing a session from growing
 as a player enters names from many CJK banks. Per-slot X offsets are baked
-into the VPCF during generation and share the same text-space coordinate
-system as CP33.xy. The panel root, each segment, and every VPCF slot offset
-all divide by `TextScale` (typically ~0.045) so they move in lockstep when
-the panel is repositioned. `TextScale` governs both the CP34.x per-particle
-size multiplier and the coordinate scale for all positions, but never causes
-drift because it is applied uniformly across panel, segment, and VPCF.
+into the VPCF during generation.
+
+Dynamic segments use the text-space coordinate system: positions and slot offsets
+all divide by `TextScale` (typically ~0.045) before writing to CP33.xy. Glyph-slot
+VPCFs use REMAP to add the baked slot offset to CP33.x. The panel root VPCF has
+slope=1 REMAP (range [-1000, 1000]) on both `m_flCenterXOffset` and
+`m_flCenterYOffset`; the runtime sends raw `layout.X` / `layout.Y` (not divided
+by TextScale), and the VPCF REMAP handles the overlay coordinate mapping.
+
+When `ptext_layout` repositions the panel, the panel root CP33.xy updates to
+`(layout.X, layout.Y)` while dynamic segments update to
+`((layout.X+row.X)/ts, (layout.Y+row.Y)/ts)`. Both REMAPs use the same slope,
+so overlay-space movement stays synchronized without drift.
+
+Multi-segment rows compute segment offsets by `Alignment`: Left places the first
+segment center at `row.X` with subsequent segments advancing right by
+`SegmentAdvance`; Right places the last segment center at `row.X` with preceding
+segments shifting left; Center maintains symmetric spread. `TextScale` governs
+the CP34.x per-particle size multiplier (segments: `layout.Scale * TextScale`;
+panel root: `layout.Scale`).
 
 ## Full common character pack
 
@@ -183,11 +197,12 @@ and runtime scale is compensated against the logical 512px canvas.
 
 ## Generated resources
 
-The generator writes the Version 2 manifest, intact baked panel texture,
-64-sequence glyph banks (57 for the current full pack), the panel root VPCF,
-57 reusable renderer-less bank roots plus their seven-slot glyph-child VPCFs,
-and the whole-panel preview. Files under `resources_src` are reproducible
-outputs and should not be edited by hand.
+The generator writes the Version 2 manifest (including `StaticTexts` with
+pre-encoded `EncodedSequences` for the title, subtitle, labels, and footer),
+intact baked panel texture, 64-sequence glyph banks (57 for the current full
+pack), the panel root VPCF, 57 reusable renderer-less bank roots plus their
+seven-slot glyph-child VPCFs, and the whole-panel preview. Files under
+`resources_src` are reproducible outputs and should not be edited by hand.
 
 ### Authoring guidance
 
@@ -214,6 +229,14 @@ outputs and should not be edited by hand.
   manifest reload, and invalid handles must share one cleanup path.
 - The transparent static-text root uses `m_flDepthSortBias=+10` and draws
   before live bank roots at `-10`; do not restore opaque backgrounds or per-segment backdrops.
+- The panel root VPCF relies on slope=1 REMAP (range [-1000,1000]) on both
+  `m_flCenterXOffset` and `m_flCenterYOffset`. The runtime sends raw `layout.X/Y`
+  (not divided by TextScale); dynamic segments still use `((layout+row)/ts)` for
+  CP33.xy. Do not redesign to a unified TextScale division—the panel root
+  overlay sprite needs smaller CenterOffset values.
+- Multi-segment rows must dispatch segment offsets by `Alignment`:
+  Left→`segmentIndex`, Right→`segmentIndex-(count-1)`, Center→symmetric.
+  Do not apply the same centering logic to all rows.
 
 After changing rows, a character pack, or supplemental glyphs, run:
 
