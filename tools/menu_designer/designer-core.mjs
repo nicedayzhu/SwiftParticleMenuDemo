@@ -59,12 +59,12 @@ export const informationRefreshModes = Object.freeze([
 
 export const informationPositionPresets = Object.freeze({
   "Center": Object.freeze({ label: "居中", x: 0, y: 0, scale: 0.45 }),
-  "TopLeft": Object.freeze({ label: "左上", x: -1.2, y: 0.8, scale: 0.45 }),
-  "TopRight": Object.freeze({ label: "右上", x: 1.2, y: 0.8, scale: 0.45 }),
-  "BottomLeft": Object.freeze({ label: "左下", x: -1.2, y: -0.8, scale: 0.45 }),
-  "BottomRight": Object.freeze({ label: "右下", x: 1.2, y: -0.8, scale: 0.45 }),
-  "LeftCenter": Object.freeze({ label: "左中", x: -1.2, y: 0, scale: 0.45 }),
-  "RightCenter": Object.freeze({ label: "右中", x: 1.2, y: 0, scale: 0.45 }),
+  "TopLeft": Object.freeze({ label: "左上", x: -0.75, y: 0.75, scale: 0.45 }),
+  "TopRight": Object.freeze({ label: "右上", x: 0.75, y: 0.75, scale: 0.45 }),
+  "BottomLeft": Object.freeze({ label: "左下", x: -0.75, y: -0.75, scale: 0.45 }),
+  "BottomRight": Object.freeze({ label: "右下", x: 0.75, y: -0.75, scale: 0.45 }),
+  "LeftCenter": Object.freeze({ label: "左中", x: -0.75, y: 0, scale: 0.45 }),
+  "RightCenter": Object.freeze({ label: "右中", x: 0.75, y: 0, scale: 0.45 }),
   "Custom": Object.freeze({ label: "自定义", x: 0, y: 0, scale: 0.45 })
 });
 

@@ -669,10 +669,9 @@ function renderExactInformationPreview() {
   const layoutY = project.information.layoutY ?? 0;
   const layoutScale = project.information.layoutScale ?? 0.45;
   const cssScale = layoutScale / 0.45;
-  // In-game overlay CenterOffset units map to ~60% of CSS-percent.
-  // A layout offset of 0.22 ≈ 13% screen offset, not 22%.
-  const tx = (layoutX * 60).toFixed(1);
-  const ty = (-layoutY * 60).toFixed(1);
+  // Overlay sprites use NDC [-1,1] coordinates. 1 NDC unit = 50% of CSS viewport.
+  const tx = (layoutX * 50).toFixed(1);
+  const ty = (-layoutY * 50).toFixed(1);
   elements.preview.innerHTML = `
     <div class="studio-exact-preview">
       <div class="studio-information-frame" style="transform: translate(${tx}%, ${ty}%) scale(${cssScale})">
