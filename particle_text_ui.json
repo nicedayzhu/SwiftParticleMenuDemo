@@ -17,22 +17,22 @@
   "SlotCount": 7,
   "CoverageFile": "tools/charset/3500.txt",
   "Layout": {
-    "X": 1.9,
+    "X": -1.9,
     "Y": 0,
     "Scale": 0.45
   },
   "Panel": {
-    "Title": "服务器信息面板",
-    "Subtitle": "欢迎来到僵尸世界",
-    "Footer": "面板设计 - 我不当学长",
+    "Title": "ServerInfoPanel",
+    "Subtitle": "Welcome",
+    "Footer": "Designed by nicedayzhu",
     "StylePreset": "carbon-gold",
     "BackgroundOpacity": 0,
-    "BackdropOpacity": 0.78
+    "BackdropOpacity": 0.68
   },
   "Rows": [
     {
       "Id": "speed",
-      "Label": "速度",
+      "Label": "Speed [u/s]",
       "Source": "player_speed",
       "DataKind": "integer",
       "Sample": "250",
@@ -47,7 +47,7 @@
     },
     {
       "Id": "player_name",
-      "Label": "玩家昵称",
+      "Label": "PlayerName",
       "Source": "player_name",
       "DataKind": "text",
       "Sample": "PlayerA",
@@ -62,7 +62,7 @@
     },
     {
       "Id": "level",
-      "Label": "等级",
+      "Label": "Level",
       "Source": "custom",
       "DataKind": "integer",
       "Sample": "45",
@@ -77,7 +77,7 @@
     },
     {
       "Id": "map_level",
-      "Label": "关卡",
+      "Label": "MapLevel",
       "Source": "custom",
       "DataKind": "text",
       "Sample": "1 / 8",

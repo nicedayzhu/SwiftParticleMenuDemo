@@ -104,14 +104,14 @@
   "information": {
     "active": true,
     "command": "ptext",
-    "title": "服务器信息面板",
-    "subtitle": "欢迎来到僵尸世界",
-    "footer": "面板设计 - 我不当学长",
+    "title": "ServerInfoPanel",
+    "subtitle": "Welcome",
+    "footer": "Designed by nicedayzhu",
     "theme": "carbon-gold",
     "panelBackgroundOpacity": 0,
-    "backdropOpacity": 0.78,
-    "positionPreset": "RightCenter",
-    "layoutX": 1.9,
+    "backdropOpacity": 0.68,
+    "positionPreset": "LeftCenter",
+    "layoutX": -1.9,
     "layoutY": 0,
     "layoutScale": 0.45,
     "fontFamily": "Microsoft YaHei UI",
@@ -120,7 +120,7 @@
     "rows": [
       {
         "id": "speed",
-        "label": "速度",
+        "label": "Speed [u/s]",
         "source": "player_speed",
         "dataKind": "integer",
         "sample": "250",
@@ -134,7 +134,7 @@
       },
       {
         "id": "player_name",
-        "label": "玩家昵称",
+        "label": "PlayerName",
         "source": "player_name",
         "dataKind": "text",
         "sample": "PlayerA",
@@ -148,7 +148,7 @@
       },
       {
         "id": "level",
-        "label": "等级",
+        "label": "Level",
         "source": "custom",
         "dataKind": "integer",
         "sample": "45",
@@ -162,7 +162,7 @@
       },
       {
         "id": "map_level",
-        "label": "关卡",
+        "label": "MapLevel",
         "source": "custom",
         "dataKind": "text",
         "sample": "1 / 8",

@@ -9,7 +9,7 @@
   "StylePreset": "carbon-gold",
   "BackgroundOpacity": 0.0,
   "CharacterSetPreset": "full-common",
-  "X": 1.9,
+  "X": -1.9,
   "Y": 0.0,
   "Scale": 0.45,
   "TextScale": 0.045,
@@ -17,7 +17,7 @@
   "Rows": [
     {
       "Id": "speed",
-      "Label": "速度",
+      "Label": "Speed [u/s]",
       "Source": "player_speed",
       "DataKind": "integer",
       "Sample": "250",
@@ -33,7 +33,7 @@
     },
     {
       "Id": "player_name",
-      "Label": "玩家昵称",
+      "Label": "PlayerName",
       "Source": "player_name",
       "DataKind": "text",
       "Sample": "PlayerA",
@@ -49,7 +49,7 @@
     },
     {
       "Id": "level",
-      "Label": "等级",
+      "Label": "Level",
       "Source": "custom",
       "DataKind": "integer",
       "Sample": "45",
@@ -65,7 +65,7 @@
     },
     {
       "Id": "map_level",
-      "Label": "关卡",
+      "Label": "MapLevel",
       "Source": "custom",
       "DataKind": "text",
       "Sample": "1 / 8",
@@ -82,46 +82,36 @@
   ],
   "StaticTexts": [
     {
-      "Text": "服务器信息面板",
+      "Text": "ServerInfoPanel",
       "Alignment": "Center",
-      "MaxCharacters": 7,
-      "SegmentCount": 1,
+      "MaxCharacters": 15,
+      "SegmentCount": 3,
       "X": 0.0,
       "Y": 0.32421875,
       "EncodedSequences": [
         [
-          1618,
-          475,
-          734,
-          308,
-          1223,
-          3482,
-          1655
-        ]
-      ]
-    },
-    {
-      "Text": "欢迎来到僵尸世界",
-      "Alignment": "Center",
-      "MaxCharacters": 8,
-      "SegmentCount": 2,
-      "X": 0.0,
-      "Y": 0.251953125,
-      "EncodedSequences": [
+          60,
+          25,
+          37,
+          63,
+          25,
+          37,
+          52
+        ],
         [
-          1782,
-          3231,
-          1649,
-          447,
-          346,
-          1006,
-          144
+          56,
+          49,
+          57,
+          58,
+          19,
+          56,
+          25
         ],
         [
           0,
           0,
           0,
-          2191,
+          32,
           0,
           0,
           0
@@ -129,18 +119,46 @@
       ]
     },
     {
-      "Text": "速度",
-      "Alignment": "Left",
-      "MaxCharacters": 2,
+      "Text": "Welcome",
+      "Alignment": "Center",
+      "MaxCharacters": 7,
       "SegmentCount": 1,
+      "X": 0.0,
+      "Y": 0.251953125,
+      "EncodedSequences": [
+        [
+          64,
+          25,
+          32,
+          47,
+          57,
+          55,
+          25
+        ]
+      ]
+    },
+    {
+      "Text": "Speed [u/s]",
+      "Alignment": "Left",
+      "MaxCharacters": 11,
+      "SegmentCount": 2,
       "X": -0.498046875,
       "Y": 0.091796875,
       "EncodedSequences": [
         [
-          3263,
-          1118,
+          60,
+          58,
+          25,
+          25,
+          48,
           0,
-          0,
+          87
+        ],
+        [
+          62,
+          84,
+          60,
+          88,
           0,
           0,
           0
@@ -148,18 +166,27 @@
       ]
     },
     {
-      "Text": "玩家昵称",
+      "Text": "PlayerName",
       "Alignment": "Left",
-      "MaxCharacters": 4,
-      "SegmentCount": 1,
+      "MaxCharacters": 10,
+      "SegmentCount": 2,
       "X": -0.498046875,
       "Y": -0.013671875,
       "EncodedSequences": [
         [
-          2141,
-          968,
-          1580,
-          2386,
+          58,
+          32,
+          19,
+          44,
+          25,
+          37,
+          56
+        ],
+        [
+          19,
+          55,
+          25,
+          0,
           0,
           0,
           0
@@ -167,35 +194,44 @@
       ]
     },
     {
-      "Text": "等级",
+      "Text": "Level",
       "Alignment": "Left",
-      "MaxCharacters": 2,
+      "MaxCharacters": 5,
       "SegmentCount": 1,
       "X": -0.498046875,
       "Y": -0.119140625,
       "EncodedSequences": [
         [
-          2445,
-          2514,
-          0,
-          0,
-          0,
+          32,
+          25,
+          63,
+          25,
+          32,
           0,
           0
         ]
       ]
     },
     {
-      "Text": "关卡",
+      "Text": "MapLevel",
       "Alignment": "Left",
-      "MaxCharacters": 2,
-      "SegmentCount": 1,
+      "MaxCharacters": 8,
+      "SegmentCount": 2,
       "X": -0.498046875,
       "Y": -0.224609375,
       "EncodedSequences": [
         [
-          372,
-          528,
+          55,
+          19,
+          58,
+          32,
+          25,
+          63,
+          25
+        ],
+        [
+          32,
+          0,
           0,
           0,
           0,
@@ -205,29 +241,47 @@
       ]
     },
     {
-      "Text": "面板设计 - 我不当学长",
+      "Text": "Designed by nicedayzhu",
       "Alignment": "Center",
-      "MaxCharacters": 12,
-      "SegmentCount": 2,
+      "MaxCharacters": 22,
+      "SegmentCount": 4,
       "X": 0.0,
       "Y": -0.306640625,
       "EncodedSequences": [
         [
-          3482,
-          1655,
-          3021,
-          3003,
+          48,
+          25,
+          60,
+          52,
+          50,
+          56,
+          25
+        ],
+        [
+          48,
           0,
-          12,
-          0
+          46,
+          44,
+          0,
+          56,
+          52
+        ],
+        [
+          47,
+          25,
+          48,
+          19,
+          44,
+          66,
+          51
         ],
         [
           0,
-          1292,
-          138,
-          1150,
-          935,
-          3391,
+          0,
+          0,
+          62,
+          0,
+          0,
           0
         ]
       ]
@@ -247,12 +301,12 @@
   },
   "Corpora": [
     {
-      "File": "tools/charset/symbols.txt",
+      "File": "../All-Chinese-Character-Set/source/symbols.txt",
       "Sha256": "F767EC8B0F00F6E6D13175FE07D6215B1811397F0DE739E8EA1515F8EB97E3F8",
       "AddedGlyphs": 0
     },
     {
-      "File": "tools/charset/3500.txt",
+      "File": "../All-Chinese-Character-Set/source/3500.txt",
       "Sha256": "4A5238CC8F5DA0DC889F56BA299C135A1590F67C0425B0000F17A7FB0C966150",
       "AddedGlyphs": 0
     }

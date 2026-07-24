@@ -21,6 +21,25 @@ async function isStudioRunning() {
   }
 }
 
+// Shut down any previously running instance so that Node.js ESM
+// module cache is cleared and the latest designer-core.mjs is used.
+if (await isStudioRunning()) {
+  try {
+    await fetch(`${url}/api/shutdown`, {
+      method: "POST",
+      signal: AbortSignal.timeout(2000)
+    });
+    for (let attempt = 0; attempt < 20; attempt += 1) {
+      await new Promise((resolve) => setTimeout(resolve, 150));
+      if (!(await isStudioRunning())) {
+        break;
+      }
+    }
+  } catch {
+    // Ignore shutdown errors; the process may already be gone.
+  }
+}
+
 if (!(await isStudioRunning())) {
   const server = spawn(
     process.execPath,

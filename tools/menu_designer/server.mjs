@@ -409,6 +409,12 @@ const server = createServer(async (request, response) => {
       return;
     }
 
+    if (request.method === "POST" && url.pathname === "/api/shutdown") {
+      json(response, 200, { ok: true });
+      server.close();
+      return;
+    }
+
     if (request.method === "GET" && url.pathname === "/api/project") {
       const project = await loadProject();
       json(response, 200, {
