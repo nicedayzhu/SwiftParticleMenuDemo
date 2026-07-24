@@ -226,6 +226,31 @@ TextScale），由 VPCF 侧的 REMAP 处理到 overlay 坐标空间。
 Center 保持对称分布。`TextScale` 控制 CP34.x 的单粒子尺寸倍率（文字段
 `layout.Scale * TextScale`，面板根 `layout.Scale`）。
 
+### Overlay 坐标系统原理
+
+信息面板通过 `C_OP_SetControlPointToPlayer` 跟随玩家视角，渲染在 CS2 的效果
+覆盖层（effects game overlay）中。面板的屏幕位置由 CenterOffset 决定：
+
+```
+玩家眼睛位置  ──投影──▶  覆盖层虚拟平面（距相机 D 单位）
+                              │
+                    CenterOffset 平移 ◀── CP33.xy
+                              │
+                              ▼
+                         屏幕可见区域
+```
+
+覆盖层使用自己的长度单位，不是像素也不是百分比。一个基准是 `m_flMinSize`：
+面板设为 0.45 单位。实测确定覆盖层可见范围约为 X∈[-2, 2]、Y∈[-1.1, 1.1]
+（16:9 屏幕下 X 比 Y 宽约 1.78 倍）。
+
+因此 `ptext_layout` 的 X 参数的含义是"以覆盖层单位表示的从屏幕中心的水平偏移量"。
+X=-2 表示面板左边缘贴屏幕左边界，X=2 贴右边界。Y=1 贴上边界，Y=-1 贴下边界。
+
+REMAP 的 `[-5,5]` 或 `[-1000,1000]` 只是 CP 值的钳位保护，不决定可见范围。
+可见范围由 CS2 引擎内部的覆盖层投影管线决定（相机 FOV 和虚拟渲染平面距离），
+这些参数不暴露在 VPCF 中，因此坐标映射只能通过游戏内实测标定。
+
 ## 完整中英文常用字符包
 
 默认 `full-common` 包会读取相邻项目的 `source/symbols.txt` 与 `source/3500.txt`，

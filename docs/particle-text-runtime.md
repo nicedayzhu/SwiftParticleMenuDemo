@@ -178,6 +178,36 @@ segments shifting left; Center maintains symmetric spread. `TextScale` governs
 the CP34.x per-particle size multiplier (segments: `layout.Scale * TextScale`;
 panel root: `layout.Scale`).
 
+### Overlay coordinate system
+
+The panel uses `C_OP_SetControlPointToPlayer` to follow the player's view and
+renders in the CS2 effects game overlay. Screen position is determined by
+CenterOffset:
+
+```
+Player eye pos  ──project──▶  Overlay virtual plane (distance D from camera)
+                                   │
+                         CenterOffset shift ◀── CP33.xy
+                                   │
+                                   ▼
+                             Visible screen area
+```
+
+The overlay uses its own length units—not pixels, not percentages. One reference
+is `m_flMinSize`: the panel is set to 0.45 units. Empirical testing shows the
+visible overlay range is approximately X∈[-2, 2], Y∈[-1.1, 1.1] (X is ~1.78× wider
+than Y due to 16:9 aspect).
+
+Thus `ptext_layout` X means "horizontal offset from screen center in overlay
+units." X=-2 places the panel's left edge at the screen left boundary,
+X=2 at the right boundary. Y=1 at the top, Y=-1 at the bottom.
+
+The REMAP `[-5,5]` or `[-1000,1000]` ranges are clamping guards only—they do
+NOT define the visible range. The visible range is determined by CS2's internal
+overlay projection pipeline (camera FOV and virtual rendering plane distance).
+These parameters are not exposed in VPCF, so coordinate mapping requires
+in-game calibration.
+
 ## Full common character pack
 
 The default `full-common` preset reads `source/symbols.txt` and `source/3500.txt`
