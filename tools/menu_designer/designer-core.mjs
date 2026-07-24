@@ -466,6 +466,19 @@ export function validateProject(rawProject) {
   if (project.information.rows.length > 8) {
     errors.push("信息面板最多支持 8 行，以保证面板仍处于 1024×1024 HUD 画布内。");
   }
+  const maxStaticGlyphs = 21;
+  const staticLimits = [
+    { value: project.information.title, label: "标题", max: maxStaticGlyphs },
+    { value: project.information.subtitle, label: "副标题", max: maxStaticGlyphs },
+    { value: project.information.footer, label: "底部文案", max: maxStaticGlyphs }
+  ];
+  staticLimits.forEach(({ value, label, max }) => {
+    if (countRunes(value) > max) {
+      errors.push(
+        `${label}“${value}”有 ${countRunes(value)} 个字符，最多支持 ${max} 个。`
+      );
+    }
+  });
   const rowIds = new Set();
   project.information.rows.forEach((row, index) => {
     if (!ACTION_ID_PATTERN.test(row.id)) {

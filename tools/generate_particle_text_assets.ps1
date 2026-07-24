@@ -1381,7 +1381,17 @@ function Add-ManifestStaticText {
     $runes = @(ConvertTo-RuneStrings -Text $Text)
     $maxChars = $runes.Count
     if ($maxChars -eq 0) { return }
-    $segCount = [int][Math]::Ceiling($maxChars / 7.0)
+    # The runtime encoder supports at most 21 glyphs per row / static text
+    # (3 segments × 7 control-point slots).  Clamp and warn here so that the
+    # generated manifest never violates ParticleGlyphAtlas.Load() validation.
+    $effectiveMaxChars = [Math]::Min($maxChars, 21)
+    if ($maxChars -gt 21) {
+        Write-Warning (
+            ("Static text '{0}' has {1} glyphs and will be truncated to {2} " +
+             "characters at runtime. Trim the text in Menu Studio.") -f
+            $Text, $maxChars, $effectiveMaxChars)
+    }
+    $segCount = [int][Math]::Ceiling($effectiveMaxChars / 7.0)
     $encoded = Get-EncodedStaticTextSequences `
         -Runes $runes `
         -Alignment $Alignment `
@@ -1389,7 +1399,7 @@ function Add-ManifestStaticText {
     [ordered]@{
         Text = $Text
         Alignment = $Alignment
-        MaxCharacters = $maxChars
+        MaxCharacters = $effectiveMaxChars
         SegmentCount = $segCount
         X = [double](($PixelX - 512.0) / 512.0)
         Y = [double]((512.0 - $PixelY) / 512.0)

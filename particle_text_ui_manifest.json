@@ -243,8 +243,8 @@
     {
       "Text": "Designed by nicedayzhu",
       "Alignment": "Center",
-      "MaxCharacters": 22,
-      "SegmentCount": 4,
+      "MaxCharacters": 21,
+      "SegmentCount": 3,
       "X": 0.0,
       "Y": -0.306640625,
       "EncodedSequences": [
@@ -274,15 +274,6 @@
           44,
           66,
           51
-        ],
-        [
-          0,
-          0,
-          0,
-          62,
-          0,
-          0,
-          0
         ]
       ]
     }
