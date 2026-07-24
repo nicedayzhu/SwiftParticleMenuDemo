@@ -240,6 +240,15 @@ function renderProperties() {
         <label>静态文字层</label>
         <span class="field-hint">标题、说明、固定标签和页脚会合并为一张透明文字贴图；不会生成背景面板。这样固定中文不会拆成大量字库粒子，保证稳定帧率。</span>
       </div>
+      <div class="field opacity-field">
+        <div class="field-label-row">
+          <label for="field-information.backdropOpacity">光晕衬底不透明度</label>
+          <output data-opacity-output="information.backdropOpacity">${Math.round((information.backdropOpacity ?? 0.55) * 100)}%</output>
+        </div>
+        <input id="field-information.backdropOpacity" type="range" min="0" max="1" step="0.01"
+               value="${information.backdropOpacity ?? 0.55}" data-bind="information.backdropOpacity">
+        <span class="field-hint">暗色光晕衬底，提高明亮地图上的文字可见性。0%=关闭，100%=最深。</span>
+      </div>
       <div class="field">
         <label for="information-character-set">动态文字字符包</label>
         <select id="information-character-set" data-bind="information.characterSetPreset">

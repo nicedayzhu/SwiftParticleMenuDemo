@@ -90,6 +90,64 @@
 			m_vecTexturesInput =
 			[
 				{
+					m_hTexture = resource:"materials/swift_particle_menu/particle_text_runtime_panel_backdrop.vtex"
+				},
+			]
+			m_flSelfIllumAmount =
+			{
+				m_nType = "PF_TYPE_LITERAL"
+				m_flLiteralValue = 0.200000
+			}
+			m_bOnlyRenderInEffecsGameOverlay = true
+			m_flMinSize =
+			{
+				m_nType = "PF_TYPE_CONTROL_POINT_COMPONENT"
+				m_flLiteralValue = 0.020000
+				m_nControlPoint = 34
+				m_nVectorComponent = 0
+			}
+			m_flMaxSize =
+			{
+				m_nType = "PF_TYPE_LITERAL"
+				m_flLiteralValue = 1.000000
+			}
+			m_nFogType = "PARTICLE_FOG_DISABLED"
+			m_bDisableZBuffering = true
+			m_nAnimationType = "ANIMATION_TYPE_MANUAL_FRAMES"
+			m_bAnimateInFPS = false
+			m_flCenterYOffset =
+			{
+				m_nType = "PF_TYPE_CONTROL_POINT_COMPONENT"
+				m_nMapType = "PF_MAP_TYPE_REMAP"
+				m_nControlPoint = 33
+				m_nVectorComponent = 1
+				m_flInput0 = -1000.000000
+				m_flInput1 = 1000.000000
+				m_flOutput0 = -1000.000000
+				m_flOutput1 = 1000.000000
+			}
+			m_flCenterXOffset =
+			{
+				m_nType = "PF_TYPE_CONTROL_POINT_COMPONENT"
+				m_nMapType = "PF_MAP_TYPE_REMAP"
+				m_nControlPoint = 33
+				m_nVectorComponent = 0
+				m_flInput0 = -1000.000000
+				m_flInput1 = 1000.000000
+				m_flOutput0 = -1000.000000
+				m_flOutput1 = 1000.000000
+			}
+			m_flDepthBias =
+			{
+				m_nType = "PF_TYPE_LITERAL"
+				m_flLiteralValue = 0.000000
+			}
+		},
+		{
+			_class = "C_OP_RenderSprites"
+			m_vecTexturesInput =
+			[
+				{
 					m_hTexture = resource:"materials/swift_particle_menu/particle_text_runtime_panel.vtex"
 				},
 			]

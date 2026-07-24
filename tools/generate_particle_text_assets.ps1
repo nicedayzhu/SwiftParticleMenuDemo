@@ -389,6 +389,40 @@ function New-PanelBitmap {
     }
 }
 
+function New-PanelBackdrop {
+    param(
+        [object]$Geometry,
+        [double]$Opacity,
+        [string]$Path
+    )
+
+    $bitmap = [System.Drawing.Bitmap]::new(
+        1024,
+        1024,
+        [System.Drawing.Imaging.PixelFormat]::Format32bppArgb)
+    $graphics = [System.Drawing.Graphics]::FromImage($bitmap)
+    try {
+        $graphics.Clear([System.Drawing.Color]::Transparent)
+
+        $left = $Geometry.PanelLeft
+        $top = $Geometry.PanelTop
+        $width = $Geometry.PanelWidth
+        $height = $Geometry.PanelHeight
+
+        $alpha = [int][Math]::Clamp([Math]::Round($Opacity * 255), 0, 255)
+        $backdropBrush = [System.Drawing.SolidBrush]::new(
+            [System.Drawing.Color]::FromArgb($alpha, 4, 8, 12))
+        $graphics.FillRectangle($backdropBrush, $left, $top, $width, $height)
+        $backdropBrush.Dispose()
+
+        Save-BitmapIfChanged -Bitmap $bitmap -Path $Path
+    }
+    finally {
+        $graphics.Dispose()
+        $bitmap.Dispose()
+    }
+}
+
 function New-GlyphBitmap {
     param(
         [string]$Glyph,
@@ -495,12 +529,16 @@ function New-GlyphSequenceBankSheet {
 }
 
 function Expand-RootSpriteParticle {
-    param([string]$TextureResource)
+    param(
+        [string]$TextureResource,
+        [string]$BackdropTextureResource
+    )
 
     return Expand-Template `
         -RelativePath "particles/particle_text_sprite.vpcf.tmpl" `
         -Values @{
             TEXTURE_RESOURCE = $TextureResource
+            BACKDROP_TEXTURE_RESOURCE = $BackdropTextureResource
             SEQUENCE_OPERATOR = ""
         }
 }
@@ -512,7 +550,8 @@ function New-PanelRootParticle {
     )
 
     $content = Expand-RootSpriteParticle `
-        -TextureResource "materials/swift_particle_menu/${ResourceName}_panel.vtex"
+        -TextureResource "materials/swift_particle_menu/${ResourceName}_panel.vtex" `
+        -BackdropTextureResource "materials/swift_particle_menu/${ResourceName}_panel_backdrop.vtex"
     Save-TextFileIfChanged -Content $content -Path $Path
 }
 
@@ -888,6 +927,12 @@ if ($PreviewOnly) {
         -BackgroundOpacity 0.0 `
         -TextOnly `
         -Path $panelPath
+    $backdropPreviewPath = Join-Path $OutputDir "${resourceName}_panel_backdrop.png"
+    $backdropPreviewOpacity = [double](Get-JsonValue $panel "BackdropOpacity" 0.55)
+    New-PanelBackdrop `
+        -Geometry $geometry `
+        -Opacity $backdropPreviewOpacity `
+        -Path $backdropPreviewPath
     New-Preview `
         -PanelPath $panelPath `
         -Rows @($rows) `
@@ -1111,6 +1156,20 @@ New-TextureDefinition `
 New-SingleFrameSequence `
     -FrameName "${resourceName}_panel.png" `
     -Path (Join-Path $OutputDir "${resourceName}_panel.mks")
+
+# Dark semi-transparent backdrop for visibility against bright maps.
+$backdropOpacity = [double](Get-JsonValue $panel "BackdropOpacity" 0.55)
+$backdropPath = Join-Path $OutputDir "${resourceName}_panel_backdrop.png"
+New-PanelBackdrop `
+    -Geometry $geometry `
+    -Opacity $backdropOpacity `
+    -Path $backdropPath
+New-TextureDefinition `
+    -TextureName "${resourceName}_panel_backdrop" `
+    -Path (Join-Path $OutputDir "${resourceName}_panel_backdrop.vtex")
+New-SingleFrameSequence `
+    -FrameName "${resourceName}_panel_backdrop.png" `
+    -Path (Join-Path $OutputDir "${resourceName}_panel_backdrop.mks")
 
 Remove-StaleGlyphBitmaps `
     -Directory $OutputDir `

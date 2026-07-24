@@ -366,6 +366,7 @@ export function normalizeProject(rawProject) {
       // field in the project model for backward-compatible imports, but never
       // expose a background surface in generated Particle Text assets.
       panelBackgroundOpacity: 0,
+      backdropOpacity: boundedNumber(information.backdropOpacity, 0.55, 0, 1),
       fontFamily: text(information.fontFamily, "Microsoft YaHei UI").trim() || "Microsoft YaHei UI",
       valueFontSize: boundedNumber(information.valueFontSize, 39, 14, 64),
       characterSetPreset: normalizeCharacterSetPreset(
@@ -558,7 +559,8 @@ export function toParticleTextDefinition(rawProject) {
       Subtitle: project.information.subtitle,
       Footer: project.information.footer,
       StylePreset: project.information.theme,
-      BackgroundOpacity: 0
+      BackgroundOpacity: 0,
+      BackdropOpacity: project.information.backdropOpacity
     },
     Rows: project.information.rows.map((row) => ({
       Id: row.id,
