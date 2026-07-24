@@ -210,8 +210,8 @@ in-game calibration.
 
 ## Full common character pack
 
-The default `full-common` preset reads `source/symbols.txt` and `source/3500.txt`
-from the sibling `All-Chinese-Character-Set` project. It produces 3630 unique
+The default `full-common` preset reads `tools/charset/symbols.txt` and
+`tools/charset/3500.txt` (sourced from `wy-luke/All-Chinese-Character-Set`). It produces 3630 unique
 glyphs covering uppercase and lowercase English, digits, Chinese/English
 punctuation, common symbols, and 3500 common Chinese characters. Rare characters
 or project-specific symbols are appended through `ExtraGlyphs`; unknown scalars

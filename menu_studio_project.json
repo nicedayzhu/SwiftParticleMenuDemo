@@ -175,6 +175,6 @@
         "updateIntervalMs": 1000
       }
     ],
-    "coverageFile": "../All-Chinese-Character-Set/source/3500.txt"
+    "coverageFile": "tools/charset/3500.txt"
   }
 }

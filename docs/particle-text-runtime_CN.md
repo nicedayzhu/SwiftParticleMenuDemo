@@ -55,8 +55,8 @@ pwsh -NoProfile -ExecutionPolicy Bypass -File .\tools\generate_particle_text_ass
   "FontSize": 39,
   "CharacterSetPreset": "full-common",
   "GlyphCorpusFiles": [
-    "../All-Chinese-Character-Set/source/symbols.txt",
-    "../All-Chinese-Character-Set/source/3500.txt"
+    "tools/charset/symbols.txt",
+    "tools/charset/3500.txt"
   ],
   "MaximumSequences": 4096,
   "Layout": { "X": 0, "Y": 0, "Scale": 0.45 },
