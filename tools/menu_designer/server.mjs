@@ -11,6 +11,7 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import {
   buildInformationBindingStub,
+  countMenuPages,
   createDefaultProject,
   normalizeProject,
   toMenuDefinition,
@@ -21,6 +22,7 @@ import { setLocale } from "./i18n.mjs";
 import { SerialWorkQueue } from "./serial-work-queue.mjs";
 
 const designerDirectory = path.dirname(fileURLToPath(import.meta.url));
+const clientDirectory = path.join(designerDirectory, "dist");
 const projectRoot = path.resolve(designerDirectory, "..", "..");
 const projectPath = path.join(projectRoot, "menu_studio_project.json");
 const menuDefinitionPath = path.join(projectRoot, "menu_definition.json");
@@ -68,6 +70,9 @@ const mimeTypes = new Map([
   [".json", "application/json; charset=utf-8"],
   [".mjs", "text/javascript; charset=utf-8"],
   [".png", "image/png"],
+  [".svg", "image/svg+xml"],
+  [".woff", "font/woff"],
+  [".woff2", "font/woff2"],
   [".txt", "text/plain; charset=utf-8"]
 ]);
 
@@ -138,10 +143,7 @@ async function generatedPreviewReady(project) {
       return false;
     }
 
-    const pageCount = Math.max(
-      1,
-      Math.ceil(expectedMenuDefinition.options.length / 6)
-    );
+    const pageCount = countMenuPages(expectedMenuDefinition.options);
     const requiredAssets = [
       "menu_shell.png",
       "menu_page_total.png",
@@ -182,10 +184,7 @@ async function generatedPreviewReady(project) {
 
 async function formalAssetsReady(menuDefinition, particleTextDefinition) {
   try {
-    const pageCount = Math.max(
-      1,
-      Math.ceil(menuDefinition.options.length / 6)
-    );
+    const pageCount = countMenuPages(menuDefinition.options);
     const requiredMenuAssets = [
       "menu_shell.png",
       "menu_page_total.png",
@@ -392,8 +391,8 @@ function resolveDesignerFile(pathname) {
   const relative = pathname === "/"
     ? "index.html"
     : decodeURIComponent(pathname.slice(1));
-  const resolved = path.resolve(designerDirectory, relative);
-  return resolved.startsWith(`${designerDirectory}${path.sep}`)
+  const resolved = path.resolve(clientDirectory, relative);
+  return resolved.startsWith(`${clientDirectory}${path.sep}`)
     ? resolved
     : null;
 }
@@ -420,7 +419,13 @@ const server = createServer(async (request, response) => {
 
     if (request.method === "POST" && url.pathname === "/api/shutdown") {
       json(response, 200, { ok: true });
-      server.close();
+      server.close(() => process.exit(0));
+      server.closeIdleConnections?.();
+      const forceExit = setTimeout(() => {
+        server.closeAllConnections?.();
+        process.exit(0);
+      }, 500);
+      forceExit.unref();
       return;
     }
 
@@ -428,6 +433,7 @@ const server = createServer(async (request, response) => {
       setLocale(extractLocale(request));
       const project = await loadProject();
       json(response, 200, {
+        ok: true,
         ...validateProject(project),
         previewReady: await generatedPreviewReady(project)
       });
@@ -541,8 +547,15 @@ const server = createServer(async (request, response) => {
 
     if (request.method === "GET") {
       const filePath = resolveDesignerFile(url.pathname);
-      if (filePath) {
+      if (filePath && await fileExists(filePath)) {
         await serveFile(response, filePath);
+        return;
+      }
+      if (
+        !url.pathname.startsWith("/api/") &&
+        !path.extname(url.pathname)
+      ) {
+        await serveFile(response, path.join(clientDirectory, "index.html"));
         return;
       }
     }

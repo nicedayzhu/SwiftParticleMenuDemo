@@ -11,6 +11,11 @@ for (let itemIndex = 0; itemIndex < 6; itemIndex += 1) {
 
 const footerY = constants.firstRowCenterY + (6 * constants.rowSpacing);
 assert.equal(model.hitTest(200, footerY, 0, 2), -1, "Previous is disabled on the first page");
+assert.equal(
+  model.hitTest(200, footerY, 0, 1, undefined, true),
+  6,
+  "Previous can return from the first page of a submenu"
+);
 assert.equal(model.hitTest(200, footerY, 1, 2), 6, "Previous is enabled after the first page");
 assert.equal(model.hitTest(constants.canvasHalf, footerY, 0, 2), 7, "Next is enabled before the final page");
 assert.equal(model.hitTest(constants.canvasHalf, footerY, 1, 2), -1, "Next is disabled on the final page");

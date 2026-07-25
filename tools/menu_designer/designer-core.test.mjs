@@ -35,7 +35,7 @@ test("default project exports both existing authoring formats", () => {
     characterSetPresets["full-common"].glyphCorpusFiles
   );
   assert.equal(information.MaximumSequences, 4096);
-  assert.equal(information.Panel.BackgroundOpacity, 1);
+  assert.equal(information.Panel.BackgroundOpacity, 0);
   assert.equal(information.FontSize, 39);
   assert.equal(validateProject(project).glyphCount, 3630);
 });
@@ -48,10 +48,10 @@ test("theme preset becomes generator-safe menu style", () => {
   assert.equal(menu.style.panelTopColor, themePresets.emerald.panelTopColor);
 });
 
-test("information panel opacity is bounded and exported", () => {
+test("information panel background stays transparent for particle glyph output", () => {
   const project = createDefaultProject();
   project.information.panelBackgroundOpacity = 0.35;
-  assert.equal(toParticleTextDefinition(project).Panel.BackgroundOpacity, 0.35);
+  assert.equal(toParticleTextDefinition(project).Panel.BackgroundOpacity, 0);
 
   project.information.panelBackgroundOpacity = -1;
   assert.equal(validateProject(project).project.information.panelBackgroundOpacity, 0);
@@ -156,7 +156,7 @@ test("developer-controlled row count and long row segmentation are exported", ()
   const information = toParticleTextDefinition(project);
   assert.equal(information.Rows.length, 2);
   assert.equal(information.Rows[1].SegmentCount, 3);
-  assert.equal(information.Rows[1].LabelFontSize, 20);
+  assert.equal(information.Rows[1].LabelFontSize, 24);
   assert.equal(information.Rows[1].LabelAlignment, "Right");
   assert.equal(information.Rows[1].RefreshMode, "Once");
 });

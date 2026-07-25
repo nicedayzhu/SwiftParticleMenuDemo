@@ -15,9 +15,22 @@ Run or double-click from the project root:
 menu-studio.cmd
 ```
 
-The dependency-free local service listens only on `127.0.0.1:41737`.
+The local service listens only on `127.0.0.1:41737`. The checked-in `dist`
+bundle runs directly. When the Vue sources are newer than that bundle, the
+launcher rebuilds the client before restarting the local service. For Studio
+frontend development, run:
 
-**Requirements**: [Node.js](https://nodejs.org) ≥ 18 and [PowerShell 7+](https://github.com/PowerShell/PowerShell)
+```powershell
+cd tools\menu_designer
+corepack pnpm install
+corepack pnpm dev
+```
+
+The client uses Vue 3, TypeScript, Pinia, Vite, and Element Plus. It continues
+to use the existing Node API, shared designer core, and PowerShell asset
+pipeline rather than duplicating paging or export rules in the browser.
+
+**Requirements**: [Node.js](https://nodejs.org) ≥ 20.19 and [PowerShell 7+](https://github.com/PowerShell/PowerShell)
 (`pwsh`). Standard Windows PowerShell 5.1 (`powershell.exe`) cannot run the
 asset generators. Verify with `pwsh --version`.
 

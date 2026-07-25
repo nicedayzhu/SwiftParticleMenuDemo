@@ -40,15 +40,59 @@ const DICT = {
   // ==================== index.html ====================
   "locale.switch":             { zh: "切换到英文",                        en: "Switch to Chinese" },
   "app.subtitle":              { zh: "菜单与 HUD 设计器",                en: "Menu & HUD Designer" },
+  "ui.project-name":           { zh: "项目名称",                          en: "Project Name" },
+  "ui.project-overview":       { zh: "项目概览",                          en: "Project Overview" },
+  "ui.workspace":              { zh: "设计工作区",                        en: "Design Workspace" },
+  "ui.appearance":             { zh: "属性检查器",                        en: "Inspector" },
+  "ui.menu-structure":         { zh: "菜单结构",                          en: "Menu Structure" },
+  "ui.selected-item":          { zh: "选中项设置",                        en: "Selected Item" },
+  "ui.info-rows":              { zh: "信息行",                            en: "Information Rows" },
+  "ui.row-settings":           { zh: "信息行设置",                        en: "Row Settings" },
+  "ui.command":                { zh: "聊天命令",                          en: "Chat Command" },
+  "ui.enabled":                { zh: "启用",                              en: "Enabled" },
+  "ui.close-glyph":            { zh: "关闭字符",                          en: "Close Glyph" },
+  "ui.option-accent":          { zh: "独立强调色",                        en: "Item Accent" },
+  "ui.glyph-spacing":          { zh: "字形间距",                          en: "Glyph Spacing" },
+  "ui.label-alignment":        { zh: "标签对齐",                          en: "Label Alignment" },
+  "ui.no-selection":          { zh: "请从结构树中选择一项进行编辑。",    en: "Select an item from the tree to edit it." },
+  "ui.add-root":              { zh: "新增一级项",                        en: "Add Root Item" },
+  "ui.add-child":             { zh: "新增子项",                          en: "Add Child" },
+  "ui.move-up":               { zh: "上移",                              en: "Move Up" },
+  "ui.move-down":             { zh: "下移",                              en: "Move Down" },
+  "ui.remove":                { zh: "删除",                              en: "Delete" },
+  "ui.real-output":           { zh: "真实生成资源",                      en: "Generated Assets" },
+  "ui.preview-ready":         { zh: "资源已同步",                        en: "Assets Synced" },
+  "ui.preview-dirty":         { zh: "等待刷新",                          en: "Refresh Queued" },
+  "ui.preview-syncing":       { zh: "正在生成",                          en: "Generating" },
+  "ui.preview-error":         { zh: "刷新失败",                          en: "Refresh Failed" },
+  "ui.refresh-preview":       { zh: "刷新真实预览",                      en: "Refresh Preview" },
+  "ui.retry":                 { zh: "重试",                              en: "Retry" },
+  "ui.fullscreen":            { zh: "全屏查看",                          en: "Fullscreen" },
+  "ui.reopen":                { zh: "重新打开菜单",                      en: "Reopen Menu" },
+  "ui.build-log":             { zh: "构建日志",                          en: "Build Log" },
+  "ui.output-files":          { zh: "生成产物",                          en: "Generated Files" },
+  "ui.open-preview":          { zh: "独立预览",                          en: "Standalone Preview" },
+  "ui.menu-stub":             { zh: "菜单 Action Stub",                  en: "Menu Action Stub" },
+  "ui.text-stub":             { zh: "动态文字 Stub",                     en: "Text Binding Stub" },
+  "ui.errors":                { zh: "错误",                              en: "Errors" },
+  "ui.warnings":              { zh: "警告",                              en: "Warnings" },
+  "ui.actions-unit":          { zh: "项",                                en: "actions" },
+  "ui.pages-unit":            { zh: "页",                                en: "pages" },
+  "ui.rows-unit":             { zh: "行",                                en: "rows" },
+  "ui.segments-unit":         { zh: "段",                                en: "segments" },
+  "ui.glyphs-unit":           { zh: "字形",                              en: "glyphs" },
+  "ui.import-success":        { zh: "项目已导入",                        en: "Project imported" },
+  "ui.operation-failed":      { zh: "操作失败",                          en: "Operation failed" },
+  "ui.unsaved-hint":          { zh: "编辑会自动刷新预览；保存后写入项目源文件。", en: "Edits refresh the preview automatically; Save writes the project source file." },
   "action.import":             { zh: "导入项目",                          en: "Import Project" },
   "action.export":             { zh: "导出项目",                          en: "Export Project" },
   "action.save":               { zh: "保存设计",                          en: "Save Design" },
   "action.generate":           { zh: "生成工程",                          en: "Generate Project" },
   "nav.type":                  { zh: "界面类型",                          en: "View Type" },
   "tab.interactive":           { zh: "交互菜单",                          en: "Interactive Menu" },
-  "tab.interactive.desc":      { zh: "层级、分页与选择行为",              en: "Hierarchy, pagination &amp; selection" },
+  "tab.interactive.desc":      { zh: "层级、分页与选择行为",              en: "Hierarchy, pagination & selection" },
   "tab.information":           { zh: "信息面板",                          en: "Information Panel" },
-  "tab.information.desc":      { zh: "实时字段与动态文字",                en: "Live fields &amp; dynamic text" },
+  "tab.information.desc":      { zh: "实时字段与动态文字",                en: "Live fields & dynamic text" },
 
   "panel.design":              { zh: "设计",                              en: "Design" },
   "panel.appearance":          { zh: "外观与布局",                        en: "Appearance & Layout" },
@@ -82,7 +126,7 @@ const DICT = {
   "gen.elapsed.unit":          { zh: "秒",                                en: "s" },
   "gen.note":                  { zh: "生成期间已锁定编辑，完成前请勿关闭此页面。", en: "Editing is locked during generation. Do not close this page until complete." },
 
-  // ==================== studio.js - labels ====================
+  // ==================== Studio UI - labels ====================
   "source.player_speed":       { zh: "玩家实时速度",                      en: "Player Speed" },
   "source.player_name":        { zh: "玩家名称",                          en: "Player Name" },
   "source.steamid64":          { zh: "SteamID64",                         en: "SteamID64" },
@@ -124,7 +168,7 @@ const DICT = {
   "field.font-size-abbr":      { zh: "字号",                              en: "Size" },
   "field.color-abbr":          { zh: "颜色",                              en: "Color" },
 
-  "button.color-default":      { zh: "默认",                              en: "Auto" },
+  "button.color-default":      { zh: "恢复主题色",                        en: "Use Theme Color" },
 
   "field.dynamic-font-size":   { zh: "动态字形源字号",                    en: "Dynamic Glyph Source Font Size" },
   "field.dynamic-font-unit":   { zh: "px 源图",                           en: "px source" },
@@ -174,7 +218,7 @@ const DICT = {
   "button.move-down":          { zh: "下移",                              en: "Move Down" },
   "button.delete":             { zh: "删除",                              en: "Delete" },
 
-  // ==================== studio.js - preview ====================
+  // ==================== Studio UI - preview ====================
   "preview.closed":            { zh: "菜单已关闭。点击“重新打开 !pmenu”继续验证。", en: "Menu closed. Click \"Reopen !pmenu\" to continue verification." },
   "preview.open-submenu":      { zh: "真实图层命中：{title} · 打开子菜单", en: "Layer hit: {title} · Open submenu" },
   "preview.activate-action":   { zh: '真实图层命中：{title} · HandleMenuAction("{id}")', en: 'Layer hit: {title} · HandleMenuAction("{id}")' },
@@ -218,7 +262,7 @@ const DICT = {
   "canvas.refresh-failed":     { zh: "真实图层刷新失败：{error}",         en: "Real layer refresh failed: {error}" },
   "canvas.resource-failed":    { zh: "最终资源刷新失败：{error}",         en: "Final resource refresh failed: {error}" },
 
-  // ==================== studio.js - build state ====================
+  // ==================== Studio UI - build state ====================
   "build.saving":              { zh: "正在保存",                          en: "Saving" },
   "build.saving-desc":         { zh: "校验并写入 menu_studio_project.json…", en: "Validating and writing menu_studio_project.json…" },
   "build.saved":               { zh: "设计已保存",                        en: "Design Saved" },
@@ -249,7 +293,7 @@ const DICT = {
   "project.loaded":            { zh: "项目已载入",                        en: "Project Loaded" },
   "project.init-failed":       { zh: "设计器初始化失败",                  en: "Designer Initialization Failed" },
 
-  // ==================== studio.js - card list ====================
+  // ==================== Studio UI - card list ====================
   "card.submenu":              { zh: "{count} 个子项",                    en: "{count} children" },
 
   // ==================== designer-core.mjs - presets ====================

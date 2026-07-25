@@ -31,7 +31,14 @@
       : `menu_item_${itemIndex + 1}_page_${pageIndex + 1}_idle.png`;
   }
 
-  function hitTest(canvasX, canvasY, pageIndex, pageCount, enabledItems) {
+  function hitTest(
+    canvasX,
+    canvasY,
+    pageIndex,
+    pageCount,
+    enabledItems,
+    hasPrevious = pageIndex > 0
+  ) {
     const normalizedX = (canvasX - constants.canvasHalf) / constants.canvasHalf;
     if (Math.abs(normalizedX) > constants.cursorXLimit) {
       return -1;
@@ -51,7 +58,7 @@
     }
 
     if (normalizedX <= constants.previousMaxX) {
-      return pageIndex > 0 ? 6 : -1;
+      return hasPrevious ? 6 : -1;
     }
     if (normalizedX >= constants.nextMinX && normalizedX <= constants.nextMaxX) {
       return pageIndex + 1 < pageCount ? 7 : -1;

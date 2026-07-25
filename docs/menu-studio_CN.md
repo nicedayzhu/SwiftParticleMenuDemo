@@ -33,9 +33,19 @@ menu-studio.cmd
 .\menu-studio.cmd
 ```
 
-设计器只监听本机 `127.0.0.1:41737`，不依赖 npm 安装或外部网络。再次启动会复用已经运行的本地服务。
+设计器只监听本机 `127.0.0.1:41737`。仓库内的 `dist` 可直接运行；如果 Vue 源码比
+生产包更新，启动器会先自动执行一次前端构建并重启本地服务。首次参与 Studio 前端开发时执行：
 
-**环境要求**：[Node.js](https://nodejs.org) ≥ 18 以及 [PowerShell 7+](https://github.com/PowerShell/PowerShell)
+```powershell
+cd tools\menu_designer
+corepack pnpm install
+corepack pnpm dev
+```
+
+前端采用 Vue 3、TypeScript、Pinia、Vite 与 Element Plus；正式资源生成仍使用原有
+Node API 和 PowerShell 链路，不会在浏览器中复制分页或导出规则。
+
+**环境要求**：[Node.js](https://nodejs.org) ≥ 20.19 以及 [PowerShell 7+](https://github.com/PowerShell/PowerShell)
 （`pwsh`）。普通 Windows PowerShell 5.1 (`powershell.exe`) 无法运行资源生成器。
 执行 `pwsh --version` 确认已安装。
 
@@ -140,12 +150,18 @@ ResourceCompiler 生成并部署。Studio 底部会明确显示这两个阶段�
 
 ## 工具实现
 
-工具本身没有第三方前端依赖：
+Studio 前端采用可维护的 Vue 3 模块结构：
 
 - `tools/menu_designer/index.html`
-- `tools/menu_designer/studio.js`
-- `tools/menu_designer/studio.css`
+- `tools/menu_designer/src/components/`
+- `tools/menu_designer/src/stores/`
+- `tools/menu_designer/src/api/`
+- `tools/menu_designer/src/styles/`
 - `tools/menu_designer/server.mjs`
 - `tools/menu_designer/designer-core.mjs`
+
+Pinia 只管理项目、预览与构建状态；规范化、校验和两种正式定义仍统一复用
+`designer-core.mjs`。Element Plus 负责表单、树、反馈、步骤和抽屉等高密度 Studio
+控件，Vite 构建产物由原有 Node 本地服务托管。
 
 本地服务只允许写入项目固定的 authoring 输出文件，构建命令也固定为现有 `build_menu.ps1`，不会执行浏览器传入的任意命令或路径。

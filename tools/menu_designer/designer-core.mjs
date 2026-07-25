@@ -375,7 +375,7 @@ export function normalizeProject(rawProject) {
       command: "ptext",
       title: text(information.title, "PLAYER INFORMATION").trim() || "PLAYER INFORMATION",
       subtitle: text(information.subtitle, "LIVE PLAYER DATA"),
-      footer: text(information.footer, "PARTICLE HUD · SERVER CONTROLLED"),
+      footer: text(information.footer, "PARTICLE HUD · LIVE"),
       theme: normalizeTheme(information.theme ?? "midnight-blue"),
       // Information panels use transparent static chrome. Keep the legacy
       // field in the project model for backward-compatible imports, but never
