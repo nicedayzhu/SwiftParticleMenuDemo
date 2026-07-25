@@ -121,6 +121,11 @@ const DICT = {
   "group.glyph":               { zh: "字形",                              en: "Glyphs" },
   "field.character-set":       { zh: "字符包",                            en: "Character Set" },
 
+  "field.font-size-abbr":      { zh: "字号",                              en: "Size" },
+  "field.color-abbr":          { zh: "颜色",                              en: "Color" },
+
+  "button.color-default":      { zh: "默认",                              en: "Auto" },
+
   "field.dynamic-font-size":   { zh: "动态字形源字号",                    en: "Dynamic Glyph Source Font Size" },
   "field.dynamic-font-unit":   { zh: "px 源图",                           en: "px source" },
   "hint.dynamic-font-size":    { zh: "这是 64×64 字形源图字号，不是游戏屏幕像素；动态内容共用一套字形图集。", en: "This is the 64×64 source glyph font size, not game screen pixels; all dynamic content shares one glyph atlas." },

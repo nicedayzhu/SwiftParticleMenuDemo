@@ -64,6 +64,17 @@ function Test-IsCjkRune {
         ($Value -ge 0x30000 -and $Value -le 0x323AF)
 }
 
+function ConvertTo-PTAssetColor {
+    param([string]$Value)
+
+    if ($Value -match '^#([0-9A-Fa-f]{6})$') {
+        $r = [Convert]::ToByte($Matches[1].Substring(0, 2), 16)
+        $g = [Convert]::ToByte($Matches[1].Substring(2, 2), 16)
+        $b = [Convert]::ToByte($Matches[1].Substring(4, 2), 16)
+        return [System.Drawing.Color]::FromArgb(255, $r, $g, $b)
+    }
+    throw "Particle Text color must be a #RRGGBB hex string, got: $Value"
+}
 function Get-ParticleTextPalette {
     param([string]$StylePreset)
 
@@ -246,7 +257,13 @@ function New-PanelBitmap {
         [object]$Palette,
         [double]$BackgroundOpacity,
         [switch]$TextOnly,
-        [string]$Path
+        [string]$Path,
+        [int]$TitleFontSize = 23,
+        [int]$SubtitleFontSize = 15,
+        [int]$FooterFontSize = 13,
+        [System.Drawing.Color]$TitleColor,
+        [System.Drawing.Color]$SubtitleColor,
+        [System.Drawing.Color]$FooterColor
     )
 
     $bitmap = [System.Drawing.Bitmap]::new(
@@ -267,28 +284,30 @@ function New-PanelBitmap {
             [System.Drawing.Color]::FromArgb($shadowAlpha, 0, 0, 0))
         $panelBrush = [System.Drawing.SolidBrush]::new(
             [System.Drawing.Color]::FromArgb($panelAlpha, $Palette.Background))
+        $titleBrushColor = if ($PSBoundParameters.ContainsKey("TitleColor")) { $TitleColor } else { $Palette.Text }
+        $subtitleBrushColor = if ($PSBoundParameters.ContainsKey("SubtitleColor")) { $SubtitleColor } else { [System.Drawing.Color]::FromArgb(220, $Palette.Muted) }
+        $footerBrushColor = if ($PSBoundParameters.ContainsKey("FooterColor")) { $FooterColor } else { [System.Drawing.Color]::FromArgb(220, $Palette.Muted) }
         $accentBrush = [System.Drawing.SolidBrush]::new(
             $Palette.Accent)
-        $titleBrush = [System.Drawing.SolidBrush]::new(
-            $Palette.Text)
-        $mutedBrush = [System.Drawing.SolidBrush]::new(
-            [System.Drawing.Color]::FromArgb(220, $Palette.Muted))
+        $titleBrush = [System.Drawing.SolidBrush]::new($titleBrushColor)
+        $mutedBrush = [System.Drawing.SolidBrush]::new($subtitleBrushColor)
+        $footerBrush = [System.Drawing.SolidBrush]::new($footerBrushColor)
         $dividerPen = [System.Drawing.Pen]::new(
             [System.Drawing.Color]::FromArgb(100, $Palette.Accent),
             1)
         $titleFont = [System.Drawing.Font]::new(
             "Segoe UI Semibold",
-            23,
+            [single]$TitleFontSize,
             [System.Drawing.FontStyle]::Bold,
             [System.Drawing.GraphicsUnit]::Pixel)
         $subtitleFont = [System.Drawing.Font]::new(
             "Segoe UI",
-            15,
+            [single]$SubtitleFontSize,
             [System.Drawing.FontStyle]::Regular,
             [System.Drawing.GraphicsUnit]::Pixel)
         $footerFont = [System.Drawing.Font]::new(
             "Segoe UI Semibold",
-            13,
+            [single]$FooterFontSize,
             [System.Drawing.FontStyle]::Bold,
             [System.Drawing.GraphicsUnit]::Pixel)
         try {
@@ -367,12 +386,15 @@ function New-PanelBitmap {
             if (!$TextOnly) {
                 $graphics.FillEllipse($accentBrush, $left + 37, $footerY + 4, 7, 7)
             }
-            $graphics.DrawString($Footer, $footerFont, $mutedBrush, $left + 52, $footerY)
+            $graphics.DrawString($Footer, $footerFont, $footerBrush, $left + 52, $footerY)
         }
         finally {
             $footerFont.Dispose()
             $subtitleFont.Dispose()
             $titleFont.Dispose()
+            $titleBrush.Dispose()
+            $mutedBrush.Dispose()
+            $footerBrush.Dispose()
             $dividerPen.Dispose()
             $mutedBrush.Dispose()
             $titleBrush.Dispose()
@@ -936,22 +958,46 @@ if ($PreviewOnly) {
     if ($panelBackgroundOpacity -lt 0 -or $panelBackgroundOpacity -gt 1) {
         throw "Particle Text Panel.BackgroundOpacity must be between 0 and 1."
     }
+    $panelTitleFontSize = [int](Get-JsonValue $panel "TitleFontSize" 23)
+    $panelSubtitleFontSize = [int](Get-JsonValue $panel "SubtitleFontSize" 15)
+    $panelFooterFontSize = [int](Get-JsonValue $panel "FooterFontSize" 13)
+    if ($panelTitleFontSize -lt 8 -or $panelTitleFontSize -gt 72) {
+        throw "Particle Text Panel.TitleFontSize must be between 8 and 72."
+    }
+    if ($panelSubtitleFontSize -lt 8 -or $panelSubtitleFontSize -gt 72) {
+        throw "Particle Text Panel.SubtitleFontSize must be between 8 and 72."
+    }
+    if ($panelFooterFontSize -lt 8 -or $panelFooterFontSize -gt 72) {
+        throw "Particle Text Panel.FooterFontSize must be between 8 and 72."
+    }
+    $panelTitleColorValue = Get-JsonValue $panel "TitleColor" ""
+    $panelSubtitleColorValue = Get-JsonValue $panel "SubtitleColor" ""
+    $panelFooterColorValue = Get-JsonValue $panel "FooterColor" ""
 
     $palette = Get-ParticleTextPalette -StylePreset $panelStylePreset
     $geometry = Get-PanelGeometry -Rows @($rows) -FrameSize $frameSize
     New-Item -ItemType Directory -Force -Path $OutputDir, (Split-Path -Parent $PreviewPath) | Out-Null
     $panelPath = Join-Path $OutputDir "${resourceName}_panel.png"
-    New-PanelBitmap `
-        -Title $panelTitle `
-        -Subtitle $panelSubtitle `
-        -Footer $panelFooter `
-        -FontFamily $fontFamily `
-        -Rows @($rows) `
-        -Geometry $geometry `
-        -Palette $palette `
-        -BackgroundOpacity 0.0 `
-        -TextOnly `
-        -Path $panelPath
+
+    $panelBitmapParams = @{
+        Title = $panelTitle
+        Subtitle = $panelSubtitle
+        Footer = $panelFooter
+        FontFamily = $fontFamily
+        Rows = @($rows)
+        Geometry = $geometry
+        Palette = $palette
+        BackgroundOpacity = 0.0
+        TextOnly = $true
+        Path = $panelPath
+        TitleFontSize = $panelTitleFontSize
+        SubtitleFontSize = $panelSubtitleFontSize
+        FooterFontSize = $panelFooterFontSize
+    }
+    if ($panelTitleColorValue) { $panelBitmapParams.TitleColor = ConvertTo-PTAssetColor -Value $panelTitleColorValue }
+    if ($panelSubtitleColorValue) { $panelBitmapParams.SubtitleColor = ConvertTo-PTAssetColor -Value $panelSubtitleColorValue }
+    if ($panelFooterColorValue) { $panelBitmapParams.FooterColor = ConvertTo-PTAssetColor -Value $panelFooterColorValue }
+    New-PanelBitmap @panelBitmapParams
     $backdropPreviewPath = Join-Path $OutputDir "${resourceName}_panel_backdrop.png"
     $backdropPreviewOpacity = [double](Get-JsonValue $panel "BackdropOpacity" 0.55)
     New-PanelBackdrop `
@@ -1154,6 +1200,21 @@ $panelBackgroundOpacity = [double](Get-JsonValue $panel "BackgroundOpacity" 1.0)
 if ($panelBackgroundOpacity -lt 0 -or $panelBackgroundOpacity -gt 1) {
     throw "Particle Text Panel.BackgroundOpacity must be between 0 and 1."
 }
+$panelTitleFontSize = [int](Get-JsonValue $panel "TitleFontSize" 23)
+$panelSubtitleFontSize = [int](Get-JsonValue $panel "SubtitleFontSize" 15)
+$panelFooterFontSize = [int](Get-JsonValue $panel "FooterFontSize" 13)
+if ($panelTitleFontSize -lt 8 -or $panelTitleFontSize -gt 72) {
+    throw "Particle Text Panel.TitleFontSize must be between 8 and 72."
+}
+if ($panelSubtitleFontSize -lt 8 -or $panelSubtitleFontSize -gt 72) {
+    throw "Particle Text Panel.SubtitleFontSize must be between 8 and 72."
+}
+if ($panelFooterFontSize -lt 8 -or $panelFooterFontSize -gt 72) {
+    throw "Particle Text Panel.FooterFontSize must be between 8 and 72."
+}
+$panelTitleColorValue = Get-JsonValue $panel "TitleColor" ""
+$panelSubtitleColorValue = Get-JsonValue $panel "SubtitleColor" ""
+$panelFooterColorValue = Get-JsonValue $panel "FooterColor" ""
 $palette = Get-ParticleTextPalette -StylePreset $panelStylePreset
 $layoutX = [double](Get-JsonValue $layout "X" 0.0)
 $layoutY = [double](Get-JsonValue $layout "Y" 0.0)
@@ -1173,17 +1234,25 @@ $geometry = Get-PanelGeometry `
 # avoids spreading fixed CJK labels over dozens of glyph-bank entities while
 # live values remain independently updatable CP-backed glyph segments.
 $panelPath = Join-Path $OutputDir "${resourceName}_panel.png"
-New-PanelBitmap `
-    -Title $panelTitle `
-    -Subtitle $panelSubtitle `
-    -Footer $panelFooter `
-    -FontFamily $fontFamily `
-    -Rows @($rows) `
-    -Geometry $geometry `
-    -Palette $palette `
-    -BackgroundOpacity 0.0 `
-    -TextOnly `
-    -Path $panelPath
+$panelBitmapParams = @{
+    Title = $panelTitle
+    Subtitle = $panelSubtitle
+    Footer = $panelFooter
+    FontFamily = $fontFamily
+    Rows = @($rows)
+    Geometry = $geometry
+    Palette = $palette
+    BackgroundOpacity = 0.0
+    TextOnly = $true
+    Path = $panelPath
+    TitleFontSize = $panelTitleFontSize
+    SubtitleFontSize = $panelSubtitleFontSize
+    FooterFontSize = $panelFooterFontSize
+}
+if ($panelTitleColorValue) { $panelBitmapParams.TitleColor = ConvertTo-PTAssetColor -Value $panelTitleColorValue }
+if ($panelSubtitleColorValue) { $panelBitmapParams.SubtitleColor = ConvertTo-PTAssetColor -Value $panelSubtitleColorValue }
+if ($panelFooterColorValue) { $panelBitmapParams.FooterColor = ConvertTo-PTAssetColor -Value $panelFooterColorValue }
+New-PanelBitmap @panelBitmapParams
 New-TextureDefinition `
     -TextureName "${resourceName}_panel" `
     -Path (Join-Path $OutputDir "${resourceName}_panel.vtex")

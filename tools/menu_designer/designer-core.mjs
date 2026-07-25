@@ -382,6 +382,18 @@ export function normalizeProject(rawProject) {
       // expose a background surface in generated Particle Text assets.
       panelBackgroundOpacity: 0,
       backdropOpacity: boundedNumber(information.backdropOpacity, 0.55, 0, 1),
+      titleFontSize: boundedNumber(information.titleFontSize, 23, 8, 72),
+      subtitleFontSize: boundedNumber(information.subtitleFontSize, 15, 8, 72),
+      footerFontSize: boundedNumber(information.footerFontSize, 13, 8, 72),
+      titleColor: HEX_COLOR_PATTERN.test(text(information.titleColor))
+        ? information.titleColor.toUpperCase()
+        : "",
+      subtitleColor: HEX_COLOR_PATTERN.test(text(information.subtitleColor))
+        ? information.subtitleColor.toUpperCase()
+        : "",
+      footerColor: HEX_COLOR_PATTERN.test(text(information.footerColor))
+        ? information.footerColor.toUpperCase()
+        : "",
       positionPreset: Object.hasOwn(informationPositionPresets, information.positionPreset)
         ? information.positionPreset : "Center",
       layoutX: boundedNumber(information.layoutX, 0, -5, 5),
@@ -601,7 +613,13 @@ export function toParticleTextDefinition(rawProject) {
       Footer: project.information.footer,
       StylePreset: project.information.theme,
       BackgroundOpacity: 0,
-      BackdropOpacity: project.information.backdropOpacity
+      BackdropOpacity: project.information.backdropOpacity,
+      TitleFontSize: project.information.titleFontSize ?? 23,
+      SubtitleFontSize: project.information.subtitleFontSize ?? 15,
+      FooterFontSize: project.information.footerFontSize ?? 13,
+      ...(project.information.titleColor ? { TitleColor: project.information.titleColor } : {}),
+      ...(project.information.subtitleColor ? { SubtitleColor: project.information.subtitleColor } : {}),
+      ...(project.information.footerColor ? { FooterColor: project.information.footerColor } : {})
     },
     Rows: project.information.rows.map((row) => ({
       Id: row.id,

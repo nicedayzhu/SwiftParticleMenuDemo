@@ -224,9 +224,39 @@ function renderProperties() {
   elements.properties.innerHTML = `
     <section class="field-group">
       <p class="field-group-title">${escapeHtml(t("group.panel-content"))}</p>
-      ${field(t("field.panel-title"), "information.title", information.title)}
-      ${field(t("field.subtitle"), "information.subtitle", information.subtitle)}
-      ${field(t("field.panel-footer"), "information.footer", information.footer)}
+      <div class="field">
+        <label for="field-information.title">${escapeHtml(t("field.panel-title"))}</label>
+        <div style="display:flex;gap:4px;align-items:end">
+          <input id="field-information.title" type="text" value="${escapeHtml(information.title)}" data-bind="information.title" style="flex:1 1 0">
+          <input id="field-information.titleFontSize" type="number" min="8" max="72" style="width:46px;min-height:36px;padding:0 4px;font-size:11px;text-align:center"
+                 value="${information.titleFontSize ?? 23}" data-bind="information.titleFontSize" title="${escapeHtml(t("field.font-size-abbr"))}">
+          <input id="field-information.titleColor" type="color" style="width:34px;min-height:36px;padding:1px;cursor:pointer;flex-shrink:0"
+                 value="${information.titleColor || "#808080"}" data-bind="information.titleColor" title="${escapeHtml(t("field.color-abbr"))}">
+          <button class="list-action" type="button" data-action="reset-color" data-value="information.titleColor" style="font-size:9px;width:auto;padding:2px 5px;flex-shrink:0">${escapeHtml(t("button.color-default"))}</button>
+        </div>
+      </div>
+      <div class="field">
+        <label for="field-information.subtitle">${escapeHtml(t("field.subtitle"))}</label>
+        <div style="display:flex;gap:4px;align-items:end">
+          <input id="field-information.subtitle" type="text" value="${escapeHtml(information.subtitle)}" data-bind="information.subtitle" style="flex:1 1 0">
+          <input id="field-information.subtitleFontSize" type="number" min="8" max="72" style="width:46px;min-height:36px;padding:0 4px;font-size:11px;text-align:center"
+                 value="${information.subtitleFontSize ?? 15}" data-bind="information.subtitleFontSize" title="${escapeHtml(t("field.font-size-abbr"))}">
+          <input id="field-information.subtitleColor" type="color" style="width:34px;min-height:36px;padding:1px;cursor:pointer;flex-shrink:0"
+                 value="${information.subtitleColor || "#808080"}" data-bind="information.subtitleColor" title="${escapeHtml(t("field.color-abbr"))}">
+          <button class="list-action" type="button" data-action="reset-color" data-value="information.subtitleColor" style="font-size:9px;width:auto;padding:2px 5px;flex-shrink:0">${escapeHtml(t("button.color-default"))}</button>
+        </div>
+      </div>
+      <div class="field">
+        <label for="field-information.footer">${escapeHtml(t("field.panel-footer"))}</label>
+        <div style="display:flex;gap:4px;align-items:end">
+          <input id="field-information.footer" type="text" value="${escapeHtml(information.footer)}" data-bind="information.footer" style="flex:1 1 0">
+          <input id="field-information.footerFontSize" type="number" min="8" max="72" style="width:46px;min-height:36px;padding:0 4px;font-size:11px;text-align:center"
+                 value="${information.footerFontSize ?? 13}" data-bind="information.footerFontSize" title="${escapeHtml(t("field.font-size-abbr"))}">
+          <input id="field-information.footerColor" type="color" style="width:34px;min-height:36px;padding:1px;cursor:pointer;flex-shrink:0"
+                 value="${information.footerColor || "#808080"}" data-bind="information.footerColor" title="${escapeHtml(t("field.color-abbr"))}">
+          <button class="list-action" type="button" data-action="reset-color" data-value="information.footerColor" style="font-size:9px;width:auto;padding:2px 5px;flex-shrink:0">${escapeHtml(t("button.color-default"))}</button>
+        </div>
+      </div>
     </section>
     <section class="field-group">
       <p class="field-group-title">${escapeHtml(t("group.style"))}</p>
@@ -676,7 +706,7 @@ function renderExactInformationPreview() {
   const layoutX = project.information.layoutX ?? 0;
   const layoutY = project.information.layoutY ?? 0;
   const layoutScale = project.information.layoutScale ?? 0.45;
-  const imgPct = 45 * layoutScale / 0.45;
+  const imgPct = Math.min(90, 65 * layoutScale / 0.45);
   const half = imgPct / 2;
   const leftPct = 50 + layoutX * 9.25 - half;
   const topPct = 50 - layoutY * 18.5 - half;
@@ -1122,6 +1152,15 @@ function handleAction(action, pathText, rowIndexText, valueText) {
     case "toggle-info-fullscreen":
       toggleInfoFullscreen();
       return;
+    case "reset-color":
+      if (valueText) {
+        writePath(valueText, "");
+        // Reset the color input visual to placeholder gray
+        const colorInput = document.getElementById(`field-${valueText}`);
+        if (colorInput) colorInput.value = "#808080";
+        generatedResourcesChanged = true;
+      }
+      break;
     case "reopen-exact-preview":
       previewMenuOpen = true;
       lastActivatedAction = "";
@@ -1236,7 +1275,7 @@ function updateInfoFullscreenOverlay(x, y, scale, srcUrl) {
   if (!fs) return;
   const img = fs.querySelector("img");
   if (!img) return;
-  const imgPct = 22.5 * scale / 0.45;
+  const imgPct = Math.min(45, 32.5 * scale / 0.45);
   img.src = srcUrl;
   img.style.width = imgPct + "vw";
   img.style.height = imgPct + "vh";
