@@ -298,6 +298,134 @@ public sealed partial class SwiftParticleMenuDemoPlugin
             "applied for this runtime; regenerate to persist");
     }
 
+    [Command(
+        "ptext_adjust",
+        registerRaw: true,
+        helpText: "Enter or exit WASD layout adjustment for the open information panel.")]
+    public void ToggleParticleTextLayoutAdjustment(ICommandContext context)
+    {
+        var player = context.Sender;
+        if (player?.IsValid != true)
+        {
+            context.Reply("[ParticleText] This command must be run by an in-game player.");
+            return;
+        }
+
+        if (!particleTextDemoSessions.TryGetValue(player.Slot, out var session))
+        {
+            context.Reply("[ParticleText] Open the panel with !ptext first.");
+            return;
+        }
+
+        if (session.IsAdjustingLayout)
+        {
+            ExitParticleTextLayoutAdjustment(player, session, "command");
+            context.Reply(
+                $"[ParticleText] Layout adjustment ended. x={session.Layout.X:F3}, y={session.Layout.Y:F3}.");
+            return;
+        }
+
+        if (!player.IsAlive || player.PlayerPawn is null)
+        {
+            context.Reply("[ParticleText] You must be alive to adjust layout.");
+            return;
+        }
+
+        FreezePlayerForTextLayout(player, session);
+        session.IsAdjustingLayout = true;
+        var border = new string('─', 22);
+        context.Reply(
+            $" {Helper.ChatColors.Grey}{border}{Helper.ChatColors.Default}\n" +
+            $" {Helper.ChatColors.Grey} {Helper.ChatColors.Gold}▶ LAYOUT ADJUST  ◀{Helper.ChatColors.Default}\n" +
+            $" {Helper.ChatColors.Grey} {Helper.ChatColors.Green}W/A/S/D{Helper.ChatColors.Grey}  Move Panel{Helper.ChatColors.Default}\n" +
+            $" {Helper.ChatColors.Grey} {Helper.ChatColors.Green}E{Helper.ChatColors.Grey}        Confirm{Helper.ChatColors.Default}\n" +
+            $" {Helper.ChatColors.Grey} {Helper.ChatColors.Green}R{Helper.ChatColors.Grey}        Cancel{Helper.ChatColors.Default}\n" +
+            $" {Helper.ChatColors.Grey}{border}{Helper.ChatColors.Default}".Colored());
+    }
+
+    private void FreezePlayerForTextLayout(IPlayer player, ParticleTextPanelSession session)
+    {
+        if (session.MoveFrozen || player.PlayerPawn?.IsValid != true)
+            return;
+
+        try
+        {
+            session.OriginalMoveType = player.PlayerPawn.MoveType;
+            session.OriginalActualMoveType = player.PlayerPawn.ActualMoveType;
+            session.MoveFrozen = true;
+
+            Core.Scheduler.NextTick(() =>
+            {
+                if (!particleTextDemoSessions.TryGetValue(session.Slot, out var activeSession) ||
+                    !ReferenceEquals(activeSession, session) ||
+                    !session.MoveFrozen ||
+                    player.PlayerPawn?.IsValid != true)
+                {
+                    return;
+                }
+
+                player.PlayerPawn.MoveType = MoveType_t.MOVETYPE_NONE;
+                player.PlayerPawn.ActualMoveType = MoveType_t.MOVETYPE_NONE;
+                player.PlayerPawn.MoveTypeUpdated();
+            });
+        }
+        catch (Exception ex)
+        {
+            session.MoveFrozen = false;
+            Logger.LogWarning(
+                ex,
+                "Failed to freeze player for text layout adjustment; slot={Slot}.",
+                session.Slot);
+        }
+    }
+
+    private void RestorePlayerAfterTextLayout(IPlayer player, ParticleTextPanelSession session)
+    {
+        if (!session.MoveFrozen || player.PlayerPawn?.IsValid != true)
+            return;
+
+        try
+        {
+            var moveType = session.OriginalMoveType ?? MoveType_t.MOVETYPE_WALK;
+            var actualMoveType = session.OriginalActualMoveType ?? moveType;
+
+            player.PlayerPawn.MoveType = moveType;
+            player.PlayerPawn.ActualMoveType = actualMoveType;
+            player.PlayerPawn.MoveTypeUpdated();
+        }
+        catch (Exception ex)
+        {
+            Logger.LogWarning(
+                ex,
+                "Failed to restore player movement after text layout adjustment; slot={Slot}.",
+                session.Slot);
+        }
+        finally
+        {
+            session.MoveFrozen = false;
+        }
+    }
+
+    private void ExitParticleTextLayoutAdjustment(
+        IPlayer player,
+        ParticleTextPanelSession session,
+        string reason)
+    {
+        if (!session.IsAdjustingLayout)
+            return;
+
+        session.IsAdjustingLayout = false;
+        session.LayoutAdjustX = 0;
+        session.LayoutAdjustY = 0;
+        RestorePlayerAfterTextLayout(player, session);
+        Logger.LogInformation(
+            "PARTICLE_TEXT_ADJUST_END slot={Slot} x={X:F3} y={Y:F3} reason={Reason}.",
+            session.Slot,
+            session.Layout.X,
+            session.Layout.Y,
+            reason);
+    }
+
     private bool InitializeParticleTextRuntime()
     {
         var manifestPath = Path.Combine(
@@ -916,6 +1044,35 @@ public sealed partial class SwiftParticleMenuDemoPlugin
         var buttons = player.PressedButtons;
         var pressed = buttons & ~session.LastButtons;
         session.LastButtons = buttons;
+
+        if (session.IsAdjustingLayout)
+        {
+            const float adjustStep = 0.015f;
+            var deltaX = session.LayoutAdjustX * adjustStep;
+            var deltaY = session.LayoutAdjustY * adjustStep;
+
+            if (deltaX != 0f || deltaY != 0f)
+            {
+                session.Layout = new ParticleTextLayout(
+                    session.Layout.X + deltaX,
+                    session.Layout.Y + deltaY,
+                    session.Layout.Scale);
+                ApplyParticleTextPanelLayout(session);
+            }
+
+            // E/R exit is also handled via OnClientKeyStateChanged for
+            // reliability; the GameButtonFlags path here acts as a fallback.
+            if (HasButton(pressed, GameButtonFlags.E))
+            {
+                ExitParticleTextLayoutAdjustment(player, session, "confirm");
+                player.SendChat(
+                    $"[ParticleText] Layout confirmed: x={session.Layout.X:F3}, y={session.Layout.Y:F3}.");
+                return;
+            }
+
+            return;
+        }
+
         if (HasButton(pressed, GameButtonFlags.R) ||
             HasButton(pressed, GameButtonFlags.Esc))
         {
@@ -926,8 +1083,62 @@ public sealed partial class SwiftParticleMenuDemoPlugin
     private bool HandleParticleTextDemoKey(
         IOnClientKeyStateChangedEvent @event)
     {
+        if (!particleTextDemoSessions.TryGetValue(@event.PlayerId, out var session))
+            return false;
+
+        // Layout adjustment mode: WASD press/release sets movement direction,
+        // E confirms, R cancels. OnClientKeyStateChanged is reliable even when
+        // MoveType is MOVETYPE_NONE (unlike PressedButtons which freezes).
+        if (session.IsAdjustingLayout)
+        {
+            var player = Core.PlayerManager.GetPlayer(@event.PlayerId);
+
+            if (@event.Key == KeyKind.W)
+            {
+                session.LayoutAdjustY = @event.Pressed ? 1 : (session.LayoutAdjustY == 1 ? 0 : session.LayoutAdjustY);
+                return true;
+            }
+            if (@event.Key == KeyKind.S)
+            {
+                session.LayoutAdjustY = @event.Pressed ? -1 : (session.LayoutAdjustY == -1 ? 0 : session.LayoutAdjustY);
+                return true;
+            }
+            if (@event.Key == KeyKind.A)
+            {
+                session.LayoutAdjustX = @event.Pressed ? -1 : (session.LayoutAdjustX == -1 ? 0 : session.LayoutAdjustX);
+                return true;
+            }
+            if (@event.Key == KeyKind.D)
+            {
+                session.LayoutAdjustX = @event.Pressed ? 1 : (session.LayoutAdjustX == 1 ? 0 : session.LayoutAdjustX);
+                return true;
+            }
+            if (@event.Key == KeyKind.E && @event.Pressed)
+            {
+                if (player?.IsValid == true)
+                {
+                    ExitParticleTextLayoutAdjustment(player, session, "confirm");
+                    player.SendChat(
+                        $"[ParticleText] Layout confirmed: x={session.Layout.X:F3}, y={session.Layout.Y:F3}.");
+                }
+                return true;
+            }
+            if (@event.Key == KeyKind.R && @event.Pressed)
+            {
+                if (player?.IsValid == true)
+                {
+                    ExitParticleTextLayoutAdjustment(player, session, "cancel");
+                    player.SendChat(
+                        $"[ParticleText] Layout adjustment ended. x={session.Layout.X:F3}, y={session.Layout.Y:F3}.");
+                }
+                return true;
+            }
+
+            return false;
+        }
+
+        // Normal (non-adjustment) mode: R and Esc close the panel.
         if (!@event.Pressed ||
-            !particleTextDemoSessions.ContainsKey(@event.PlayerId) ||
             (@event.Key != KeyKind.R && @event.Key != KeyKind.Esc))
         {
             return false;
@@ -985,6 +1196,13 @@ public sealed partial class SwiftParticleMenuDemoPlugin
             return;
 
         particleTextDemoChatToggleAtMs.Remove(slot);
+
+        var restorePlayer = Core.PlayerManager.GetPlayer(slot);
+        if (restorePlayer?.IsValid == true)
+        {
+            RestorePlayerAfterTextLayout(restorePlayer, session);
+        }
+
         var particleRefs = session.GetParticleRefsSnapshot();
         Logger.LogInformation(
             "PARTICLE_TEXT_PANEL_CLOSE slot={Slot} reason={Reason} entities={Entities}.",
@@ -1070,6 +1288,12 @@ public sealed partial class SwiftParticleMenuDemoPlugin
         public ParticleTextLayout Layout { get; set; } = layout;
         public Vector SpawnPosition { get; } = spawnPosition;
         public GameButtonFlags LastButtons { get; set; }
+        public bool IsAdjustingLayout { get; set; }
+        public bool MoveFrozen { get; set; }
+        public int LayoutAdjustX { get; set; }
+        public int LayoutAdjustY { get; set; }
+        public MoveType_t? OriginalMoveType { get; set; }
+        public MoveType_t? OriginalActualMoveType { get; set; }
         public void SetPanelParticle(CParticleSystem particle)
         {
             ArgumentNullException.ThrowIfNull(particle);
