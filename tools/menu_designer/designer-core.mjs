@@ -1,3 +1,5 @@
+import { t } from "./i18n.mjs";
+
 const ACTION_ID_PATTERN = /^[A-Za-z][A-Za-z0-9._-]*$/;
 const HEX_COLOR_PATTERN = /^#[0-9A-Fa-f]{6}$/;
 
@@ -97,64 +99,66 @@ export const characterSetPresets = Object.freeze({
   })
 });
 
-const defaultInformationRows = Object.freeze([
-  Object.freeze({
-    id: "speed",
-    label: "速度",
-    source: "player_speed",
-    dataKind: "integer",
-    sample: "250",
-    labelFontSize: 24,
-    labelAlignment: "Left",
-    maxCharacters: 4,
-    alignment: "Right",
-    extraGlyphs: "",
-    refreshMode: "Poll",
-    updateIntervalMs: 250
-  }),
-  Object.freeze({
-    id: "player_name",
-    label: "玩家名称",
-    source: "player_name",
-    dataKind: "text",
-    sample: "PlayerA",
-    labelFontSize: 24,
-    labelAlignment: "Left",
-    maxCharacters: 14,
-    alignment: "Right",
-    extraGlyphs: "",
-    refreshMode: "Once",
-    updateIntervalMs: 996
-  }),
-  Object.freeze({
-    id: "level",
-    label: "等级",
-    source: "custom",
-    dataKind: "integer",
-    sample: "45",
-    labelFontSize: 24,
-    labelAlignment: "Left",
-    maxCharacters: 4,
-    alignment: "Right",
-    extraGlyphs: "",
-    refreshMode: "Push",
-    updateIntervalMs: 1000
-  }),
-  Object.freeze({
-    id: "custom_4",
-    label: "自定义信息 4",
-    source: "custom",
-    dataKind: "text",
-    sample: "示例",
-    labelFontSize: 24,
-    labelAlignment: "Left",
-    maxCharacters: 7,
-    alignment: "Right",
-    extraGlyphs: "",
-    refreshMode: "Push",
-    updateIntervalMs: 1000
-  })
-]);
+function buildDefaultInformationRows() {
+  return [
+    {
+      id: "speed",
+      label: t("default.row.speed"),
+      source: "player_speed",
+      dataKind: "integer",
+      sample: "250",
+      labelFontSize: 24,
+      labelAlignment: "Left",
+      maxCharacters: 4,
+      alignment: "Right",
+      extraGlyphs: "",
+      refreshMode: "Poll",
+      updateIntervalMs: 250
+    },
+    {
+      id: "player_name",
+      label: t("default.row.player_name"),
+      source: "player_name",
+      dataKind: "text",
+      sample: "PlayerA",
+      labelFontSize: 24,
+      labelAlignment: "Left",
+      maxCharacters: 14,
+      alignment: "Right",
+      extraGlyphs: "",
+      refreshMode: "Once",
+      updateIntervalMs: 996
+    },
+    {
+      id: "level",
+      label: t("default.row.level"),
+      source: "custom",
+      dataKind: "integer",
+      sample: "45",
+      labelFontSize: 24,
+      labelAlignment: "Left",
+      maxCharacters: 4,
+      alignment: "Right",
+      extraGlyphs: "",
+      refreshMode: "Push",
+      updateIntervalMs: 1000
+    },
+    {
+      id: "custom_4",
+      label: t("default.row.custom", { index: 4 }),
+      source: "custom",
+      dataKind: "text",
+      sample: t("default.sample"),
+      labelFontSize: 24,
+      labelAlignment: "Left",
+      maxCharacters: 7,
+      alignment: "Right",
+      extraGlyphs: "",
+      refreshMode: "Push",
+      updateIntervalMs: 1000
+    }
+  ];
+}
 
 function clone(value) {
   return JSON.parse(JSON.stringify(value));
@@ -210,7 +214,7 @@ function normalizeOptions(rawOptions, usedIds = new Set(), path = "") {
   const result = [];
 
   options.forEach((rawOption, index) => {
-    const title = text(rawOption?.title, `Option ${index + 1}`).trim();
+    const title = text(rawOption?.title, t("default.option.title", { index: index + 1 })).trim();
     let id = text(rawOption?.id).trim() || slugify(title, `item_${index + 1}`);
     const baseId = id;
     let suffix = 2;
@@ -237,8 +241,8 @@ function normalizeOptions(rawOptions, usedIds = new Set(), path = "") {
   if (result.length === 0 && path.length === 0) {
     result.push({
       id: "first_action",
-      title: "First action",
-      subtitle: "Describe what this action does",
+      title: t("default.option.title", { index: 1 }),
+      subtitle: t("default.option.subtitle"),
       accent: "",
       children: []
     });
@@ -271,11 +275,11 @@ export function countMenuPages(options) {
 function normalizeInformationRows(rawRows) {
   const rows = Array.isArray(rawRows) && rawRows.length > 0
     ? rawRows
-    : defaultInformationRows;
+    : buildDefaultInformationRows();
   const usedIds = new Set();
   return rows.map((rawRow, index) => {
-    const label = text(rawRow?.label, `信息 ${index + 1}`).trim() ||
-      `信息 ${index + 1}`;
+    const label = text(rawRow?.label, t("default.row.custom", { index: index + 1 })).trim() ||
+      t("default.row.custom", { index: index + 1 });
     let id = text(rawRow?.id).trim() || slugify(label, `row_${index + 1}`);
     const baseId = id;
     let suffix = 2;
@@ -305,7 +309,7 @@ function normalizeInformationRows(rawRows) {
       label,
       source,
       dataKind,
-      sample: text(rawRow?.sample, dataKind === "text" ? "示例" : "0"),
+      sample: text(rawRow?.sample, dataKind === "text" ? t("default.sample") : "0"),
       labelFontSize: Math.round(boundedNumber(
         rawRow?.labelFontSize,
         24,
@@ -425,24 +429,24 @@ export function validateProject(rawProject) {
 
   const allOptions = flattenMenuOptions(project.interactive.options);
   if (allOptions.length > 384) {
-    errors.push("交互菜单最多支持 384 个选项（64 页）。");
+    errors.push(t("validate.option-too-many"));
   }
   const menuPageCount = countMenuPages(project.interactive.options);
   if (menuPageCount > 64) {
-    errors.push(`交互菜单树会展开为 ${menuPageCount} 页，超过粒子布局支持的 64 页。`);
+    errors.push(t("validate.pages-too-many", { count: menuPageCount }));
   }
 
   const usedIds = new Set();
   allOptions.forEach((option, index) => {
     if (!option.title) {
-      errors.push(`交互菜单第 ${index + 1} 项缺少标题。`);
+      errors.push(t("validate.option-no-title", { index: index + 1 }));
     }
     if (!ACTION_ID_PATTERN.test(option.id)) {
-      errors.push(`操作 ID“${option.id}”格式无效。`);
+      errors.push(t("validate.option-id-invalid", { id: option.id }));
     }
     const key = option.id.toLowerCase();
     if (usedIds.has(key)) {
-      errors.push(`操作 ID“${option.id}”重复。`);
+      errors.push(t("validate.option-id-dupe", { id: option.id }));
     }
     usedIds.add(key);
   });
@@ -459,41 +463,40 @@ export function validateProject(rawProject) {
     : characterPreset.estimatedGlyphCount + supplementalGlyphCount;
   if (glyphCount > characterPreset.maximumSequences) {
     errors.push(
-      `动态字形预计需要 ${glyphCount} 个 sequence，超过字符包的 ` +
-      `${characterPreset.maximumSequences} 个上限。`
+      t("validate.glyph-overflow", { count: glyphCount, limit: characterPreset.maximumSequences })
     );
   }
 
   if (project.information.rows.length > 8) {
-    errors.push("信息面板最多支持 8 行，以保证面板仍处于 1024×1024 HUD 画布内。");
+    errors.push(t("validate.too-many-rows"));
   }
   const maxStaticGlyphs = 21;
   const staticLimits = [
-    { value: project.information.title, label: "标题", max: maxStaticGlyphs },
-    { value: project.information.subtitle, label: "副标题", max: maxStaticGlyphs },
-    { value: project.information.footer, label: "底部文案", max: maxStaticGlyphs }
+    { value: project.information.title, label: t("field.panel-title"), max: maxStaticGlyphs },
+    { value: project.information.subtitle, label: t("field.subtitle"), max: maxStaticGlyphs },
+    { value: project.information.footer, label: t("field.panel-footer"), max: maxStaticGlyphs }
   ];
   staticLimits.forEach(({ value, label, max }) => {
     if (countRunes(value) > max) {
       errors.push(
-        `${label}“${value}”有 ${countRunes(value)} 个字符，最多支持 ${max} 个。`
+        t("validate.static-overflow", { label, value, count: countRunes(value), max })
       );
     }
   });
   const rowIds = new Set();
   project.information.rows.forEach((row, index) => {
     if (!ACTION_ID_PATTERN.test(row.id)) {
-      errors.push(`第 ${index + 1} 行字段 ID“${row.id}”格式无效。`);
+      errors.push(t("validate.row-id-invalid", { index: index + 1, id: row.id }));
     }
     const rowKey = row.id.toLowerCase();
     if (rowIds.has(rowKey)) {
-      errors.push(`信息行字段 ID“${row.id}”重复。`);
+      errors.push(t("validate.row-id-dupe", { id: row.id }));
     }
     rowIds.add(rowKey);
     const runeCount = countRunes(row.sample);
     if (runeCount > row.maxCharacters) {
       warnings.push(
-        `“${row.label}”示例有 ${runeCount} 个字符，运行时会截断为 ${row.maxCharacters} 个。`
+        t("validate.sample-truncate", { label: row.label, count: runeCount, max: row.maxCharacters })
       );
     }
     if (
@@ -502,7 +505,7 @@ export function validateProject(rawProject) {
       row.extraGlyphs.length === 0
     ) {
       warnings.push(
-        `“${row.label}”使用精简字符包，请填写运行时还可能出现的字符；未收录字符会显示为 ?。`
+        t("validate.subset-warn", { label: row.label })
       );
     }
   });

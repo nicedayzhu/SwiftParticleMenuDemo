@@ -17,6 +17,7 @@ import {
   toParticleTextDefinition,
   validateProject
 } from "./designer-core.mjs";
+import { setLocale } from "./i18n.mjs";
 import { SerialWorkQueue } from "./serial-work-queue.mjs";
 
 const designerDirectory = path.dirname(fileURLToPath(import.meta.url));
@@ -91,6 +92,14 @@ async function readBody(request) {
     chunks.push(chunk);
   }
   return JSON.parse(Buffer.concat(chunks).toString("utf8"));
+}
+
+function extractLocale(request, body = null) {
+  const url = new URL(request.url ?? "/", `http://127.0.0.1:${port}`);
+  const queryLocale = url.searchParams.get("locale");
+  if (queryLocale) return queryLocale;
+  if (body && body.locale) return body.locale;
+  return "zh";
 }
 
 async function fileExists(filePath) {
@@ -416,6 +425,7 @@ const server = createServer(async (request, response) => {
     }
 
     if (request.method === "GET" && url.pathname === "/api/project") {
+      setLocale(extractLocale(request));
       const project = await loadProject();
       json(response, 200, {
         ...validateProject(project),
@@ -426,6 +436,7 @@ const server = createServer(async (request, response) => {
 
     if (request.method === "POST" && url.pathname === "/api/save") {
       const requestProject = await readBody(request);
+      setLocale(extractLocale(request, requestProject));
       const { value: result, queue } = await writeBuildQueue.enqueue(() =>
         saveProject(requestProject)
       );
@@ -440,6 +451,7 @@ const server = createServer(async (request, response) => {
 
     if (request.method === "POST" && url.pathname === "/api/definitions") {
       const requestProject = await readBody(request);
+      setLocale(extractLocale(request, requestProject));
       const { value: exported, queue } = await writeBuildQueue.enqueue(() =>
         exportDefinitions(requestProject, { persist: true })
       );
@@ -458,6 +470,7 @@ const server = createServer(async (request, response) => {
         (url.pathname === "/api/generate" ||
          url.pathname === "/api/preview")) {
       const requestProject = await readBody(request);
+      setLocale(extractLocale(request, requestProject));
       const isPreview = url.pathname === "/api/preview";
       const { value: generated, queue } = await writeBuildQueue.enqueue(async () => {
         const validation = validateProject(requestProject);

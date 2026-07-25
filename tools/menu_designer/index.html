@@ -13,26 +13,27 @@
         <span class="brand-mark" aria-hidden="true">S</span>
         <div>
           <p class="kicker">SWIFTLYS2 PARTICLE UI</p>
-          <h1>Menu Studio <span>菜单与 HUD 设计器</span></h1>
+          <h1>Menu Studio <span data-i18n="app.subtitle">菜单与 HUD 设计器</span></h1>
         </div>
       </div>
       <div class="header-actions">
-        <label class="button button-ghost" for="project-import">导入项目</label>
+        <button class="button button-ghost button-locale" id="toggle-locale" type="button" data-i18n-title="locale.switch" title="Switch Language">🌐 EN</button>
+        <label class="button button-ghost" for="project-import" data-i18n="action.import">导入项目</label>
         <input id="project-import" type="file" accept="application/json" hidden>
-        <button class="button button-ghost" id="export-project" type="button">导出项目</button>
-        <button class="button button-secondary" id="save-project" type="button">保存设计</button>
-        <button class="button button-primary" id="generate-project" type="button">生成工程</button>
+        <button class="button button-ghost" id="export-project" type="button" data-i18n="action.export">导出项目</button>
+        <button class="button button-secondary" id="save-project" type="button" data-i18n="action.save">保存设计</button>
+        <button class="button button-primary" id="generate-project" type="button" data-i18n="action.generate">生成工程</button>
       </div>
     </header>
 
-    <nav class="view-switcher" aria-label="界面类型">
+    <nav class="view-switcher" data-i18n-aria-label="nav.type" aria-label="界面类型">
       <button class="view-tab" id="interactive-tab" type="button" data-view="interactive">
         <span class="view-icon" aria-hidden="true">↗</span>
-        <span><strong>交互菜单</strong><small>层级、分页与选择行为</small></span>
+        <span><strong data-i18n="tab.interactive">交互菜单</strong><small data-i18n="tab.interactive.desc">层级、分页与选择行为</small></span>
       </button>
       <button class="view-tab" id="information-tab" type="button" data-view="information">
         <span class="view-icon" aria-hidden="true">i</span>
-        <span><strong>信息面板</strong><small>实时字段与动态文字</small></span>
+        <span><strong data-i18n="tab.information">信息面板</strong><small data-i18n="tab.information.desc">实时字段与动态文字</small></span>
       </button>
       <div class="project-summary" id="project-summary" aria-live="polite"></div>
     </nav>
@@ -40,8 +41,8 @@
     <main class="studio-workspace">
       <aside class="inspector inspector-left" aria-labelledby="properties-title">
         <div class="panel-heading">
-          <p class="kicker">设计</p>
-          <h2 id="properties-title">外观与布局</h2>
+          <p class="kicker" data-i18n="panel.design">设计</p>
+          <h2 id="properties-title" data-i18n="panel.appearance">外观与布局</h2>
         </div>
         <div id="properties-panel"></div>
       </aside>
@@ -49,8 +50,8 @@
       <section class="canvas-column" aria-labelledby="canvas-title">
         <div class="canvas-toolbar">
           <div>
-            <p class="kicker">实时预览</p>
-            <h2 id="canvas-title">游戏内效果 <span>真实资源输出</span></h2>
+            <p class="kicker" data-i18n="panel.live-preview">实时预览</p>
+            <h2 id="canvas-title" data-i18n="panel.in-game">游戏内效果</h2>
           </div>
           <div class="canvas-status" id="canvas-status"></div>
         </div>
@@ -66,10 +67,10 @@
       <aside class="inspector inspector-right" aria-labelledby="content-title">
         <div class="panel-heading panel-heading-row">
           <div>
-            <p class="kicker">内容</p>
-            <h2 id="content-title">内容与数据</h2>
+            <p class="kicker" data-i18n="panel.content">内容</p>
+            <h2 id="content-title" data-i18n="panel.content-data">内容与数据</h2>
           </div>
-          <button class="icon-button" id="add-content" type="button" aria-label="增加内容">＋</button>
+          <button class="icon-button" id="add-content" type="button" data-i18n-title="panel.add-content" title="增加内容">＋</button>
         </div>
         <div id="content-panel"></div>
       </aside>
@@ -79,39 +80,39 @@
       <div class="build-state">
         <span class="state-dot" id="state-dot" aria-hidden="true"></span>
         <div>
-          <strong id="build-title">设计器已就绪</strong>
-          <p id="build-message">修改内容后保存，确认效果后生成工程。</p>
+          <strong id="build-title" data-i18n="footer.ready">设计器已就绪</strong>
+          <p id="build-message" data-i18n="footer.ready-hint">修改内容后保存，确认效果后生成工程。</p>
         </div>
       </div>
       <div class="generated-links" id="generated-links" hidden>
-        <a href="/project/build/menu-preview/index.html" target="_blank" rel="noreferrer">打开独立真实图层预览</a>
-        <a href="/project/build/menu-authoring/MenuActions.generated.cs.txt" target="_blank" rel="noreferrer">交互 handle stub</a>
-        <a href="/project/build/menu-authoring/ParticleTextBinding.generated.cs.txt" target="_blank" rel="noreferrer">动态文字 stub</a>
+        <a href="/project/build/menu-preview/index.html" target="_blank" rel="noreferrer" data-i18n="footer.preview-link">打开独立真实图层预览</a>
+        <a href="/project/build/menu-authoring/MenuActions.generated.cs.txt" target="_blank" rel="noreferrer" data-i18n="footer.stub-interactive">交互 handle stub</a>
+        <a href="/project/build/menu-authoring/ParticleTextBinding.generated.cs.txt" target="_blank" rel="noreferrer" data-i18n="footer.stub-dynamic">动态文字 stub</a>
       </div>
-      <div class="asset-pipeline" aria-label="资源生成阶段">
-        <span><strong>生成工程</strong> PNG · MKS · VTEX · VPCF 源</span>
+      <div class="asset-pipeline" aria-label="">
+        <span><strong data-i18n="pipeline.generate">生成工程</strong> <span data-i18n="pipeline.sources">PNG · MKS · VTEX · VPCF 源</span></span>
         <span aria-hidden="true">→</span>
-        <span><strong>部署编译</strong> ResourceCompiler · <code>*_c</code></span>
+        <span><strong data-i18n="pipeline.deploy">部署编译</strong> <span data-i18n="pipeline.compiler">ResourceCompiler · *_c</span></span>
       </div>
       <details class="build-output" id="build-output">
-        <summary>构建输出</summary>
-        <pre id="build-log">尚未运行生成器。</pre>
+        <summary data-i18n="build.output">构建输出</summary>
+        <pre id="build-log" data-i18n="build.not-run">尚未运行生成器。</pre>
       </details>
     </footer>
   </div>
-  <div class="generation-overlay" id="generation-overlay" hidden role="status" aria-live="assertive" aria-label="工程正在生成">
+  <div class="generation-overlay" id="generation-overlay" hidden role="status" aria-live="assertive" aria-label="">
     <div class="generation-dialog">
       <div class="generation-spinner" aria-hidden="true"></div>
       <p class="kicker">BUILD IN PROGRESS</p>
-      <h2>正在生成工程</h2>
-      <p class="generation-phase" id="generation-phase">正在准备生成任务…</p>
-      <ol class="generation-steps" id="generation-steps" aria-label="生成阶段">
-        <li data-step="0"><span>1</span>校验设计</li>
-        <li data-step="1"><span>2</span>输出定义</li>
-        <li data-step="2"><span>3</span>生成资源</li>
+      <h2 data-i18n="gen.title">正在生成工程</h2>
+      <p class="generation-phase" id="generation-phase" data-i18n="gen.preparing">正在准备生成任务…</p>
+      <ol class="generation-steps" id="generation-steps" aria-label="">
+        <li data-step="0"><span>1</span><span data-i18n="gen.step0">校验设计</span></li>
+        <li data-step="1"><span>2</span><span data-i18n="gen.step1">输出定义</span></li>
+        <li data-step="2"><span>3</span><span data-i18n="gen.step2">生成资源</span></li>
       </ol>
-      <p class="generation-elapsed" id="generation-elapsed">已用时 0.0 秒</p>
-      <p class="generation-note">生成期间已锁定编辑，完成前请勿关闭此页面。</p>
+      <p class="generation-elapsed" id="generation-elapsed"><span data-i18n="gen.elapsed">已用时</span> 0.0 <span data-i18n="gen.elapsed.unit">秒</span></p>
+      <p class="generation-note" data-i18n="gen.note">生成期间已锁定编辑，完成前请勿关闭此页面。</p>
     </div>
   </div>
   <script src="/project/tools/menu_preview/preview_model.js"></script>
