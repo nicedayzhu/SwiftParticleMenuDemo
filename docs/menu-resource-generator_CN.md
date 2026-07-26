@@ -147,6 +147,9 @@ pwsh -NoProfile -ExecutionPolicy Bypass -File .\tools\generate_menu_assets.ps1 -
 | CP33.z | 连续光标 X |
 | CP34.z | 连续光标 Y |
 
+从视角输入、命中测试、控制点同步到 VPCF 高亮的完整链路见
+[菜单交互实现原理](menu-interaction-internals_CN.md)。
+
 页 item 和 page-status 都只有一个真实纹理帧。页可见性通过比较 CP17.z 得到 0/1 alpha mask，不通过切换纹理帧或重启粒子实现。切页只更新 root 控制点，不创建额外网络实体。
 
 `dynamic_text_demo_root.vpcf` 属于独立的 `!pspeed` Demo，不属于菜单会话。CP16.xyz 选择千/百/十位，CP33.z 选择个位，CP17.xy 继续承担生命周期/透明度清理，CP34.x 表示 Demo 缩放。前导空位使用哨兵值 `10`，它不会命中任何 `0..9` 子粒子，因此保持透明。独立服务端会话每 100 毫秒采样水平速度，并且只在四舍五入后的整数变化时写入控制点。

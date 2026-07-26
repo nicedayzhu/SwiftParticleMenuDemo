@@ -149,6 +149,9 @@ Control-point contract:
 | CP33.z | Continuous cursor X |
 | CP34.z | Continuous cursor Y |
 
+For the complete input-to-hit-test-to-control-point-to-VPCF path, see
+[Menu Interaction Internals](menu-interaction-internals.md).
+
 Page items and page-status resources each contain one real texture frame. Page visibility comes from comparing CP17.z and producing a 0/1 alpha mask, not from changing texture frames or restarting particles. Changing pages updates only the root control point and creates no additional network entity.
 
 `dynamic_text_demo_root.vpcf` belongs to the independent `!pspeed` demo, not to the menu session. CP16.xyz select thousands/hundreds/tens, CP33.z selects ones, CP17.xy retain lifetime/alpha teardown semantics, and CP34.x carries the demo scale. Leading positions use the sentinel value `10`, which matches no `0..9` child and therefore renders transparent. Its standalone server session samples horizontal velocity every 100 ms and writes these control points only when the rounded integer changes.

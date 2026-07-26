@@ -201,6 +201,9 @@ plugin.TryCloseParticleTextPanel(player.Slot);
 
 灵敏度和范围会热重载。修改布局字段后请关闭菜单，再输入 `!pmenu` 重开，让 session 使用新的布局快照。
 
+视角增量如何经过命中测试、CP 网络同步并最终驱动 VPCF 高亮，详见
+[菜单交互实现原理](menu-interaction-internals_CN.md)。
+
 ## 6. 构建和部署
 
 正式服/社区服应通过 CS2 Workshop Tools 和 [SwiftlyS2 AddonsManager](https://github.com/SwiftlyS2-Plugins/AddonsManager) 分发 Source 2 资源。构建时跳过仓库的本地 override VPK 和本菜单专用 `gameinfo.gi` 修改：

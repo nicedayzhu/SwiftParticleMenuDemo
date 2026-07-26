@@ -188,6 +188,7 @@ For content-first authoring, run or double-click `menu-studio.cmd`. The local vi
 Start with these documents:
 
 - [Swift Particle Menu Studio](docs/menu-studio.md): visually design interactive menus and dynamic information panels without editing layout, PNG, VTEX, or VPCF files.
+- [Menu Interaction Internals](docs/menu-interaction-internals.md): how view-angle input becomes a virtual cursor, hover CPs, particle highlights, and debounced activation.
 - [Menu Customization Guide](docs/menu-customization-guide.md): change content/style, add pages, implement actions, tune the cursor, and deploy.
 - [Offline Menu Preview](docs/menu-preview.md): inspect the generated menu, pagination, hover, cursor, and contrast without starting CS2.
 - [Particle Experiments and Validation](docs/particle-experiments.md): the rate-limited `!pspeed` HUD and live sequence-atlas `!patlas` validation.

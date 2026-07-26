@@ -199,6 +199,9 @@ SwiftlyS2 creates the plugin `config.jsonc` on first load. The server log report
 
 Sensitivity and range hot-reload. Close and reopen `!pmenu` after changing layout values so the session uses a fresh layout snapshot.
 
+For the runtime path from view-angle deltas through hit testing and CP replication
+to VPCF highlights, see [Menu Interaction Internals](menu-interaction-internals.md).
+
 ## 6. Build and Deploy
 
 For production/community servers, distribute Source 2 resources through CS2 Workshop Tools and [SwiftlyS2 AddonsManager](https://github.com/SwiftlyS2-Plugins/AddonsManager). Build without installing the repository's local override VPK or its menu-specific `gameinfo.gi` entry:

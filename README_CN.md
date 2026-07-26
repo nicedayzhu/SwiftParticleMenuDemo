@@ -185,6 +185,7 @@ ScreenLocked 模式只创建一个网络根粒子。根粒子直接挂载静态�
 
 - [十分钟快速开始](docs/getting-started_CN.md)：从设计、回调、动态文字到验证/部署的一条最短路径。
 - [Swift Particle Menu Studio](docs/menu-studio_CN.md)：无需编辑布局、PNG、VTEX 或 VPCF，直观设计交互菜单和动态信息面板。
+- [菜单交互实现原理](docs/menu-interaction-internals_CN.md)：视角输入如何变成虚拟光标、hover 控制点、粒子高亮和去重点击。
 - [菜单客制化教程](docs/menu-customization-guide_CN.md)：改文案/样式、增加页面、接入 item 动作、调光标、生成和部署。
 - [菜单客制化教程](docs/menu-customization-guide_CN.md#代码集成-api)：菜单树、回调注册、代码打开/关闭和 `!ptext` API。
 - [离线菜单预览](docs/menu-preview_CN.md)：不启动 CS2，直接检查生成菜单、分页、hover、cursor 和场景对比度。
