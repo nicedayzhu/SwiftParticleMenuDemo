@@ -303,3 +303,9 @@ Restart the dedicated server/client after changing a local override VPK or its `
 - Runtime actions use stable item IDs and dispatch through `src/MenuActions.cs`. String options receive derived IDs; use an explicit object `id` when a visible title may be renamed.
 - The current resource namespace represents one custom menu. A named config can replace that menu, but multiple independently addressable menus require separate resource namespaces, particle constants, precache entries, and command routing.
 - `resources_src` contains generated output; `tools/templates` is the source of truth for Source 2 text-resource structure.
+
+## Support
+
+If this project is useful to you, you can support its continued development on Ko-fi:
+
+[![Support me on Ko-fi](https://ko-fi.com/img/githubbutton_sm.svg)](https://ko-fi.com/K6C623WHCQ)
