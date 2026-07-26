@@ -14,6 +14,10 @@ Each internal text segment exposes seven Unicode glyph slots. A row may request
 1–21 glyphs and is automatically split into one to three segments. Speed, player
 name, level, and SteamID64 are examples, not a fixed schema.
 
+## In-game example
+
+![Configurable information panel running in CS2](images/information-panel-in-game.png)
+
 ## Authoring
 
 Run `menu-studio.cmd`, select **Information panel**, configure the rows, and choose

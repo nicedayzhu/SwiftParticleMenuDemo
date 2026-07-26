@@ -6,6 +6,8 @@ SwiftParticleMenuDemo is a SwiftlyS2 example that implements a CS2 particle menu
 
 The same plugin also includes a private four-tile entertainment sound menu. Enter `!box`, move the mouse to select a tile, and press `E` or `Mouse1` to play its bundled sound. See the [Box Sound feature guide](docs/box-sound-feature_CN.md).
 
+![Box Sound menu running in CS2](docs/images/box-sound-menu-in-game.png)
+
 The recommended player entry point is the chat command:
 
 ```text
@@ -161,6 +163,8 @@ Enter `!ptext` to open the independent configurable information panel. Its
 developer-defined `Rows` may be added, removed, or reordered; speed, name, level,
 and SteamID are only examples. `ptext_set <rowId> <text>` overrides one existing
 row and `ptext_auto [rowId]` resumes one or all configured data providers.
+
+![Configurable information panel running in CS2](docs/images/information-panel-in-game.png)
 
 The generator derives panel height and row layout. Each internal text root exposes
 seven glyph slots; a row may request 1–21 Unicode glyphs and is automatically split

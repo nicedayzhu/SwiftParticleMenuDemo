@@ -6,6 +6,8 @@ SwiftParticleMenuDemo 是一个基于 SwiftlyS2 的 CS2 粒子菜单示例。项
 
 同一插件现已包含私有四宫格娱乐音效菜单：输入 `!box`，移动鼠标选择图片，按 `E` 或 `Mouse1` 播放随项目提供的音频。完整说明见 [娱乐音效箱](docs/box-sound-feature_CN.md)。
 
+![CS2 游戏内的娱乐音效箱菜单](docs/images/box-sound-menu-in-game.png)
+
 当前推荐入口是玩家在聊天框输入：
 
 ```text
@@ -160,6 +162,8 @@ ScreenLocked 模式只创建一个网络根粒子。根粒子直接挂载静态�
 输入 `!ptext` 打开独立的可配置信息面板。开发者可以自由新增、删除和排序
 `Rows`；速度、名称、等级和 SteamID 只是示例。`ptext_set <rowId> <文字>` 覆盖
 指定现有行，`ptext_auto [rowId]` 恢复一行或全部行的数据源。
+
+![CS2 游戏内的可配置信息面板](docs/images/information-panel-in-game.png)
 
 生成器根据行数计算面板高度。每个内部文字根提供 7 个字形槽；一行可配置
 1–21 个 Unicode 字形，并自动拆成 1–3 个文字根。运行时只更新已有实体的控制点，

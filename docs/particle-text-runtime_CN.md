@@ -18,6 +18,10 @@ Particle HUD。开发者设计的是一个逻辑面板和任意 `rows[]`，不�
 因此速度、名称、等级和 SteamID 只是默认示例。开发者可以删掉它们，换成积分、
 连杀、队伍、服务器状态或其他业务字段。
 
+## 游戏内效果
+
+![CS2 游戏内的可配置信息面板](images/information-panel-in-game.png)
+
 ## 推荐工作流
 
 运行 `menu-studio.cmd`，选择“信息面板”：
