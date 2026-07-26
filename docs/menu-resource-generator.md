@@ -151,6 +151,8 @@ Control-point contract:
 
 For the complete input-to-hit-test-to-control-point-to-VPCF path, see
 [Menu Interaction Internals](menu-interaction-internals.md).
+For extending this protocol to a three-image or N-image card menu, see
+[Reusable Virtual-Cursor Particle Menus](reusable-particle-menu-guide.md).
 
 Page items and page-status resources each contain one real texture frame. Page visibility comes from comparing CP17.z and producing a 0/1 alpha mask, not from changing texture frames or restarting particles. Changing pages updates only the root control point and creates no additional network entity.
 

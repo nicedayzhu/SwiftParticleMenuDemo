@@ -149,6 +149,8 @@ pwsh -NoProfile -ExecutionPolicy Bypass -File .\tools\generate_menu_assets.ps1 -
 
 从视角输入、命中测试、控制点同步到 VPCF 高亮的完整链路见
 [菜单交互实现原理](menu-interaction-internals_CN.md)。
+把同一协议扩展为三图或 N 图卡片菜单的步骤见
+[可复用虚拟光标粒子菜单开发指南](reusable-particle-menu-guide_CN.md)。
 
 页 item 和 page-status 都只有一个真实纹理帧。页可见性通过比较 CP17.z 得到 0/1 alpha mask，不通过切换纹理帧或重启粒子实现。切页只更新 root 控制点，不创建额外网络实体。
 

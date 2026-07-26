@@ -4,6 +4,9 @@ This document describes the in-game CS2 interaction path between the SwiftlyS2
 server plugin and Source 2 particles. It does not describe the browser events
 used by Menu Studio or the offline preview.
 
+For current code-reuse boundaries and a step-by-step three-image extension,
+continue with [Reusable Virtual-Cursor Particle Menus](reusable-particle-menu-guide.md).
+
 ## Core model
 
 The game runtime does not use Panorama DOM events or read the Windows pointer

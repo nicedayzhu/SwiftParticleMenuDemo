@@ -3,6 +3,9 @@
 本文说明 CS2 游戏内菜单的交互链路。它描述的是 SwiftlyS2 服务端插件与
 Source 2 粒子之间的运行时协议，不是 Menu Studio 或离线预览器中的浏览器事件。
 
+当前代码复用到什么程度，以及如何制作三图菜单，见
+[可复用虚拟光标粒子菜单开发指南](reusable-particle-menu-guide_CN.md)。
+
 ## 核心结论
 
 游戏内没有 Panorama DOM，也没有读取 Windows 鼠标指针坐标。默认 `!pmenu`
