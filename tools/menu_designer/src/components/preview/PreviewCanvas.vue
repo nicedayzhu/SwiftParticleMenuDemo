@@ -138,12 +138,6 @@ const previewStatusLabel = computed(() => {
   };
   return labels[preview.status];
 });
-const previewStatusType = computed(() => {
-  if (preview.status === "error") return "danger";
-  if (preview.status === "ready") return "success";
-  if (preview.status === "syncing") return "warning";
-  return "info";
-});
 const canvasStatus = computed(() => {
   if (!project.value) return "";
   return project.value.activeView === "interactive"
@@ -320,14 +314,16 @@ function targetDescription() {
         <h2>{{ t("panel.in-game") }}</h2>
       </div>
       <div class="canvas-toolbar__status">
-        <span>{{ canvasStatus }}</span>
-        <el-tag
-          size="small"
-          effect="dark"
-          :type="previewStatusType"
+        <span class="canvas-toolbar__meta">{{ canvasStatus }}</span>
+        <span
+          class="preview-status-chip"
+          :class="`is-${preview.status}`"
+          role="status"
+          aria-live="polite"
         >
-          {{ previewStatusLabel }}
-        </el-tag>
+          <i aria-hidden="true" />
+          <span>{{ previewStatusLabel }}</span>
+        </span>
         <el-button
           circle
           size="small"

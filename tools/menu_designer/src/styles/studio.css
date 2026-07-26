@@ -964,10 +964,66 @@ code {
   gap: 8px;
 }
 
-.canvas-toolbar__status > span {
+.canvas-toolbar__meta {
   color: var(--studio-muted);
   font-family: "Cascadia Code", Consolas, monospace;
   font-size: var(--studio-font-xs);
+}
+
+.preview-status-chip {
+  display: inline-flex;
+  min-height: 26px;
+  align-items: center;
+  gap: 7px;
+  padding: 0 9px;
+  border: 1px solid rgba(141, 152, 168, 0.22);
+  border-radius: 6px;
+  background: rgba(141, 152, 168, 0.07);
+  color: #aeb8c5;
+  font-size: var(--studio-font-xs);
+  font-weight: 650;
+  line-height: 1;
+  white-space: nowrap;
+}
+
+.preview-status-chip > i {
+  width: 5px;
+  height: 5px;
+  flex: 0 0 auto;
+  border-radius: 50%;
+  background: #7f8b9a;
+}
+
+.preview-status-chip.is-ready {
+  border-color: rgba(87, 196, 154, 0.24);
+  background: rgba(87, 196, 154, 0.07);
+  color: #a5d2c1;
+}
+
+.preview-status-chip.is-ready > i {
+  background: #57c49a;
+}
+
+.preview-status-chip.is-dirty,
+.preview-status-chip.is-syncing {
+  border-color: rgba(232, 172, 77, 0.25);
+  background: rgba(232, 172, 77, 0.07);
+  color: #d5ba8d;
+}
+
+.preview-status-chip.is-dirty > i,
+.preview-status-chip.is-syncing > i {
+  background: #d3a354;
+}
+
+.preview-status-chip.is-error {
+  border-color: rgba(239, 107, 107, 0.27);
+  background: rgba(239, 107, 107, 0.07);
+  color: #dda4a4;
+}
+
+.preview-status-chip.is-error > i {
+  background: #df7777;
 }
 
 .game-canvas {
