@@ -16,10 +16,10 @@ namespace SwiftParticleMenuDemo;
 
 [PluginMetadata(
     Id = "swift_particle_menu_demo",
-    Version = "1.25.0-stable-ptext-panel",
-    Name = "Swift Particle Menu Demo",
+    Version = "1.26.0-box-sound",
+    Name = "Swift Particle Menu + Box Sound Demo",
     Author = "SkinTools",
-    Description = "Image particle screen-locked menu proof of concept using info_particle_system.",
+    Description = "Particle HUD, dynamic text, and private four-tile sound menu demo.",
     MinimumAPIVersion = "1.1.0"
 )]
 public sealed partial class SwiftParticleMenuDemoPlugin(ISwiftlyCore core) : BasePlugin(core)
@@ -115,6 +115,8 @@ public sealed partial class SwiftParticleMenuDemoPlugin(ISwiftlyCore core) : Bas
     ];
 
     private readonly Dictionary<int, MenuSession> sessions = [];
+    private readonly List<KeyValuePair<int, MenuSession>> sessionTickSnapshot = [];
+    private readonly HashSet<CHandle<CParticleSystem>> pendingParticleRemovals = [];
     private readonly Dictionary<int, long> chatOpenAtMs = [];
     private Guid? clientChatHookId;
     private IDisposable? configReloadSubscription;
@@ -130,6 +132,7 @@ public sealed partial class SwiftParticleMenuDemoPlugin(ISwiftlyCore core) : Bas
     {
         RegisterMenuHandlers();
         InitializeRuntimeConfiguration();
+        InitializeBoxSoundFeature();
         InitializeDynamicTextDemoConfiguration();
         InitializeParticleAtlasPocConfiguration();
         InitializeParticleTextRuntime();
@@ -138,10 +141,12 @@ public sealed partial class SwiftParticleMenuDemoPlugin(ISwiftlyCore core) : Bas
         Core.Event.OnTick += OnTick;
         Core.Event.OnClientKeyStateChanged += OnClientKeyStateChanged;
         Core.Event.OnClientConnected += OnParticleTextClientConnected;
+        Core.Event.OnClientConnected += OnBoxSoundClientConnected;
         Core.Event.OnClientDisconnected += OnParticleTextClientDisconnected;
+        Core.Event.OnClientDisconnected += OnBoxSoundClientDisconnected;
         clientChatHookId = Core.Command.HookClientChat(OnClientChat);
         Logger.LogInformation(
-            "SwiftParticleMenuDemo loaded. Tests: swift_particle_menu_test, swift_particle_menu_overlay_test [x] [y] [scale]. Menu: swift_particle_menu, pmenu, swift_particle_menu_close. Dynamic info: pspeed, pspeed_layout [x y scale|reload]. Atlas PoC: patlas, patlas_layout [x y scale|reload]. Particle text: ptext, ptext_set <rowId> <text>, ptext_auto [rowId], ptext_layout [x y scale|reload].");
+            "SwiftParticleMenuDemo loaded. Box sound: !box. Tests: swift_particle_menu_test, swift_particle_menu_overlay_test [x] [y] [scale]. Menu: swift_particle_menu, pmenu, swift_particle_menu_close. Dynamic info: pspeed, pspeed_layout [x y scale|reload]. Atlas PoC: patlas, patlas_layout [x y scale|reload]. Particle text: ptext, ptext_set <rowId> <text>, ptext_auto [rowId], ptext_layout [x y scale|reload].");
     }
 
     public override void Unload()
@@ -152,7 +157,9 @@ public sealed partial class SwiftParticleMenuDemoPlugin(ISwiftlyCore core) : Bas
         Core.Event.OnTick -= OnTick;
         Core.Event.OnClientKeyStateChanged -= OnClientKeyStateChanged;
         Core.Event.OnClientConnected -= OnParticleTextClientConnected;
+        Core.Event.OnClientConnected -= OnBoxSoundClientConnected;
         Core.Event.OnClientDisconnected -= OnParticleTextClientDisconnected;
+        Core.Event.OnClientDisconnected -= OnBoxSoundClientDisconnected;
 
         if (clientChatHookId is { } chatHookId)
         {
@@ -165,9 +172,11 @@ public sealed partial class SwiftParticleMenuDemoPlugin(ISwiftlyCore core) : Bas
             CloseSession(slot, notify: false, reason: "unload");
         }
 
+        ShutdownBoxSoundFeature();
         CloseAllDynamicTextDemos("unload");
         CloseAllParticleAtlasPocs("unload");
         CloseAllParticleTextDemos("unload");
+        FlushPendingParticleRemovals("unload");
     }
 
     private void InitializeRuntimeConfiguration()
@@ -214,6 +223,7 @@ public sealed partial class SwiftParticleMenuDemoPlugin(ISwiftlyCore core) : Bas
     private void OnPrecacheResource(IOnPrecacheResourceEvent @event)
     {
         var resourceCount = 0;
+        AddBoxSoundPrecacheResources(@event, ref resourceCount);
         foreach (var resource in PrecacheResources)
         {
             @event.AddItem(resource);
@@ -754,6 +764,7 @@ public sealed partial class SwiftParticleMenuDemoPlugin(ISwiftlyCore core) : Bas
         }
 
         CloseSession(player.Slot, notify: false, reason: "replace");
+        CloseBoxSoundMenu(player.Slot, notify: false, reason: "open-particle-menu");
 
         try
         {
@@ -1009,24 +1020,31 @@ public sealed partial class SwiftParticleMenuDemoPlugin(ISwiftlyCore core) : Bas
         particle.ServerControlPointAssignmentsUpdated();
         particle.ServerControlPointsUpdated();
 
-        Logger.LogDebug(
-            "Applied overlay CPs to entity {Index}: CP16=({R:F0},{G:F0},{B:F0}), CP17=(1e9,1,{Page}), CP33=({X:F3},{Y:F3},{CursorX:F3}), CP34=({Scale:F3},{Hover:F0},{CursorY:F3}).",
-            particle.Index,
-            layout.Color.X,
-            layout.Color.Y,
-            layout.Color.Z,
-            layout.Page + 1,
-            layout.X,
-            layout.Y,
-            layout.CursorX,
-            layout.Scale,
-            layout.Frame ?? 0,
-            layout.CursorY);
+        var logger = Logger;
+        if (logger.IsEnabled(LogLevel.Debug))
+        {
+            logger.LogDebug(
+                "Applied overlay CPs to entity {Index}: CP16=({R:F0},{G:F0},{B:F0}), CP17=(1e9,1,{Page}), CP33=({X:F3},{Y:F3},{CursorX:F3}), CP34=({Scale:F3},{Hover:F0},{CursorY:F3}).",
+                particle.Index,
+                layout.Color.X,
+                layout.Color.Y,
+                layout.Color.Z,
+                layout.Page + 1,
+                layout.X,
+                layout.Y,
+                layout.CursorX,
+                layout.Scale,
+                layout.Frame ?? 0,
+                layout.CursorY);
+        }
     }
 
     private HookResult OnClientChat(int playerId, string text, bool teamOnly)
     {
         var command = FirstToken(text.Trim());
+        if (IsBoxSoundChatAlias(command))
+            return OpenBoxSoundMenuFromChat(playerId, text, teamOnly);
+
         if (IsParticleTextDemoChatAlias(command))
             return ToggleParticleTextDemoFromChat(playerId, text, teamOnly);
 
@@ -1062,6 +1080,12 @@ public sealed partial class SwiftParticleMenuDemoPlugin(ISwiftlyCore core) : Bas
 
     private void OnClientKeyStateChanged(IOnClientKeyStateChangedEvent @event)
     {
+        // The box menu is modal while open. Give it first refusal so E/Mouse1
+        // selects its tile and R/Esc closes it even if an information demo is
+        // also visible for the same player.
+        if (TryHandleBoxSoundKeyEvent(@event))
+            return;
+
         if (HandleParticleTextDemoKey(@event))
             return;
 
@@ -1094,10 +1118,24 @@ public sealed partial class SwiftParticleMenuDemoPlugin(ISwiftlyCore core) : Bas
 
     private void OnTick()
     {
+        TickBoxSoundFeature();
+
         if (sessions.Count != 0)
         {
-            foreach (var (slot, session) in sessions.ToArray())
+            sessionTickSnapshot.Clear();
+            foreach (var entry in sessions)
             {
+                sessionTickSnapshot.Add(entry);
+            }
+
+            foreach (var (slot, session) in sessionTickSnapshot)
+            {
+                if (!sessions.TryGetValue(slot, out var currentSession) ||
+                    !ReferenceEquals(currentSession, session))
+                {
+                    continue;
+                }
+
                 try
                 {
                     TickSession(slot, session);
@@ -1925,11 +1963,13 @@ public sealed partial class SwiftParticleMenuDemoPlugin(ISwiftlyCore core) : Bas
     {
         var handle = Core.EntitySystem.GetRefEHandle(particle);
         var entityIndex = particle.Index;
+        pendingParticleRemovals.Add(handle);
 
         Core.Scheduler.DelayBySeconds(delaySeconds, () =>
         {
             if (!handle.IsValid)
             {
+                pendingParticleRemovals.Remove(handle);
                 Logger.LogInformation(
                     "Particle removal timer fired for entity {Index}, but the handle was already invalid; reason={Reason}.",
                     entityIndex,
@@ -2006,6 +2046,7 @@ public sealed partial class SwiftParticleMenuDemoPlugin(ISwiftlyCore core) : Bas
         // Keep the entity alive briefly so the CP17 network update reaches the
         // client before the server entity is removed.
         var handle = Core.EntitySystem.GetRefEHandle(particle);
+        pendingParticleRemovals.Add(handle);
         Core.Scheduler.DelayBySeconds(0.05f, () =>
         {
             if (!handle.IsValid)
@@ -2023,6 +2064,7 @@ public sealed partial class SwiftParticleMenuDemoPlugin(ISwiftlyCore core) : Bas
         {
             if (!handle.IsValid)
             {
+                pendingParticleRemovals.Remove(handle);
                 Logger.LogInformation(
                     "Final cleanup skipped for particle {Index}; handle already invalid; reason={Reason}.",
                     entityIndex,
@@ -2031,7 +2073,31 @@ public sealed partial class SwiftParticleMenuDemoPlugin(ISwiftlyCore core) : Bas
             }
 
             DespawnEntity(handle.Value, reason);
+            pendingParticleRemovals.Remove(handle);
         });
+    }
+
+    private void FlushPendingParticleRemovals(string reason)
+    {
+        if (pendingParticleRemovals.Count == 0)
+            return;
+
+        var handles = pendingParticleRemovals.ToArray();
+        pendingParticleRemovals.Clear();
+        foreach (var handle in handles)
+        {
+            if (!handle.IsValid)
+                continue;
+
+            DespawnEntity(
+                handle.Value,
+                $"pending-particle-flush:{reason}");
+        }
+
+        Logger.LogInformation(
+            "Flushed {Count} pending particle removal handle(s); reason={Reason}.",
+            handles.Length,
+            reason);
     }
 
     private void DespawnEntity(
@@ -2043,13 +2109,33 @@ public sealed partial class SwiftParticleMenuDemoPlugin(ISwiftlyCore core) : Bas
 
         var entityIndex = entity.Index;
 
-        try
+        if (entity is CParticleSystem particle)
         {
-            if (entity is CParticleSystem particle)
+            try
             {
                 particle.AcceptInput<string>("Stop", string.Empty);
                 particle.Active = false;
                 particle.ActiveUpdated();
+            }
+            catch (Exception ex)
+            {
+                Logger.LogDebug(
+                    ex,
+                    "Failed to stop particle entity {Index}; continuing with direct despawn; reason={Reason}.",
+                    entityIndex,
+                    reason);
+            }
+        }
+
+        try
+        {
+            if (!entity.IsValidEntity)
+            {
+                Logger.LogDebug(
+                    "Particle entity {Index} became invalid before direct despawn; reason={Reason}.",
+                    entityIndex,
+                    reason);
+                return;
             }
 
             entity.Despawn();

@@ -35,26 +35,30 @@ $projectRoot = Resolve-Path (Join-Path $PSScriptRoot "..")
 $sourceRoot = Join-Path $projectRoot "resources_src"
 $sourceMaterialDir = Join-Path $sourceRoot "materials\swift_particle_menu"
 $sourceParticleDir = Join-Path $sourceRoot "particles\swift_particle_menu"
+$sourceSoundDir = Join-Path $sourceRoot "sounds\dagou"
 $contentAddonRoot = Join-Path $Cs2Root "content\csgo_addons\$AddonName"
 $contentMaterialDir = Join-Path $contentAddonRoot "materials\swift_particle_menu"
 $contentParticleDir = Join-Path $contentAddonRoot "particles\swift_particle_menu"
+$contentSoundDir = Join-Path $contentAddonRoot "sounds\dagou"
 $gameAddonRoot = Join-Path $Cs2Root "game\csgo_addons\$AddonName"
 $gameMaterialDir = Join-Path $gameAddonRoot "materials\swift_particle_menu"
 $gameParticleDir = Join-Path $gameAddonRoot "particles\swift_particle_menu"
+$gameSoundDir = Join-Path $gameAddonRoot "sounds\dagou"
 $gameDir = Join-Path $Cs2Root "game\csgo"
 $resourceCompiler = Join-Path $Cs2Root "game\bin\win64\resourcecompiler.exe"
 
 function Assert-GeneratedDirectory {
     param(
         [Parameter(Mandatory = $true)][string]$Path,
-        [Parameter(Mandatory = $true)][string]$ExpectedParent
+        [Parameter(Mandatory = $true)][string]$ExpectedParent,
+        [Parameter(Mandatory = $true)][string]$ExpectedLeaf
     )
 
     $fullPath = [System.IO.Path]::GetFullPath($Path)
     $fullParent = [System.IO.Path]::GetFullPath($ExpectedParent).TrimEnd([System.IO.Path]::DirectorySeparatorChar)
     $expectedPrefix = $fullParent + [System.IO.Path]::DirectorySeparatorChar
     if (!$fullPath.StartsWith($expectedPrefix, [System.StringComparison]::OrdinalIgnoreCase) -or
-        (Split-Path -Leaf $fullPath) -ne "swift_particle_menu") {
+        (Split-Path -Leaf $fullPath) -ne $ExpectedLeaf) {
         throw "Refusing to modify unexpected generated directory: $fullPath"
     }
 }
@@ -83,10 +87,15 @@ function Sync-GeneratedDirectory {
     param(
         [Parameter(Mandatory = $true)][string]$Source,
         [Parameter(Mandatory = $true)][string]$Destination,
-        [Parameter(Mandatory = $true)][string]$ExpectedParent
+        [Parameter(Mandatory = $true)][string]$ExpectedParent,
+        [Parameter(Mandatory = $true)][string]$ExpectedLeaf,
+        [switch]$PreserveExtraneous
     )
 
-    Assert-GeneratedDirectory -Path $Destination -ExpectedParent $ExpectedParent
+    Assert-GeneratedDirectory `
+        -Path $Destination `
+        -ExpectedParent $ExpectedParent `
+        -ExpectedLeaf $ExpectedLeaf
     $sourceRoot = [System.IO.Path]::GetFullPath($Source)
     $destinationRoot = [System.IO.Path]::GetFullPath($Destination)
     New-Item -ItemType Directory -Force -Path $destinationRoot | Out-Null
@@ -112,18 +121,20 @@ function Sync-GeneratedDirectory {
     }
 
     $removed = 0
-    foreach ($destinationFile in Get-ChildItem -LiteralPath $destinationRoot -File -Recurse) {
-        $relativePath = [System.IO.Path]::GetRelativePath($destinationRoot, $destinationFile.FullName)
-        if (!$expected.Contains($relativePath)) {
-            Remove-Item -LiteralPath $destinationFile.FullName -Force
-            $removed++
+    if (!$PreserveExtraneous.IsPresent) {
+        foreach ($destinationFile in Get-ChildItem -LiteralPath $destinationRoot -File -Recurse) {
+            $relativePath = [System.IO.Path]::GetRelativePath($destinationRoot, $destinationFile.FullName)
+            if (!$expected.Contains($relativePath)) {
+                Remove-Item -LiteralPath $destinationFile.FullName -Force
+                $removed++
+            }
         }
-    }
 
-    foreach ($directory in Get-ChildItem -LiteralPath $destinationRoot -Directory -Recurse |
-        Sort-Object { $_.FullName.Length } -Descending) {
-        if ($null -eq (Get-ChildItem -LiteralPath $directory.FullName -Force | Select-Object -First 1)) {
-            Remove-Item -LiteralPath $directory.FullName -Force
+        foreach ($directory in Get-ChildItem -LiteralPath $destinationRoot -Directory -Recurse |
+            Sort-Object { $_.FullName.Length } -Descending) {
+            if ($null -eq (Get-ChildItem -LiteralPath $directory.FullName -Force | Select-Object -First 1)) {
+                Remove-Item -LiteralPath $directory.FullName -Force
+            }
         }
     }
 
@@ -149,18 +160,62 @@ function Get-CompiledOutputPath {
         [Parameter(Mandatory = $true)][System.IO.FileInfo]$SourceFile,
         [Parameter(Mandatory = $true)][string]$MaterialInputRoot,
         [Parameter(Mandatory = $true)][string]$MaterialOutputRoot,
-        [Parameter(Mandatory = $true)][string]$ParticleOutputRoot
+        [Parameter(Mandatory = $true)][string]$ParticleInputRoot,
+        [Parameter(Mandatory = $true)][string]$ParticleOutputRoot,
+        [Parameter(Mandatory = $true)][string]$SoundInputRoot,
+        [Parameter(Mandatory = $true)][string]$SoundOutputRoot
     )
 
-    $outputRoot = if ($SourceFile.DirectoryName.Equals(
-            [System.IO.Path]::GetFullPath($MaterialInputRoot),
-            [System.StringComparison]::OrdinalIgnoreCase)) {
-        $MaterialOutputRoot
+    $sourcePath = [System.IO.Path]::GetFullPath($SourceFile.FullName)
+    $materialRoot = [System.IO.Path]::GetFullPath($MaterialInputRoot).TrimEnd(
+        [System.IO.Path]::DirectorySeparatorChar)
+    $particleRoot = [System.IO.Path]::GetFullPath($ParticleInputRoot).TrimEnd(
+        [System.IO.Path]::DirectorySeparatorChar)
+    $soundRoot = [System.IO.Path]::GetFullPath($SoundInputRoot).TrimEnd(
+        [System.IO.Path]::DirectorySeparatorChar)
+
+    $roots = @(
+        @{
+            Input = $materialRoot
+            Output = $MaterialOutputRoot
+            Extension = $null
+        },
+        @{
+            Input = $particleRoot
+            Output = $ParticleOutputRoot
+            Extension = $null
+        },
+        @{
+            Input = $soundRoot
+            Output = $SoundOutputRoot
+            Extension = ".vsnd_c"
+        }
+    )
+
+    foreach ($root in $roots) {
+        $prefix = $root.Input + [System.IO.Path]::DirectorySeparatorChar
+        if (!$sourcePath.StartsWith(
+                $prefix,
+                [System.StringComparison]::OrdinalIgnoreCase)) {
+            continue
+        }
+
+        $relativePath = [System.IO.Path]::GetRelativePath(
+            $root.Input,
+            $sourcePath)
+        if ($null -ne $root.Extension) {
+            $relativePath = [System.IO.Path]::ChangeExtension(
+                $relativePath,
+                $root.Extension)
+        }
+        else {
+            $relativePath += "_c"
+        }
+
+        return Join-Path $root.Output $relativePath
     }
-    else {
-        $ParticleOutputRoot
-    }
-    return Join-Path $outputRoot ($SourceFile.Name + "_c")
+
+    throw "Cannot determine compiled output location for $sourcePath"
 }
 
 function Assert-ParticleTextAssetContract {
@@ -200,28 +255,127 @@ function Assert-ParticleTextAssetContract {
     Write-Host "Particle text asset contract verified: $($particleTextSources.Count) VPCF source/compiled pairs."
 }
 
+function Assert-BoxSoundAssetContract {
+    param(
+        [Parameter(Mandatory = $true)][string]$SourceMaterialDir,
+        [Parameter(Mandatory = $true)][string]$ContentMaterialDir,
+        [Parameter(Mandatory = $true)][string]$GameMaterialDir,
+        [Parameter(Mandatory = $true)][string]$SourceParticleDir,
+        [Parameter(Mandatory = $true)][string]$ContentParticleDir,
+        [Parameter(Mandatory = $true)][string]$GameParticleDir,
+        [Parameter(Mandatory = $true)][string]$SourceSoundDir,
+        [Parameter(Mandatory = $true)][string]$ContentSoundDir,
+        [Parameter(Mandatory = $true)][string]$GameSoundDir
+    )
+
+    $materialSources = @(
+        Get-ChildItem -LiteralPath $SourceMaterialDir -File -Filter "box_sound_*.vtex")
+    $particleSources = @(
+        Get-ChildItem -LiteralPath $SourceParticleDir -File -Filter "box_sound_*.vpcf")
+    $soundSources = @(
+        Get-ChildItem -LiteralPath $SourceSoundDir -File -Recurse -Filter "*.mp3")
+
+    if ($materialSources.Count -ne 9 -or
+        $particleSources.Count -ne 10 -or
+        $soundSources.Count -ne 4) {
+        throw (
+            "Box sound source contract is incomplete: " +
+            "$($materialSources.Count)/9 VTEX, " +
+            "$($particleSources.Count)/10 VPCF, " +
+            "$($soundSources.Count)/4 MP3.")
+    }
+
+    foreach ($sourceFile in $materialSources) {
+        $contentPath = Join-Path $ContentMaterialDir $sourceFile.Name
+        if (!(Test-FileContentEqual -Source $sourceFile -Destination $contentPath)) {
+            throw "Box sound material source is stale or missing: $contentPath"
+        }
+
+        $compiledPath = Join-Path $GameMaterialDir ($sourceFile.Name + "_c")
+        if (!(Test-Path -LiteralPath $compiledPath)) {
+            throw "Box sound compiled material is missing: $compiledPath"
+        }
+    }
+
+    foreach ($sourceFile in $particleSources) {
+        $contentPath = Join-Path $ContentParticleDir $sourceFile.Name
+        if (!(Test-FileContentEqual -Source $sourceFile -Destination $contentPath)) {
+            throw "Box sound particle source is stale or missing: $contentPath"
+        }
+
+        $compiledPath = Join-Path $GameParticleDir ($sourceFile.Name + "_c")
+        if (!(Test-Path -LiteralPath $compiledPath)) {
+            throw "Box sound compiled particle is missing: $compiledPath"
+        }
+    }
+
+    $sourceSoundRoot = [System.IO.Path]::GetFullPath($SourceSoundDir)
+    foreach ($sourceFile in $soundSources) {
+        $relativePath = [System.IO.Path]::GetRelativePath(
+            $sourceSoundRoot,
+            $sourceFile.FullName)
+        $contentPath = Join-Path $ContentSoundDir $relativePath
+        if (!(Test-FileContentEqual -Source $sourceFile -Destination $contentPath)) {
+            throw "Box sound MP3 source is stale or missing: $contentPath"
+        }
+
+        $compiledRelativePath = [System.IO.Path]::ChangeExtension(
+            $relativePath,
+            ".vsnd_c")
+        $compiledPath = Join-Path $GameSoundDir $compiledRelativePath
+        if (!(Test-Path -LiteralPath $compiledPath)) {
+            throw "Box sound compiled audio is missing: $compiledPath"
+        }
+    }
+
+    Write-Host (
+        "Box sound asset contract verified: {0} VTEX, {1} VPCF, {2} VSND outputs." -f
+        $materialSources.Count,
+        $particleSources.Count,
+        $soundSources.Count)
+}
+
 if (!(Test-Path $resourceCompiler)) {
     throw "resourcecompiler.exe not found: $resourceCompiler"
 }
 
+$compilePendingMarker = Join-Path $contentAddonRoot ".swift_particle_menu_compile_pending"
+$previousBuildWasInterrupted = Test-Path -LiteralPath $compilePendingMarker
+New-Item -ItemType Directory -Force -Path $contentAddonRoot | Out-Null
+[System.IO.File]::WriteAllText(
+    $compilePendingMarker,
+    [System.DateTimeOffset]::UtcNow.ToString("O"),
+    [System.Text.UTF8Encoding]::new($false))
+if ($previousBuildWasInterrupted) {
+    Write-Host "Detected an unfinished prior asset build; Resource Compiler will run for recovery."
+}
+
 & (Join-Path $PSScriptRoot "generate_menu_assets.ps1") -OutputDir $sourceMaterialDir -ConfigPath $MenuConfigPath
+& (Join-Path $PSScriptRoot "generate_box_sound_resources.ps1") -ProjectRoot $projectRoot
 
 # Preserve unchanged content files and compiled outputs. Resourcecompiler can
 # then use its dependency timestamps instead of rebuilding every asset.
 $materialSync = Sync-GeneratedDirectory `
     -Source $sourceMaterialDir `
     -Destination $contentMaterialDir `
-    -ExpectedParent (Join-Path $contentAddonRoot "materials")
+    -ExpectedParent (Join-Path $contentAddonRoot "materials") `
+    -ExpectedLeaf "swift_particle_menu"
 $particleSync = Sync-GeneratedDirectory `
     -Source $sourceParticleDir `
     -Destination $contentParticleDir `
-    -ExpectedParent (Join-Path $contentAddonRoot "particles")
+    -ExpectedParent (Join-Path $contentAddonRoot "particles") `
+    -ExpectedLeaf "swift_particle_menu"
+$soundSync = Sync-GeneratedDirectory `
+    -Source $sourceSoundDir `
+    -Destination $contentSoundDir `
+    -ExpectedParent (Join-Path $contentAddonRoot "sounds") `
+    -ExpectedLeaf "dagou"
 
 Write-Host (
     "Content sync: {0} copied, {1} removed, {2} unchanged." -f
-    ($materialSync.Copied + $particleSync.Copied),
-    ($materialSync.Removed + $particleSync.Removed),
-    ($materialSync.Unchanged + $particleSync.Unchanged))
+    ($materialSync.Copied + $particleSync.Copied + $soundSync.Copied),
+    ($materialSync.Removed + $particleSync.Removed + $soundSync.Removed),
+    ($materialSync.Unchanged + $particleSync.Unchanged + $soundSync.Unchanged))
 
 # These exact files belong to retired pagination, diagnostic, or legacy
 # particle sources. They are not compiler sidecars and no active resource
@@ -238,7 +392,11 @@ $obsoleteCompiledOutputs = @(
     (Join-Path $gameParticleDir "menu_item_1_overlay_lifetime_test.vpcf_c"),
     (Join-Path $gameMaterialDir "particle_text_runtime_glyphs.vtex_c"),
     (Join-Path $gameMaterialDir "particle_text_runtime_anchor.vtex_c"),
-    (Join-Path $gameParticleDir "particle_text_runtime_text_root.vpcf_c")
+    (Join-Path $gameParticleDir "particle_text_runtime_text_root.vpcf_c"),
+    (Join-Path $gameMaterialDir "box_sound_highlight.vtex_c"),
+    (Join-Path $gameParticleDir "box_sound_highlight.vpcf_c"),
+    (Join-Path $gameMaterialDir "box_sound_cursor.vtex_c"),
+    (Join-Path $gameParticleDir "box_sound_cursor.vpcf_c")
 )
 for ($legacyParticleTextSlot = 1; $legacyParticleTextSlot -le 7; $legacyParticleTextSlot++) {
     $obsoleteCompiledOutputs += Join-Path $gameParticleDir (
@@ -288,6 +446,14 @@ $compilerInputs += @(
     Get-ChildItem -LiteralPath $contentMaterialDir -File |
         Where-Object { $_.Extension -eq ".vtex" })
 $compilerInputs += @(Get-ChildItem -LiteralPath $contentParticleDir -File -Filter "*.vpcf")
+$sourceSoundRoot = [System.IO.Path]::GetFullPath($sourceSoundDir)
+$compilerInputs += @(
+    foreach ($sourceSoundFile in Get-ChildItem -LiteralPath $sourceSoundDir -File -Recurse -Filter "*.mp3") {
+        $relativePath = [System.IO.Path]::GetRelativePath(
+            $sourceSoundRoot,
+            $sourceSoundFile.FullName)
+        Get-Item -LiteralPath (Join-Path $contentSoundDir $relativePath)
+    })
 $compilerInputs = @($compilerInputs | Where-Object {
     $IncludeLegacyAssets.IsPresent -or !(Test-IsLegacyResource -File $_)
 } | Sort-Object FullName)
@@ -302,15 +468,19 @@ $missingOutputs = @(
             -SourceFile $inputFile `
             -MaterialInputRoot $contentMaterialDir `
             -MaterialOutputRoot $gameMaterialDir `
-            -ParticleOutputRoot $gameParticleDir
+            -ParticleInputRoot $contentParticleDir `
+            -ParticleOutputRoot $gameParticleDir `
+            -SoundInputRoot $contentSoundDir `
+            -SoundOutputRoot $gameSoundDir
         if (!(Test-Path -LiteralPath $outputPath)) {
             $outputPath
         }
     }
 )
 
-$contentChanges = $materialSync.Changed + $particleSync.Changed
+$contentChanges = $materialSync.Changed + $particleSync.Changed + $soundSync.Changed
 $needsCompiler = $ForceAssetRebuild.IsPresent -or
+    $previousBuildWasInterrupted -or
     $contentChanges -gt 0 -or
     $missingOutputs.Count -gt 0
 
@@ -346,6 +516,19 @@ Assert-ParticleTextAssetContract `
     -SourceParticleDir $sourceParticleDir `
     -ContentParticleDir $contentParticleDir `
     -GameParticleDir $gameParticleDir
+
+Assert-BoxSoundAssetContract `
+    -SourceMaterialDir $sourceMaterialDir `
+    -ContentMaterialDir $contentMaterialDir `
+    -GameMaterialDir $gameMaterialDir `
+    -SourceParticleDir $sourceParticleDir `
+    -ContentParticleDir $contentParticleDir `
+    -GameParticleDir $gameParticleDir `
+    -SourceSoundDir $sourceSoundDir `
+    -ContentSoundDir $contentSoundDir `
+    -GameSoundDir $gameSoundDir
+
+Remove-Item -LiteralPath $compilePendingMarker -Force
 
 Write-Host "Compiled Source 2 assets for addon '$AddonName'."
 Write-Host "Content source: $contentAddonRoot"
