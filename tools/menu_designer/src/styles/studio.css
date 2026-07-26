@@ -545,6 +545,153 @@ code {
   padding-inline: 6px;
 }
 
+.glyph-spacing-field {
+  display: grid;
+  gap: 10px;
+  margin-bottom: 18px;
+}
+
+.glyph-spacing-field__heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.glyph-spacing-field__heading label {
+  color: #9ba6b5;
+  font-size: var(--studio-font-sm);
+  font-weight: 650;
+  line-height: 1.3;
+}
+
+.glyph-spacing-field__heading output {
+  padding: 3px 8px;
+  border: 1px solid rgba(229, 166, 37, 0.32);
+  border-radius: 999px;
+  background: rgba(229, 166, 37, 0.08);
+  color: var(--studio-accent);
+  font-size: var(--studio-font-xs);
+  font-variant-numeric: tabular-nums;
+  font-weight: 700;
+}
+
+.field-help {
+  margin: 0;
+  color: var(--studio-muted);
+  font-size: var(--studio-font-xs);
+  line-height: 1.55;
+}
+
+.glyph-spacing-presets {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 7px;
+}
+
+.glyph-spacing-preset {
+  display: grid;
+  min-width: 0;
+  min-height: 72px;
+  gap: 7px;
+  padding: 10px;
+  border: 1px solid var(--studio-border);
+  border-radius: 8px;
+  background: rgba(255, 255, 255, 0.018);
+  color: var(--studio-muted);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  transition:
+    border-color 140ms ease,
+    background 140ms ease,
+    color 140ms ease,
+    transform 140ms ease;
+}
+
+.glyph-spacing-preset:hover {
+  border-color: rgba(229, 166, 37, 0.5);
+  background: rgba(229, 166, 37, 0.055);
+  color: var(--studio-text);
+}
+
+.glyph-spacing-preset:focus-visible {
+  outline: 2px solid var(--studio-accent);
+  outline-offset: 2px;
+}
+
+.glyph-spacing-preset:active {
+  transform: translateY(1px);
+}
+
+.glyph-spacing-preset.is-selected {
+  border-color: rgba(229, 166, 37, 0.72);
+  background:
+    linear-gradient(145deg, rgba(229, 166, 37, 0.14), rgba(229, 166, 37, 0.035)),
+    rgba(255, 255, 255, 0.02);
+  color: var(--studio-text);
+  box-shadow: inset 0 0 0 1px rgba(229, 166, 37, 0.08);
+}
+
+.glyph-spacing-preset__topline {
+  display: grid;
+  gap: 2px;
+}
+
+.glyph-spacing-preset__topline strong {
+  font-size: var(--studio-font-sm);
+  font-weight: 700;
+  line-height: 1.25;
+}
+
+.glyph-spacing-preset__topline b {
+  color: var(--studio-accent);
+  font-size: var(--studio-font-xs);
+  font-variant-numeric: tabular-nums;
+  font-weight: 700;
+}
+
+.glyph-spacing-preset small {
+  color: var(--studio-muted);
+  font-size: 11px;
+  line-height: 1.35;
+}
+
+.glyph-spacing-preset.is-selected small {
+  color: #b4bdc9;
+}
+
+.glyph-spacing-exact {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(96px, 116px);
+  align-items: center;
+  gap: 12px;
+  padding: 10px 0 0;
+  border-top: 1px solid rgba(255, 255, 255, 0.055);
+}
+
+.glyph-spacing-exact > div {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+}
+
+.glyph-spacing-exact label {
+  color: #b9c1cc;
+  font-size: var(--studio-font-sm);
+  font-weight: 600;
+}
+
+.glyph-spacing-exact small {
+  color: var(--studio-muted);
+  font-size: var(--studio-font-xs);
+}
+
+.glyph-spacing-exact .el-input-number {
+  width: 100%;
+  min-width: 0;
+}
+
 .theme-option {
   display: flex;
   align-items: center;

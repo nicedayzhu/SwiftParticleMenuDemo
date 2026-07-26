@@ -116,7 +116,7 @@
     "layoutScale": 0.45,
     "fontFamily": "Microsoft YaHei UI",
     "valueFontSize": 39,
-    "glyphSpacingFactor": 1.0,
+    "glyphSpacingFactor": 0.75,
     "characterSetPreset": "full-common",
     "rows": [
       {

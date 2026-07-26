@@ -399,7 +399,7 @@ export function normalizeProject(rawProject) {
       layoutX: boundedNumber(information.layoutX, 0, -5, 5),
       layoutY: boundedNumber(information.layoutY, 0, -5, 5),
       layoutScale: boundedNumber(information.layoutScale, 0.45, 0.05, 2),
-      glyphSpacingFactor: boundedNumber(information.glyphSpacingFactor, 1.0, 0.3, 2.5),
+      glyphSpacingFactor: boundedNumber(information.glyphSpacingFactor, 0.75, 0.3, 2.5),
       fontFamily: text(information.fontFamily, "Microsoft YaHei UI").trim() || "Microsoft YaHei UI",
       valueFontSize: boundedNumber(information.valueFontSize, 39, 14, 64),
       characterSetPreset: normalizeCharacterSetPreset(

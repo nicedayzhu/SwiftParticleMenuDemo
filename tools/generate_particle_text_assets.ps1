@@ -743,6 +743,80 @@ function Remove-StaleParticleTextBankAssets {
     }
 }
 
+function Get-PreviewGlyphPlacements {
+    param(
+        [string]$Text,
+        [int]$MaxCharacters,
+        [int]$SegmentCount,
+        [string]$Alignment,
+        [double]$AnchorX,
+        [double]$CenterY,
+        [double]$SegmentAdvancePixels
+    )
+
+    # Keep this placement codec in lockstep with ParticleGlyphAtlas.Encode()
+    # and ResolveParticleTextSegmentLayout(). Runtime text uses 7 CP-backed
+    # slots per segment and supports no more than 3 segments / 21 glyphs.
+    $slotCount = 7
+    $capacity = $SegmentCount * $slotCount
+    if ($capacity -lt 1 -or $capacity -gt 21) {
+        throw "Particle Text preview capacity must be between 1 and 21 glyphs."
+    }
+    if ($MaxCharacters -lt 1 -or $MaxCharacters -gt 21) {
+        throw "Particle Text preview MaxCharacters must be between 1 and 21."
+    }
+    if ($Alignment -notin @("Left", "Center", "Right")) {
+        throw "Particle Text preview Alignment must be Left, Center, or Right."
+    }
+
+    $visibleCapacity = [Math]::Min($MaxCharacters, $capacity)
+    $inputRunes = @(ConvertTo-RuneStrings -Text $Text)
+    $visibleRuneCount = [Math]::Min($inputRunes.Count, $visibleCapacity)
+    if ($visibleRuneCount -eq 0) {
+        return
+    }
+
+    # C# integer division floors this non-negative value. Preserve that exact
+    # behavior so centered text with mismatched odd/even parity keeps the same
+    # intentional half-slot bias as the runtime encoder.
+    $start = switch ($Alignment) {
+        "Left" { 0 }
+        "Right" { $capacity - $visibleRuneCount }
+        default {
+            [int][Math]::Floor(($capacity - $visibleRuneCount) / 2.0)
+        }
+    }
+    $slotAdvancePixels = $SegmentAdvancePixels / $slotCount
+
+    for ($runeIndex = 0; $runeIndex -lt $visibleRuneCount; $runeIndex++) {
+        $globalSlotIndex = $start + $runeIndex
+        $segmentIndex = [int][Math]::Floor(
+            $globalSlotIndex / [double]$slotCount)
+        $slotIndex = $globalSlotIndex % $slotCount
+        $alignedSegmentIndex = switch ($Alignment) {
+            "Left" { [double]$segmentIndex }
+            "Right" {
+                [double]($segmentIndex - ($SegmentCount - 1))
+            }
+            default {
+                [double]$segmentIndex - (($SegmentCount - 1) * 0.5)
+            }
+        }
+
+        [pscustomobject][ordered]@{
+            Rune = $inputRunes[$runeIndex]
+            RuneIndex = $runeIndex
+            GlobalSlotIndex = $globalSlotIndex
+            SegmentIndex = $segmentIndex
+            SlotIndex = $slotIndex
+            CenterX = $AnchorX +
+                ($alignedSegmentIndex * $SegmentAdvancePixels) +
+                (($slotIndex - 3) * $slotAdvancePixels)
+            CenterY = $CenterY
+        }
+    }
+}
+
 function New-Preview {
     param(
         [string]$PanelPath,
@@ -787,20 +861,37 @@ function New-Preview {
         $brush = [System.Drawing.SolidBrush]::new(
             $TextColor)
         try {
+            # SegmentAdvance is stored in normalized 512px text space in the
+            # manifest. Convert it back to the bitmap coordinate system before
+            # resolving the seven fixed glyph slots.
+            $segmentAdvancePixels = $Geometry.SegmentAdvance * 512.0
             for ($rowIndex = 0; $rowIndex -lt $Rows.Count; $rowIndex++) {
                 $row = $Rows[$rowIndex]
-                $sampleRunes = @(ConvertTo-RuneStrings -Text ([string]$row.Sample))
-                $visibleRunes = $sampleRunes |
-                    Select-Object -First ([int]$row.MaxCharacters)
-                $sample = $visibleRunes -join ""
-                $size = $graphics.MeasureString($sample, $font)
-                $x = switch ([string]$row.Alignment) {
-                    "Left" { [double]$Geometry.ValueLeft }
-                    "Right" { [double]$Geometry.ValueRight - $size.Width }
-                    default { [double]$Geometry.ValueCenterX - ($size.Width * 0.5) }
+                $placements = @(
+                    Get-PreviewGlyphPlacements `
+                        -Text ([string]$row.Sample) `
+                        -MaxCharacters ([int]$row.MaxCharacters) `
+                        -SegmentCount ([int]$row.SegmentCount) `
+                        -Alignment ([string]$row.Alignment) `
+                        -AnchorX ([double]$Geometry.ValueCenterX) `
+                        -CenterY ([double]$Geometry.RowCentersY[$rowIndex]) `
+                        -SegmentAdvancePixels $segmentAdvancePixels
+                )
+                foreach ($placement in $placements) {
+                    # Glyph source PNGs are independently centered using the
+                    # same MeasureString contract. Centering each Rune here
+                    # mirrors their runtime sprite placement without applying
+                    # GDI+ kerning to the complete sample string.
+                    $glyphSize = $graphics.MeasureString(
+                        [string]$placement.Rune,
+                        $font)
+                    $graphics.DrawString(
+                        [string]$placement.Rune,
+                        $font,
+                        $brush,
+                        [single]($placement.CenterX - ($glyphSize.Width * 0.5)),
+                        [single]($placement.CenterY - ($glyphSize.Height * 0.5)))
                 }
-                $y = [double]$Geometry.RowCentersY[$rowIndex] - ($size.Height * 0.5)
-                $graphics.DrawString($sample, $font, $brush, [single]$x, [single]$y)
             }
         }
         finally {
@@ -838,7 +929,7 @@ $fontSize = [double](Get-JsonValue $definition "FontSize" 39)
 # GlyphSpacingFactor scales the inter-glyph advance.  1.0 (238 px) is
 # calibrated for full-width CJK; 0.70–0.75 tightens the gap for
 # narrow ASCII / digits without making CJK illegible.
-$glyphSpacingFactor = [double](Get-JsonValue $definition "GlyphSpacingFactor" 1.0)
+$glyphSpacingFactor = [double](Get-JsonValue $definition "GlyphSpacingFactor" 0.75)
 if ($glyphSpacingFactor -lt 0.3 -or $glyphSpacingFactor -gt 2.5) {
     throw "Particle Text GlyphSpacingFactor must be between 0.3 and 2.5."
 }

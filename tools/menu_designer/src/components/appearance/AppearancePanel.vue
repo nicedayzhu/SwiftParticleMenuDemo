@@ -26,8 +26,34 @@ const positionNames = [
   "Custom"
 ];
 
+const glyphSpacingPresets = [
+  {
+    value: 0.75,
+    labelKey: "spacing.compact",
+    descriptionKey: "spacing.compact.desc"
+  },
+  {
+    value: 1,
+    labelKey: "spacing.standard",
+    descriptionKey: "spacing.standard.desc"
+  },
+  {
+    value: 1.25,
+    labelKey: "spacing.relaxed",
+    descriptionKey: "spacing.relaxed.desc"
+  }
+] as const;
+
 function resetColor(field: "titleColor" | "subtitleColor" | "footerColor") {
   if (information.value) information.value[field] = "";
+}
+
+function setGlyphSpacing(value: number) {
+  if (information.value) information.value.glyphSpacingFactor = value;
+}
+
+function isGlyphSpacingSelected(value: number) {
+  return Math.abs((information.value?.glyphSpacingFactor ?? 0) - value) < 0.001;
 }
 </script>
 
@@ -271,6 +297,62 @@ function resetColor(field: "titleColor" | "subtitleColor" | "footerColor") {
 
         <section class="inspector-section">
           <h3>{{ t("group.glyph") }}</h3>
+          <div class="glyph-spacing-field">
+            <div class="glyph-spacing-field__heading">
+              <label id="glyph-spacing-label">
+                {{ t("ui.glyph-spacing") }}
+              </label>
+              <output>
+                {{ information.glyphSpacingFactor.toFixed(2) }}×
+              </output>
+            </div>
+            <p id="glyph-spacing-description" class="field-help">
+              {{ t("hint.glyph-spacing") }}
+            </p>
+
+            <div
+              class="glyph-spacing-presets"
+              role="group"
+              aria-labelledby="glyph-spacing-label"
+              aria-describedby="glyph-spacing-description"
+            >
+              <button
+                v-for="preset in glyphSpacingPresets"
+                :key="preset.value"
+                type="button"
+                class="glyph-spacing-preset"
+                :class="{ 'is-selected': isGlyphSpacingSelected(preset.value) }"
+                :aria-pressed="isGlyphSpacingSelected(preset.value)"
+                @click="setGlyphSpacing(preset.value)"
+              >
+                <span class="glyph-spacing-preset__topline">
+                  <strong>{{ t(preset.labelKey) }}</strong>
+                  <b>{{ preset.value.toFixed(2) }}×</b>
+                </span>
+                <small>{{ t(preset.descriptionKey) }}</small>
+              </button>
+            </div>
+
+            <div class="glyph-spacing-exact">
+              <div>
+                <label for="glyph-spacing-exact-input">
+                  {{ t("field.glyph-spacing-exact") }}
+                </label>
+                <small>{{ t("hint.glyph-spacing-exact") }}</small>
+              </div>
+              <el-input-number
+                id="glyph-spacing-exact-input"
+                v-model="information.glyphSpacingFactor"
+                :min="0.3"
+                :max="2.5"
+                :step="0.05"
+                :precision="2"
+                controls-position="right"
+                :aria-label="t('field.glyph-spacing-exact')"
+              />
+            </div>
+          </div>
+
           <el-form-item :label="t('field.character-set')">
             <el-select v-model="information.characterSetPreset">
               <el-option

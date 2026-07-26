@@ -37,7 +37,21 @@ test("default project exports both existing authoring formats", () => {
   assert.equal(information.MaximumSequences, 4096);
   assert.equal(information.Panel.BackgroundOpacity, 0);
   assert.equal(information.FontSize, 39);
+  assert.equal(project.information.glyphSpacingFactor, 0.75);
+  assert.equal(information.GlyphSpacingFactor, 0.75);
   assert.equal(validateProject(project).glyphCount, 3630);
+});
+
+test("explicit glyph spacing values survive normalization and export", () => {
+  const project = createDefaultProject();
+  project.information.glyphSpacingFactor = 1.25;
+
+  const validation = validateProject(project);
+  assert.equal(validation.project.information.glyphSpacingFactor, 1.25);
+  assert.equal(
+    toParticleTextDefinition(validation.project).GlyphSpacingFactor,
+    1.25
+  );
 });
 
 test("theme preset becomes generator-safe menu style", () => {
