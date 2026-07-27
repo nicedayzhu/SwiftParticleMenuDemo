@@ -273,7 +273,7 @@ function Assert-BoxSoundAssetContract {
     $particleSources = @(
         Get-ChildItem -LiteralPath $SourceParticleDir -File -Filter "box_sound_*.vpcf")
     $soundSources = @(
-        Get-ChildItem -LiteralPath $SourceSoundDir -File -Recurse -Filter "*.mp3")
+        Get-ChildItem -LiteralPath $SourceSoundDir -File -Filter "*.mp3")
 
     if ($materialSources.Count -ne 9 -or
         $particleSources.Count -ne 10 -or
@@ -330,6 +330,87 @@ function Assert-BoxSoundAssetContract {
 
     Write-Host (
         "Box sound asset contract verified: {0} VTEX, {1} VPCF, {2} VSND outputs." -f
+        $materialSources.Count,
+        $particleSources.Count,
+        $soundSources.Count)
+}
+
+function Assert-BlackjackAssetContract {
+    param(
+        [Parameter(Mandatory = $true)][string]$SourceMaterialDir,
+        [Parameter(Mandatory = $true)][string]$ContentMaterialDir,
+        [Parameter(Mandatory = $true)][string]$GameMaterialDir,
+        [Parameter(Mandatory = $true)][string]$SourceParticleDir,
+        [Parameter(Mandatory = $true)][string]$ContentParticleDir,
+        [Parameter(Mandatory = $true)][string]$GameParticleDir,
+        [Parameter(Mandatory = $true)][string]$SourceSoundDir,
+        [Parameter(Mandatory = $true)][string]$ContentSoundDir,
+        [Parameter(Mandatory = $true)][string]$GameSoundDir
+    )
+
+    $materialSources = @(
+        Get-ChildItem -LiteralPath $SourceMaterialDir -File -Filter "blackjack_*.vtex")
+    $particleSources = @(
+        Get-ChildItem -LiteralPath $SourceParticleDir -File -Filter "blackjack_*.vpcf")
+    $blackjackSourceSoundDir = Join-Path $SourceSoundDir "blackjack"
+    $blackjackContentSoundDir = Join-Path $ContentSoundDir "blackjack"
+    $blackjackGameSoundDir = Join-Path $GameSoundDir "blackjack"
+    $soundSources = @(
+        Get-ChildItem -LiteralPath $blackjackSourceSoundDir -File -Filter "blackjack_*.mp3")
+    if ($materialSources.Count -ne 7 -or
+        $particleSources.Count -ne 29 -or
+        $soundSources.Count -ne 9) {
+        throw (
+            "Blackjack source contract is incomplete: " +
+            "$($materialSources.Count)/7 VTEX, " +
+            "$($particleSources.Count)/29 VPCF, " +
+            "$($soundSources.Count)/9 MP3.")
+    }
+
+    foreach ($sourceFile in $materialSources) {
+        $contentPath = Join-Path $ContentMaterialDir $sourceFile.Name
+        if (!(Test-FileContentEqual -Source $sourceFile -Destination $contentPath)) {
+            throw "Blackjack material source is stale or missing: $contentPath"
+        }
+
+        $compiledPath = Join-Path $GameMaterialDir ($sourceFile.Name + "_c")
+        if (!(Test-Path -LiteralPath $compiledPath)) {
+            throw "Blackjack compiled material is missing: $compiledPath"
+        }
+    }
+
+    foreach ($sourceFile in $particleSources) {
+        $contentPath = Join-Path $ContentParticleDir $sourceFile.Name
+        if (!(Test-FileContentEqual -Source $sourceFile -Destination $contentPath)) {
+            throw "Blackjack particle source is stale or missing: $contentPath"
+        }
+
+        $compiledPath = Join-Path $GameParticleDir ($sourceFile.Name + "_c")
+        if (!(Test-Path -LiteralPath $compiledPath)) {
+            throw "Blackjack compiled particle is missing: $compiledPath"
+        }
+    }
+
+    foreach ($sourceFile in $soundSources) {
+        $contentPath = Join-Path $blackjackContentSoundDir $sourceFile.Name
+        if (!(Test-FileContentEqual -Source $sourceFile -Destination $contentPath)) {
+            throw "Blackjack MP3 source is stale or missing: $contentPath"
+        }
+
+        $compiledPath = Join-Path $blackjackGameSoundDir (
+            [System.IO.Path]::ChangeExtension($sourceFile.Name, ".vsnd_c"))
+        if (!(Test-Path -LiteralPath $compiledPath)) {
+            throw "Blackjack compiled audio is missing: $compiledPath"
+        }
+
+        $compiledFile = Get-Item -LiteralPath $compiledPath
+        if ($compiledFile.LastWriteTimeUtc -lt $sourceFile.LastWriteTimeUtc) {
+            throw "Blackjack compiled audio is older than its source: $compiledPath"
+        }
+    }
+
+    Write-Host (
+        "Blackjack asset contract verified: {0} VTEX, {1} VPCF, and {2} VSND outputs." -f
         $materialSources.Count,
         $particleSources.Count,
         $soundSources.Count)
@@ -528,7 +609,18 @@ Assert-BoxSoundAssetContract `
     -ContentSoundDir $contentSoundDir `
     -GameSoundDir $gameSoundDir
 
-Remove-Item -LiteralPath $compilePendingMarker -Force
+Assert-BlackjackAssetContract `
+    -SourceMaterialDir $sourceMaterialDir `
+    -ContentMaterialDir $contentMaterialDir `
+    -GameMaterialDir $gameMaterialDir `
+    -SourceParticleDir $sourceParticleDir `
+    -ContentParticleDir $contentParticleDir `
+    -GameParticleDir $gameParticleDir `
+    -SourceSoundDir $sourceSoundDir `
+    -ContentSoundDir $contentSoundDir `
+    -GameSoundDir $gameSoundDir
+
+Remove-Item -LiteralPath $compilePendingMarker -Force -ErrorAction SilentlyContinue
 
 Write-Host "Compiled Source 2 assets for addon '$AddonName'."
 Write-Host "Content source: $contentAddonRoot"

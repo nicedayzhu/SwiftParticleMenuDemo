@@ -4,8 +4,9 @@
 
 .DESCRIPTION
     Does not deploy to CS2 or modify menu_definition.json. It validates both the
-    checked-in menu and the nested-menu example, then builds the plugin. Asset
-    Menu asset generation is included by default, but the 3,000+ Particle Text
+    checked-in menu and the nested-menu example, then builds the plugin.
+    Menu and Blackjack asset generation is included by default, but the 3,000+
+    Particle Text
     glyph PNGs are deliberately left untouched. Use
     -IncludeParticleTextAssetGeneration only after changing particle_text_ui.json.
     Use -SkipAssetGeneration for a faster code-and-authoring check.
@@ -95,7 +96,7 @@ try {
                 "the isolated generator result ($($expectedConfig.pages.Count))")
         }
 
-        Invoke-VerificationStep "Regenerate particle materials and VPCF sources" {
+        Invoke-VerificationStep "Regenerate menu and Blackjack resource sources" {
             $assetArguments = @{}
             if (!$IncludeParticleTextAssetGeneration) {
                 $assetArguments.SkipParticleTextGeneration = $true
@@ -103,18 +104,44 @@ try {
             & $generateAssets @assetArguments
             $rootParticle = Join-Path $projectRoot "resources_src\particles\swift_particle_menu\menu_hud_root.vpcf"
             Assert-Condition (Test-Path -LiteralPath $rootParticle) "menu root VPCF was not generated"
+
+            $materialRoot = Join-Path $projectRoot "resources_src\materials\swift_particle_menu"
+            $particleRoot = Join-Path $projectRoot "resources_src\particles\swift_particle_menu"
+            $soundRoot = Join-Path $projectRoot "resources_src\sounds\dagou\blackjack"
+            $blackjackMaterials = @(
+                Get-ChildItem -LiteralPath $materialRoot -File -Filter "blackjack_*.vtex")
+            $blackjackParticles = @(
+                Get-ChildItem -LiteralPath $particleRoot -File -Filter "blackjack_*.vpcf")
+            $blackjackSounds = @(
+                Get-ChildItem -LiteralPath $soundRoot -File -Filter "blackjack_*.mp3")
+            Assert-Condition ($blackjackMaterials.Count -eq 7) (
+                "Blackjack must generate exactly 7 VTEX sources; found $($blackjackMaterials.Count)")
+            Assert-Condition ($blackjackParticles.Count -eq 29) (
+                "Blackjack must generate exactly 29 VPCF sources; found $($blackjackParticles.Count)")
+            Assert-Condition ($blackjackSounds.Count -eq 9) (
+                "Blackjack must include exactly 9 MP3 sources; found $($blackjackSounds.Count)")
+
+            foreach ($previewName in @(
+                    "blackjack_demo.png",
+                    "blackjack_result_demo.png",
+                    "blackjack_loss_demo.png")) {
+                $previewPath = Join-Path $projectRoot "build\previews\$previewName"
+                Assert-Condition (Test-Path -LiteralPath $previewPath) (
+                    "Blackjack preview was not generated: $previewName")
+            }
         }
     }
 
     Invoke-VerificationStep "Build the SwiftlyS2 plugin" {
-        dotnet build $projectFile --nologo
+        dotnet build $projectFile --nologo --no-restore
+        Assert-Condition ($LASTEXITCODE -eq 0) "dotnet build failed with exit code $LASTEXITCODE"
         $assembly = Join-Path $projectRoot "build\net10.0\SwiftParticleMenuDemo.dll"
         Assert-Condition (Test-Path -LiteralPath $assembly) "plugin assembly was not produced"
     }
 
     Write-Host "`nVerification passed ($($passed.Count) steps):" -ForegroundColor Green
     $passed | ForEach-Object { Write-Host "  [OK] $_" -ForegroundColor Green }
-    Write-Host "`nNext: deploy/reload the plugin, then test !pmenu -> Loadout -> Presets -> Previous -> Previous -> a leaf action, plus !ptext_set notice <text>, in-game." -ForegroundColor Yellow
+    Write-Host "`nNext: deploy/reload the plugin, test !bj -> Hit -> Stand -> New Round -> Close, then smoke-test !pmenu and !ptext in-game." -ForegroundColor Yellow
 }
 catch {
     Write-Host "`nVerification FAILED: $($_.Exception.Message)" -ForegroundColor Red

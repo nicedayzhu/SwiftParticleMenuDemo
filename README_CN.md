@@ -6,6 +6,10 @@ SwiftParticleMenuDemo 是一个基于 SwiftlyS2 的 CS2 粒子菜单示例。项
 
 同一插件现已包含私有四宫格娱乐音效菜单：输入 `!box`，移动鼠标选择图片，按 `E` 或 `Mouse1` 播放随项目提供的音频。完整说明见 [娱乐音效箱](docs/box-sound-feature_CN.md)。
 
+还包含一版服务端权威的单机 21 点 Demo。2026-07-27 已完成当前版本的游戏内
+实测，画面、输入、发牌/结算动画、音效和单局流程满足预期。实现、验证边界和
+联机扩展说明见 [粒子 21 点 Demo](docs/blackjack-demo_CN.md)。
+
 ![CS2 游戏内的娱乐音效箱菜单](docs/images/box-sound-menu-in-game.png)
 
 当前推荐入口是玩家在聊天框输入：
@@ -18,6 +22,9 @@ SwiftParticleMenuDemo 是一个基于 SwiftlyS2 的 CS2 粒子菜单示例。项
 
 > 当前仓库是菜单框架和资源流水线示例。大多数开发者只需修改 `menu_definition.json`，并在 `src/MenuActions.cs` 的 `RegisterMenuHandlers()` 注册叶子回调；分页、子菜单跳转和 Source 2 资源由工具自动生成。新项目请从 [十分钟快速开始](docs/getting-started_CN.md) 进入。
 
+> 项目对“存在实现、自动化通过、资源编译通过、游戏内通过”采用不同证据
+> 等级。当前证据边界和整体设计见 [技术白皮书](docs/technical-whitepaper_CN.md)。
+
 ## 游戏内效果
 
 | 第 1 页：item 高亮 | 第 2 页：底部操作高亮 |
@@ -26,6 +33,8 @@ SwiftParticleMenuDemo 是一个基于 SwiftlyS2 的 CS2 粒子菜单示例。项
 
 ## 当前功能
 
+- `!bj` / `!blackjack` 打开已通过当前单机游戏内验收的 21 点 Demo；牌面、点数和结算状态通过 sequence atlas 原地更新。
+- 21 点包含发牌/结算动画、事件同步音效、独立胜负徽章和 `PLAY AGAIN?` 结算提示；规则状态机与粒子渲染会话保持分离。
 - `!box`、`.box` 或 `box` 打开只向操作者传输的四宫格音效菜单，包含四张图片和由 MP3 编译得到的 VSND 音频。
 - Box Sound HUD 使用一个 ScreenLocked 根粒子；CP33/CP34 传递光标与 hover 状态，运行时仅同步发生变化的控制点。
 - Breakout 武器箱掉落、碰撞追踪和按键交互逻辑已经保留；当前直接打开模式下默认禁用。
@@ -52,10 +61,14 @@ ScreenLocked 模式只创建一个网络根粒子。根粒子直接挂载静态�
 
 音效菜单使用 `!box` 打开；选择图片后按 `E` 或 `Mouse1` 播放，按 `R` 或 `Esc` 关闭。
 
+21 点使用 `!bj` 打开；移动光标选择 `HIT` 或 `STAND`，按 `E` 或
+`Mouse1` 确认。结算后左侧目标开始新一局，右侧目标关闭牌桌。
+
 ## 命令
 
 | 命令 | 用途 |
 | --- | --- |
+| `!bj` / `!blackjack` / `bj` / `blackjack` | 打开服务端权威的单机 21 点 Demo |
 | `!box` / `.box` / `box` | 打开私有四宫格娱乐音效菜单 |
 | `!pmenu` | 推荐的玩家聊天入口，打开自定义 ScreenLocked 菜单 |
 | `pmenu` / `swift_particle_menu` / `swift_particle_menu_hud` | 控制台/raw command 入口，打开相同的自定义 ScreenLocked 菜单 |
@@ -157,6 +170,22 @@ ScreenLocked 模式只创建一个网络根粒子。根粒子直接挂载静态�
 
 独立的 `particle_atlas_poc.json` 控制位置与缩放，默认 `X=0、Y=0、Scale=0.45`，即屏幕居中。面板打开时可执行 `patlas_layout <x> <y> <scale>` 实时调整；编辑 JSON 后执行 `patlas_layout reload`。这些设置不读取也不修改 `dynamic_text_demo.json`。
 
+## 单机 21 点 Demo
+
+> **状态：单机 Demo 已通过当前版本游戏内验收。** 2026-07-27 已确认画面、
+> 输入、动画、音效与胜负结算流程满足预期；联机对战、系统化规则边界测试、
+> 双客户端隔离和性能基准不包含在本次验收中。
+
+输入 `!bj` 打开单机 21 点。庄家暗牌使用牌背 sequence，`HIT`、`STAND`、
+点数与结算均在已有粒子实体上更新，不会每次操作都重建 HUD。当前支持自然
+Blackjack、A 的 1/11 点换算、爆牌、庄家补牌和 Push；暂不包含下注、分牌、
+加倍和保险。
+
+牌面来自 CC0 素材并由 `tools/generate_blackjack_assets.ps1` 转换。
+每名玩家的画面使用 7 个私有持久粒子实体，最多显示双方各 8 张牌。规则状态机
+与渲染会话已分离，双人对战的 Match、回合、断线重连和公平随机方案见
+[粒子 21 点 Demo](docs/blackjack-demo_CN.md)。
+
 ## 通用 Particle Text Runtime
 
 输入 `!ptext` 打开独立的可配置信息面板。开发者可以自由新增、删除和排序
@@ -183,6 +212,7 @@ ScreenLocked 模式只创建一个网络根粒子。根粒子直接挂载静态�
 
 开发者从这里开始：
 
+- [技术白皮书](docs/technical-whitepaper_CN.md)：统一说明问题、架构、控制点协议、同步、生命周期、动态文字和复现边界。
 - [十分钟快速开始](docs/getting-started_CN.md)：从设计、回调、动态文字到验证/部署的一条最短路径。
 - [Swift Particle Menu Studio](docs/menu-studio_CN.md)：无需编辑布局、PNG、VTEX 或 VPCF，直观设计交互菜单和动态信息面板。
 - [菜单交互实现原理](docs/menu-interaction-internals_CN.md)：视角输入如何变成虚拟光标、hover 控制点、粒子高亮和去重点击。
@@ -219,15 +249,22 @@ pwsh -NoProfile -ExecutionPolicy Bypass -File .\tools\preview_menu.ps1
 
 预览器组合真实生成 PNG layer，支持鼠标 hover、选择、Previous/Next/Close、缩放调节和自定义游戏截图背景。输出为 `build/menu-preview/index.html`，不需要本地 Web server 或网络连接。参数和精度边界见 [离线菜单预览](docs/menu-preview_CN.md)。
 
-## 一键验证
+## 一键项目验证
 
-提交或部署前，运行以下命令验证当前菜单、子菜单示例、生成的回调模板、粒子资源流水线和 C# 插件构建；它不会部署到服务器或改写 `menu_definition.json`：
+提交或部署前，运行以下命令验证当前菜单、嵌套菜单示例、资源源文件生成和
+C# 插件构建。它不会部署到服务器：
 
 ```powershell
 pwsh -NoProfile -ExecutionPolicy Bypass -File .\tools\verify_menu.ps1
 ```
 
-默认只生成菜单 PNG/VPCF，刻意不触碰 3,000+ Particle Text 字形 PNG；只有修改 `particle_text_ui.json` 时才追加 `-IncludeParticleTextAssetGeneration`。只验证 JSON/API/编译、不生成任何资源时，追加 `-SkipAssetGeneration`。
+默认会生成菜单与 Blackjack 的 PNG/MKS/VTEX/VPCF 源资源，但跳过 3,000+
+Particle Text 字形 PNG。只检查配置/API/编译时追加
+`-SkipAssetGeneration`；修改 `particle_text_ui.json` 后需要完整字形生成时
+追加 `-IncludeParticleTextAssetGeneration`。
+
+自动化通过不代表 ResourceCompiler、部署、双客户端隔离、生命周期或性能
+已经通过；当前证据边界见 [技术白皮书](docs/technical-whitepaper_CN.md)。
 
 ## 只生成或编译资源
 
@@ -303,6 +340,7 @@ pwsh -NoProfile -ExecutionPolicy Bypass -File .\build_and_deploy.ps1 -IncludeLeg
 ## 当前边界
 
 - 这不是真正的 Panorama UI，没有 DOM 和客户端布局引擎；光标是由服务端虚拟坐标驱动的粒子。
+- 21 点当前是已完成单机游戏内验收的无筹码庄家 Demo；双人 Match、匹配、回合超时和持久化结算尚未实现，系统化边界规则与性能测试仍待补充。
 - Particle Text Runtime 最多支持 8 个开发者行、每行 21 个 Unicode 字形，并使用
   构建期项目字形子集。无界任意字符串、运行时新纹理、段落和自动换行仍不属于
   Particle 方案的能力范围。

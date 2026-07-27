@@ -16,10 +16,10 @@ namespace SwiftParticleMenuDemo;
 
 [PluginMetadata(
     Id = "swift_particle_menu_demo",
-    Version = "1.26.0-box-sound",
-    Name = "Swift Particle Menu + Box Sound Demo",
+    Version = "1.27.0-blackjack-demo",
+    Name = "Swift Particle Menu + Blackjack Demo",
     Author = "SkinTools",
-    Description = "Particle HUD, dynamic text, and private four-tile sound menu demo.",
+    Description = "Particle HUD, dynamic text, private sound menu, and blackjack demo.",
     MinimumAPIVersion = "1.1.0"
 )]
 public sealed partial class SwiftParticleMenuDemoPlugin(ISwiftlyCore core) : BasePlugin(core)
@@ -142,11 +142,13 @@ public sealed partial class SwiftParticleMenuDemoPlugin(ISwiftlyCore core) : Bas
         Core.Event.OnClientKeyStateChanged += OnClientKeyStateChanged;
         Core.Event.OnClientConnected += OnParticleTextClientConnected;
         Core.Event.OnClientConnected += OnBoxSoundClientConnected;
+        Core.Event.OnClientConnected += OnBlackjackClientConnected;
         Core.Event.OnClientDisconnected += OnParticleTextClientDisconnected;
         Core.Event.OnClientDisconnected += OnBoxSoundClientDisconnected;
+        Core.Event.OnClientDisconnected += OnBlackjackClientDisconnected;
         clientChatHookId = Core.Command.HookClientChat(OnClientChat);
         Logger.LogInformation(
-            "SwiftParticleMenuDemo loaded. Box sound: !box. Tests: swift_particle_menu_test, swift_particle_menu_overlay_test [x] [y] [scale]. Menu: swift_particle_menu, pmenu, swift_particle_menu_close. Dynamic info: pspeed, pspeed_layout [x y scale|reload]. Atlas PoC: patlas, patlas_layout [x y scale|reload]. Particle text: ptext, ptext_set <rowId> <text>, ptext_auto [rowId], ptext_layout [x y scale|reload].");
+            "SwiftParticleMenuDemo loaded. Blackjack: !bj / !blackjack. Box sound: !box. Tests: swift_particle_menu_test, swift_particle_menu_overlay_test [x] [y] [scale]. Menu: swift_particle_menu, pmenu, swift_particle_menu_close. Dynamic info: pspeed, pspeed_layout [x y scale|reload]. Atlas PoC: patlas, patlas_layout [x y scale|reload]. Particle text: ptext, ptext_set <rowId> <text>, ptext_auto [rowId], ptext_layout [x y scale|reload].");
     }
 
     public override void Unload()
@@ -158,8 +160,10 @@ public sealed partial class SwiftParticleMenuDemoPlugin(ISwiftlyCore core) : Bas
         Core.Event.OnClientKeyStateChanged -= OnClientKeyStateChanged;
         Core.Event.OnClientConnected -= OnParticleTextClientConnected;
         Core.Event.OnClientConnected -= OnBoxSoundClientConnected;
+        Core.Event.OnClientConnected -= OnBlackjackClientConnected;
         Core.Event.OnClientDisconnected -= OnParticleTextClientDisconnected;
         Core.Event.OnClientDisconnected -= OnBoxSoundClientDisconnected;
+        Core.Event.OnClientDisconnected -= OnBlackjackClientDisconnected;
 
         if (clientChatHookId is { } chatHookId)
         {
@@ -173,6 +177,7 @@ public sealed partial class SwiftParticleMenuDemoPlugin(ISwiftlyCore core) : Bas
         }
 
         ShutdownBoxSoundFeature();
+        CloseAllBlackjackDemos("unload");
         CloseAllDynamicTextDemos("unload");
         CloseAllParticleAtlasPocs("unload");
         CloseAllParticleTextDemos("unload");
@@ -224,6 +229,7 @@ public sealed partial class SwiftParticleMenuDemoPlugin(ISwiftlyCore core) : Bas
     {
         var resourceCount = 0;
         AddBoxSoundPrecacheResources(@event, ref resourceCount);
+        AddBlackjackPrecacheResources(@event, ref resourceCount);
         foreach (var resource in PrecacheResources)
         {
             @event.AddItem(resource);
@@ -1042,6 +1048,9 @@ public sealed partial class SwiftParticleMenuDemoPlugin(ISwiftlyCore core) : Bas
     private HookResult OnClientChat(int playerId, string text, bool teamOnly)
     {
         var command = FirstToken(text.Trim());
+        if (IsBlackjackChatAlias(command))
+            return ToggleBlackjackFromChat(playerId, text, teamOnly);
+
         if (IsBoxSoundChatAlias(command))
             return OpenBoxSoundMenuFromChat(playerId, text, teamOnly);
 
@@ -1080,6 +1089,9 @@ public sealed partial class SwiftParticleMenuDemoPlugin(ISwiftlyCore core) : Bas
 
     private void OnClientKeyStateChanged(IOnClientKeyStateChangedEvent @event)
     {
+        if (TryHandleBlackjackKeyEvent(@event))
+            return;
+
         // The box menu is modal while open. Give it first refusal so E/Mouse1
         // selects its tile and R/Esc closes it even if an information demo is
         // also visible for the same player.
@@ -1118,6 +1130,7 @@ public sealed partial class SwiftParticleMenuDemoPlugin(ISwiftlyCore core) : Bas
 
     private void OnTick()
     {
+        TickBlackjackDemos();
         TickBoxSoundFeature();
 
         if (sessions.Count != 0)
