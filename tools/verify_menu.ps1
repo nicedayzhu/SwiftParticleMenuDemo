@@ -166,6 +166,7 @@ try {
                 $assetManifest.renderContract.actorSlots -eq 12 -and
                 $assetManifest.renderContract.actorGroups -eq 3 -and
                 $assetManifest.renderContract.hudGroups -eq 1 -and
+                $assetManifest.renderContract.settlementGroups -eq 1 -and
                 $assetManifest.renderContract.canvasPixels[0] -eq 256 -and
                 $assetManifest.renderContract.canvasPixels[1] -eq 256 -and
                 $assetManifest.renderContract.gamePixels[0] -eq 256 -and
@@ -178,7 +179,11 @@ try {
                 $assetManifest.renderContract.actorFramePixels[0] -eq 128 -and
                 $assetManifest.renderContract.actorFramePixels[1] -eq 128 -and
                 $assetManifest.renderContract.hudDigitFramePixels[0] -eq 32 -and
-                $assetManifest.renderContract.hudDigitFramePixels[1] -eq 32) (
+                $assetManifest.renderContract.hudDigitFramePixels[1] -eq 32 -and
+                $assetManifest.renderContract.settlementFramePixels[0] -eq 1024 -and
+                $assetManifest.renderContract.settlementFramePixels[1] -eq 1024 -and
+                $assetManifest.renderContract.settlementDigitFramePixels[0] -eq 32 -and
+                $assetManifest.renderContract.settlementDigitFramePixels[1] -eq 32) (
                 "private SMB manifest must use a 16x15 viewport plus one scroll-buffer column")
             Assert-Condition (
                 @($assetManifest.tileFrameSequences.PSObject.Properties).Count -ge 132) (
@@ -207,8 +212,8 @@ try {
             }
             $eventSoundProperties = @(
                 $assetManifest.eventSounds.PSObject.Properties)
-            Assert-Condition ($eventSoundProperties.Count -eq 17) (
-                "private SMB manifest must map exactly 17 event sounds")
+            Assert-Condition ($eventSoundProperties.Count -eq 19) (
+                "private SMB manifest must map exactly 19 event sounds")
             foreach ($eventSound in $eventSoundProperties) {
                 Assert-Condition (
                     ([string]$eventSound.Value).StartsWith(
@@ -282,6 +287,12 @@ try {
             $hudLeaves = @(
                 Get-ChildItem -LiteralPath $particleDirectory -File `
                     -Filter "smb_hud_digit_*.vpcf")
+            $settlementRoots = @(
+                Get-ChildItem -LiteralPath $particleDirectory -File `
+                    -Filter "smb_settlement_root.vpcf")
+            $settlementLeaves = @(
+                Get-ChildItem -LiteralPath $particleDirectory -File `
+                    -Filter "smb_settlement_digit_*.vpcf")
             $tileLeaves = @(
                 Get-ChildItem -LiteralPath $particleDirectory -File `
                     -Filter "smb_tile_r*_c*.vpcf")
@@ -291,8 +302,10 @@ try {
                 $actorGroupRoots.Count -eq 3 -and
                 $actorLeaves.Count -eq 12 -and
                 $hudRoots.Count -eq 1 -and
-                $hudLeaves.Count -eq 11) (
-                "private SMB particles must contain 26 tile roots/221 leaves, 3 actor roots/12 leaves, and 1 HUD root/11 leaves")
+                $hudLeaves.Count -eq 11 -and
+                $settlementRoots.Count -eq 1 -and
+                $settlementLeaves.Count -eq 11) (
+                "private SMB particles must contain 26 tile roots/221 leaves, 3 actor roots/12 leaves, 1 HUD root/11 leaves, and 1 settlement root/11 leaves")
             $depthSortContracts = @(
                 @{
                     Name = "background"
@@ -315,6 +328,11 @@ try {
                     Name = "HUD"
                     Files = $hudRoots
                     Expected = "0.000000"
+                },
+                @{
+                    Name = "settlement"
+                    Files = $settlementRoots
+                    Expected = "-2.000000"
                 }
             )
             foreach ($contract in $depthSortContracts) {
@@ -359,6 +377,14 @@ try {
                 (Join-Path $projectRoot (
                     "resources_src\materials\swift_particle_menu\" +
                     "smb_private_hud_digits_000.png")))
+            $settlementBitmap = [System.Drawing.Bitmap]::new(
+                (Join-Path $projectRoot (
+                    "resources_src\materials\swift_particle_menu\" +
+                    "smb_private_settlement_001.png")))
+            $settlementDigitBitmap = [System.Drawing.Bitmap]::new(
+                (Join-Path $projectRoot (
+                    "resources_src\materials\swift_particle_menu\" +
+                    "smb_private_settlement_digits_000.png")))
             try {
                 Assert-Condition (
                     $firstTileAtlasBitmap.Width -eq 64 -and
@@ -368,7 +394,11 @@ try {
                     $actorBitmap.Width -eq 128 -and
                     $actorBitmap.Height -eq 128 -and
                     $hudDigitBitmap.Width -eq 32 -and
-                    $hudDigitBitmap.Height -eq 32) (
+                    $hudDigitBitmap.Height -eq 32 -and
+                    $settlementBitmap.Width -eq 1024 -and
+                    $settlementBitmap.Height -eq 1024 -and
+                    $settlementDigitBitmap.Width -eq 32 -and
+                    $settlementDigitBitmap.Height -eq 32) (
                     "private SMB pixel carriers must be pre-scaled 4x for 1:1 screen sampling")
             }
             finally {
@@ -376,6 +406,8 @@ try {
                 $backgroundBitmap.Dispose()
                 $actorBitmap.Dispose()
                 $hudDigitBitmap.Dispose()
+                $settlementBitmap.Dispose()
+                $settlementDigitBitmap.Dispose()
             }
 
             $groundSequence = [int]$assetManifest.tileSequences.Ground
@@ -429,14 +461,18 @@ try {
                 $actorLeaves[0].FullName)
             $firstHudLeafText = Get-Content -Raw -LiteralPath (
                 $hudLeaves[0].FullName)
+            $firstSettlementLeafText = Get-Content -Raw -LiteralPath (
+                $settlementLeaves[0].FullName)
             Assert-Condition (
                 $firstTileLeafText -match
                     'm_flLiteralValue\s*=\s*0\.044444' -and
                 $firstActorLeafText -match
                     'm_flLiteralValue\s*=\s*0\.088889' -and
                 $firstHudLeafText -match
+                    'm_flLiteralValue\s*=\s*0\.022222' -and
+                $firstSettlementLeafText -match
                     'm_flLiteralValue\s*=\s*0\.022222') (
-                "private SMB local carriers must use tile/actor/HUD-sized overlay sprites")
+                "private SMB local carriers must use tile/actor/HUD/settlement-sized overlay sprites")
 
             $availableFrameKeys = [System.Collections.Generic.HashSet[string]]::new(
                 [System.StringComparer]::OrdinalIgnoreCase)

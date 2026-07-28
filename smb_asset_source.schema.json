@@ -4,7 +4,7 @@
   "title": "User-supplied SMB asset source",
   "type": "object",
   "additionalProperties": false,
-  "required": ["schemaVersion", "packId", "background", "tiles", "sprites"],
+  "required": ["schemaVersion", "packId", "background", "tiles", "sprites", "hud"],
   "properties": {
     "schemaVersion": {
       "const": 1
@@ -32,9 +32,12 @@
     "hud": {
       "type": "object",
       "additionalProperties": false,
-      "required": ["static", "digits"],
+      "required": ["static", "digits", "courseClear"],
       "properties": {
         "static": {
+          "$ref": "#/$defs/relativePng"
+        },
+        "courseClear": {
           "$ref": "#/$defs/relativePng"
         },
         "digits": {

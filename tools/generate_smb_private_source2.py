@@ -39,6 +39,7 @@ BACKGROUND_DEPTH_SORT_BIAS = 10.0
 TILE_DEPTH_SORT_BIAS = 6.0
 ACTOR_DEPTH_SORT_BIAS = 3.0
 HUD_DEPTH_SORT_BIAS = 0.0
+SETTLEMENT_DEPTH_SORT_BIAS = -2.0
 # At 1920x1080 this produces a 1024px carrier: every NES pixel is exactly 4px.
 PIXEL_PERFECT_1080P_SIZE = 0.711111
 TILE_OVERLAY_SIZE = PIXEL_PERFECT_1080P_SIZE / VIEWPORT_TILE_COLUMNS
@@ -604,6 +605,31 @@ def generate_materials(
     ]
     emit_texture(materials, "smb_private_hud_digits", digit_frames)
 
+    course_clear = load_asset(source, hud["courseClear"])
+    emit_texture(
+        materials,
+        "smb_private_settlement",
+        [
+            pixel_scaled_frame(transparent),
+            pixel_scaled_frame(canvas_frame(course_clear)),
+        ],
+    )
+    settlement_digit_frames = [
+        pixel_scaled_frame(
+            Image.new(
+                "RGBA",
+                (HUD_DIGIT_SIZE_PIXELS, HUD_DIGIT_SIZE_PIXELS),
+                (0, 0, 0, 0),
+            )
+        ),
+        *digit_frames,
+    ]
+    emit_texture(
+        materials,
+        "smb_private_settlement_digits",
+        settlement_digit_frames,
+    )
+
     return (
         tile_sequences,
         tile_frame_sequences,
@@ -631,6 +657,13 @@ def generate_particles(
     )
     digit_resource = (
         "materials/swift_particle_menu/smb_private_hud_digits.vtex"
+    )
+    settlement_resource = (
+        "materials/swift_particle_menu/smb_private_settlement.vtex"
+    )
+    settlement_digit_resource = (
+        "materials/swift_particle_menu/"
+        "smb_private_settlement_digits.vtex"
     )
 
     write_text(
@@ -818,6 +851,64 @@ def generate_particles(
     )
     write_text(particles / "smb_hud_dynamic_root.vpcf", hud_root)
 
+    settlement_slots = (
+        *((104 + index * 8, 128) for index in range(5)),
+        *((96 + index * 8, 168) for index in range(6)),
+    )
+    settlement_children: list[str] = []
+    for index, (x, y) in enumerate(settlement_slots):
+        control_point = 1 + index // 3
+        component = index % 3
+        name = f"smb_settlement_digit_{index:02d}.vpcf"
+        settlement_children.append(name)
+        x_offset = (
+            x + HUD_DIGIT_SIZE_PIXELS / 2 - CANVAS_WIDTH / 2
+        ) / (HUD_DIGIT_SIZE_PIXELS / 2)
+        digit_center_y = (
+            CANVAS_Y_OFFSET + y + HUD_DIGIT_SIZE_PIXELS / 2
+        )
+        y_offset = (
+            CANVAS_HEIGHT / 2 - digit_center_y
+        ) / (HUD_DIGIT_SIZE_PIXELS / 2)
+        write_text(
+            particles / name,
+            canvas_particle(
+                template_path,
+                texture_resource=settlement_digit_resource,
+                sequence_cp=control_point,
+                sequence_component=component,
+                x_cp=33,
+                x_component=0,
+                x_input0=0,
+                x_input1=1,
+                x_output0=x_offset,
+                x_output1=x_offset,
+                y_cp=33,
+                y_component=1,
+                y_input0=0,
+                y_input1=1,
+                y_output0=y_offset,
+                y_output1=y_offset,
+                depth_bias=2.0,
+                overlay_size=HUD_DIGIT_OVERLAY_SIZE,
+            ),
+        )
+    settlement_root = add_children(
+        canvas_particle(
+            template_path,
+            texture_resource=settlement_resource,
+            sequence_cp=4,
+            sequence_component=2,
+            depth_bias=0.0,
+            depth_sort_bias=SETTLEMENT_DEPTH_SORT_BIAS,
+        ),
+        settlement_children,
+    )
+    write_text(
+        particles / "smb_settlement_root.vpcf",
+        settlement_root,
+    )
+
 
 def main() -> int:
     args = parse_args()
@@ -879,6 +970,7 @@ def main() -> int:
             "actorSlots": ACTOR_SLOTS,
             "actorGroups": ACTOR_GROUPS,
             "hudGroups": 1,
+            "settlementGroups": 1,
             "fixedSimulationHz": 60,
             "canvasPixels": [CANVAS_WIDTH, CANVAS_HEIGHT],
             "gamePixels": [CANVAS_WIDTH, GAME_HEIGHT],
@@ -896,6 +988,14 @@ def main() -> int:
                 ACTOR_SIZE_PIXELS * PIXEL_SCALE,
             ],
             "hudDigitFramePixels": [
+                HUD_DIGIT_SIZE_PIXELS * PIXEL_SCALE,
+                HUD_DIGIT_SIZE_PIXELS * PIXEL_SCALE,
+            ],
+            "settlementFramePixels": [
+                CANVAS_WIDTH * PIXEL_SCALE,
+                CANVAS_HEIGHT * PIXEL_SCALE,
+            ],
+            "settlementDigitFramePixels": [
                 HUD_DIGIT_SIZE_PIXELS * PIXEL_SCALE,
                 HUD_DIGIT_SIZE_PIXELS * PIXEL_SCALE,
             ],
@@ -917,6 +1017,10 @@ def main() -> int:
             "hud": (
                 "particles/swift_particle_menu/"
                 "smb_hud_dynamic_root.vpcf"
+            ),
+            "settlement": (
+                "particles/swift_particle_menu/"
+                "smb_settlement_root.vpcf"
             ),
         },
         "tileSequences": tile_sequences,

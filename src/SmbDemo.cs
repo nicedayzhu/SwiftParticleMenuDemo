@@ -363,6 +363,14 @@ public sealed partial class SwiftParticleMenuDemoPlugin
                     particle => ApplySmbHudState(
                         particle,
                         session.Game))));
+            session.Settlement = session.Track(
+                Core.EntitySystem.GetRefEHandle(SpawnSmbParticle(
+                    player.Slot,
+                    smbAssets.Resources.Settlement,
+                    eye,
+                    particle => ApplySmbSettlementState(
+                        particle,
+                        session.Game))));
 
             smbSessions[player.Slot] = session;
             FreezePlayerForSmb(player, session);
@@ -526,6 +534,56 @@ public sealed partial class SwiftParticleMenuDemoPlugin
                 GetSmbSequence(digits, digitIndex),
                 GetSmbSequence(digits, digitIndex + 1),
                 GetSmbSequence(digits, digitIndex + 2));
+        }
+        particle.ServerControlPointAssignmentsUpdated();
+        particle.ServerControlPointsUpdated();
+    }
+
+    private static void ApplySmbSettlementState(
+        CParticleSystem? particle,
+        SmbGame game)
+    {
+        if (particle?.IsValidEntity != true)
+            return;
+
+        var visible = game.CourseClearSummaryVisible;
+        var timeBonus = Math.Clamp(
+            game.CourseClearTimeBonusScore,
+            0,
+            99999);
+        var score = Math.Clamp(game.Score, 0, 999999);
+        var sequences = new[]
+        {
+            timeBonus / 10000,
+            timeBonus / 1000 % 10,
+            timeBonus / 100 % 10,
+            timeBonus / 10 % 10,
+            timeBonus % 10,
+            score / 100000,
+            score / 10000 % 10,
+            score / 1000 % 10,
+            score / 100 % 10,
+            score / 10 % 10,
+            score % 10,
+            0
+        };
+        for (var controlIndex = 0; controlIndex < 4; controlIndex++)
+        {
+            var sequenceIndex = controlIndex * 3;
+            particle.ServerControlPointAssignments[controlIndex] =
+                (byte)(controlIndex + 1);
+            particle.ServerControlPoints[controlIndex] = new Vector(
+                visible
+                    ? GetSmbSequence(sequences, sequenceIndex) + 1
+                    : 0,
+                visible
+                    ? GetSmbSequence(sequences, sequenceIndex + 1) + 1
+                    : 0,
+                sequenceIndex + 2 == 11
+                    ? visible ? 1f : 0f
+                    : visible
+                        ? GetSmbSequence(sequences, sequenceIndex + 2) + 1
+                        : 0);
         }
         particle.ServerControlPointAssignmentsUpdated();
         particle.ServerControlPointsUpdated();
@@ -761,6 +819,18 @@ public sealed partial class SwiftParticleMenuDemoPlugin
             session.SentHud = hudKey;
         }
 
+        var settlementKey = new SmbSettlementKey(
+            snapshot.CourseClear.SummaryVisible,
+            snapshot.CourseClear.TimeBonusScore,
+            snapshot.Score);
+        if (force || session.SentSettlement != settlementKey)
+        {
+            ApplySmbSettlementState(
+                session.Settlement?.Particle,
+                session.Game);
+            session.SentSettlement = settlementKey;
+        }
+
         session.SentCameraTile = cameraTile;
         session.SentCameraSubTileOffset = rendererSubTileOffset;
         session.LastRenderSyncAtMs = Environment.TickCount64;
@@ -985,11 +1055,13 @@ public sealed partial class SwiftParticleMenuDemoPlugin
         public SmbParticleRef?[] ActorGroups { get; } =
             new SmbParticleRef?[SmbActorGroups];
         public SmbParticleRef? Hud { get; set; }
+        public SmbParticleRef? Settlement { get; set; }
         public int[][] SentTileRows { get; } =
             Enumerable.Range(0, SmbTileRows)
                 .Select(_ => new int[SmbTileColumns])
                 .ToArray();
         public SmbHudKey? SentHud { get; set; }
+        public SmbSettlementKey? SentSettlement { get; set; }
         public int SentCameraTile { get; set; } = int.MinValue;
         public float SentCameraSubTileOffset { get; set; } = float.NaN;
         public bool Left { get; set; }
@@ -1038,6 +1110,11 @@ public sealed partial class SwiftParticleMenuDemoPlugin
         int Time,
         SmbGameState State,
         SmbPlayerPower Power);
+
+    private readonly record struct SmbSettlementKey(
+        bool Visible,
+        int TimeBonus,
+        int Score);
 
     private sealed class SmbAssetManifest
     {
@@ -1161,6 +1238,7 @@ public sealed partial class SwiftParticleMenuDemoPlugin
             for (var group = 0; group < SmbActorGroups; group++)
                 yield return FormatActorGroupResource(group);
             yield return Resources.Hud;
+            yield return Resources.Settlement;
         }
 
         public string FormatTileGroupResource(int row, int group) =>
@@ -1247,6 +1325,7 @@ public sealed partial class SwiftParticleMenuDemoPlugin
         public string TileGroups { get; init; } = string.Empty;
         public string ActorGroups { get; init; } = string.Empty;
         public string Hud { get; init; } = string.Empty;
+        public string Settlement { get; init; } = string.Empty;
 
         [System.Text.Json.Serialization.JsonIgnore]
         public bool IsComplete =>
@@ -1256,6 +1335,7 @@ public sealed partial class SwiftParticleMenuDemoPlugin
             TileGroups.Contains("{1", StringComparison.Ordinal) &&
             !string.IsNullOrWhiteSpace(ActorGroups) &&
             ActorGroups.Contains("{0", StringComparison.Ordinal) &&
-            !string.IsNullOrWhiteSpace(Hud);
+            !string.IsNullOrWhiteSpace(Hud) &&
+            !string.IsNullOrWhiteSpace(Settlement);
     }
 }

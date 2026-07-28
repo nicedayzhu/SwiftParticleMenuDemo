@@ -107,6 +107,15 @@ SPRITE_KEYS = (
     "PlayerFireRun3Left",
     "PlayerFireJumpRight",
     "PlayerFireJumpLeft",
+    "PlayerSmallFlagpole1",
+    "PlayerSmallFlagpole2",
+    "PlayerSmallFlagpoleTurn",
+    "PlayerLargeFlagpole1",
+    "PlayerLargeFlagpole2",
+    "PlayerLargeFlagpoleTurn",
+    "PlayerFireFlagpole1",
+    "PlayerFireFlagpole2",
+    "PlayerFireFlagpoleTurn",
     "PlayerDeath",
     "GoombaWalk1",
     "GoombaWalk2",
@@ -127,6 +136,16 @@ SPRITE_KEYS = (
     "Coin3",
     "Fireball1",
     "Fireball2",
+    "GoalFlag",
+    "CastleFlag",
+    "Firework1",
+    "Firework2",
+    "Firework3",
+    "Score100",
+    "Score400",
+    "Score800",
+    "Score2000",
+    "Score5000",
 )
 
 
@@ -453,6 +472,14 @@ def export_sprites(
         right_jump = player(jump_name, 0, palette)
         images[f"Player{power_name}JumpRight"] = right_jump
         images[f"Player{power_name}JumpLeft"] = flipped(right_jump)
+        climb_name = (
+            "climb_small" if power_name == "Small" else "climb_large"
+        )
+        flagpole_1 = player(climb_name, 0, palette)
+        flagpole_2 = player(climb_name, 1, palette)
+        images[f"Player{power_name}Flagpole1"] = flagpole_1
+        images[f"Player{power_name}Flagpole2"] = flagpole_2
+        images[f"Player{power_name}FlagpoleTurn"] = flipped(flagpole_1)
 
     images["PlayerDeath"] = player("death_small", 0, mario_palette)
     goomba = actor("goomba", 0, dark_enemy_palette)
@@ -493,6 +520,16 @@ def export_sprites(
     images["Coin3"] = images["Coin1"].copy()
     images["Fireball1"] = atlas_sprite(336, 112, 8, 8, 27)
     images["Fireball2"] = atlas_sprite(352, 112, 8, 8, 27)
+    images["GoalFlag"] = atlas_sprite(16, 128, 16, 16, 24)
+    images["CastleFlag"] = atlas_sprite(336, 96, 16, 16, 27)
+    images["Firework1"] = atlas_sprite(320, 112, 16, 16, 27)
+    images["Firework2"] = atlas_sprite(304, 112, 16, 16, 27)
+    images["Firework3"] = atlas_sprite(288, 112, 16, 16, 27)
+    images["Score100"] = atlas_sprite(384, 80, 12, 8, 24)
+    images["Score400"] = atlas_sprite(384, 96, 12, 8, 24)
+    images["Score800"] = atlas_sprite(384, 112, 12, 8, 24)
+    images["Score2000"] = atlas_sprite(396, 88, 24, 8, 24)
+    images["Score5000"] = atlas_sprite(396, 104, 24, 8, 24)
 
     missing = sorted(set(SPRITE_KEYS) - images.keys())
     extra = sorted(images.keys() - set(SPRITE_KEYS))
@@ -572,16 +609,24 @@ def export_hud(
 
     static = Image.new("RGBA", (256, 240), (0, 0, 0, 0))
 
-    def draw_text(text: str, x: int, y: int) -> None:
+    def draw_text(
+        target: Image.Image,
+        text: str,
+        x: int,
+        y: int,
+    ) -> None:
         for index, character in enumerate(text):
             if character != " ":
-                static.alpha_composite(glyph(character), (x + index * 8, y))
+                target.alpha_composite(
+                    glyph(character),
+                    (x + index * 8, y),
+                )
 
-    draw_text("MARIO", 24, 8)
-    draw_text("*", 96, 16)
-    draw_text("WORLD", 144, 8)
-    draw_text("-", 160, 16)
-    draw_text("TIME", 200, 8)
+    draw_text(static, "MARIO", 24, 8)
+    draw_text(static, "*", 96, 16)
+    draw_text(static, "WORLD", 144, 8)
+    draw_text(static, "-", 160, 16)
+    draw_text(static, "TIME", 200, 8)
 
     static_relative = pathlib.Path("generated") / "hud" / "static.png"
     save_png(static, output / static_relative)
@@ -591,7 +636,22 @@ def export_hud(
         relative = pathlib.Path("generated") / "hud" / f"digit_{digit}.png"
         save_png(glyph(str(digit)), output / relative)
         digits[str(digit)] = relative.as_posix()
-    return {"static": static_relative.as_posix(), "digits": digits}
+
+    course_clear = Image.new("RGBA", (256, 240), (0, 0, 0, 255))
+    draw_text(course_clear, "COURSE CLEAR!", 76, 56)
+    draw_text(course_clear, "WORLD 1-1", 92, 80)
+    draw_text(course_clear, "TIME BONUS", 88, 112)
+    draw_text(course_clear, "FINAL SCORE", 84, 152)
+    draw_text(course_clear, "R TO REPLAY", 84, 200)
+    course_clear_relative = (
+        pathlib.Path("generated") / "hud" / "course_clear.png"
+    )
+    save_png(course_clear, output / course_clear_relative)
+    return {
+        "static": static_relative.as_posix(),
+        "digits": digits,
+        "courseClear": course_clear_relative.as_posix(),
+    }
 
 
 def export_level_sources(

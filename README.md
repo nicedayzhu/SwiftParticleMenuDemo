@@ -36,7 +36,7 @@ The player must be alive. After the menu opens, move the mouse to control the cu
 ## Current Features
 
 - `!bj` or `!blackjack` opens the in-game-accepted single-player blackjack demo with animated dealing/results and event-timed sound.
-- `!smb` opens the 60 Hz Super Mario Bros. WORLD 1-1 demo with 17 locally imported original event sounds. Its 4x local pixel-carrier rendering and repeated-close cleanup passed single-client in-game acceptance on 2026-07-28; `smb_core_test` remains renderer-independent.
+- `!smb` opens the 60 Hz Super Mario Bros. WORLD 1-1 demo with 19 locally imported original event sounds. The course-clear flow now covers the flagpole slide, castle walk, time bonus, castle flag, fireworks, and a replayable single-level settlement card. Its 4x local pixel-carrier rendering and repeated-close cleanup passed single-client in-game acceptance on 2026-07-28; the new settlement flow is deployed and awaits the next in-game acceptance pass.
 - `!box`, `.box`, or `box` opens a private four-tile sound menu with bundled images and MP3-derived VSND resources.
 - The Box Sound HUD uses one ScreenLocked root particle; CP33/CP34 carry its cursor and hover state, and only changed control points are synchronized.
 - The retained Breakout-case drop, trace, and use-key implementation is disabled in the current direct-open mode.

@@ -28,6 +28,8 @@ $eventEntries = [ordered]@{
     OneUp            = "1up.wav"
     TimeWarning      = "hurryup.wav"
     LevelCompleted   = "flagpole.wav"
+    TimeBonusTick    = "beep.wav"
+    Firework         = "billfirework.wav"
     GameOver         = "gameover.wav"
     PauseToggled     = "pause.wav"
 }

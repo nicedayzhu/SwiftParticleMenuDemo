@@ -152,7 +152,7 @@ const string json = """
         "####################",
         "####################"
       ],
-      "enemies": [{ "type": "goomba", "x": 8, "y": 12 }]
+      "enemies": []
     }
   ]
 }
@@ -160,6 +160,111 @@ const string json = """
 var parsed = SmbCampaign.LoadJson(json);
 Assert(parsed.Levels.Count == 1, "campaign JSON did not load");
 Assert(parsed.Levels[0].Width == 20, "campaign width was not preserved");
+
+var courseClearGame = new SmbGame(parsed);
+var sawLevelCompleted = false;
+for (var frame = 0;
+    frame < 1200 && courseClearGame.State != SmbGameState.LevelComplete;
+    frame++)
+{
+    courseClearGame.Step(new SmbInput(Right: true, Run: true));
+    sawLevelCompleted |= courseClearGame.Events.Any(
+        gameEvent => gameEvent.Kind == SmbEventKind.LevelCompleted);
+}
+Assert(
+    courseClearGame.State == SmbGameState.LevelComplete,
+    "running through the goal did not begin the course-clear sequence");
+Assert(
+    courseClearGame.CourseClearPhase == SmbCourseClearPhase.FlagSlide,
+    "course clear must begin by sliding down the flagpole");
+Assert(sawLevelCompleted, "flagpole sound event was not emitted");
+var flagpoleSnapshot = courseClearGame.BuildRenderSnapshot();
+Assert(
+    flagpoleSnapshot.Actors.Any(
+        actor => actor.Sprite == SmbSpriteKey.GoalFlag),
+    "course-clear snapshot did not include the descending goal flag");
+Assert(
+    flagpoleSnapshot.Actors.Any(
+        actor => actor.Sprite is
+            SmbSpriteKey.PlayerSmallFlagpole1 or
+            SmbSpriteKey.PlayerSmallFlagpole2),
+    "course-clear snapshot did not include Mario on the flagpole");
+Assert(
+    flagpoleSnapshot.Actors.Any(
+        actor => actor.Sprite is
+            SmbSpriteKey.Score100 or
+            SmbSpriteKey.Score400 or
+            SmbSpriteKey.Score800 or
+            SmbSpriteKey.Score2000 or
+            SmbSpriteKey.Score5000),
+    "flagpole score popup was not rendered");
+
+var courseClearPhases = new HashSet<SmbCourseClearPhase>();
+var sawTimeBonusTick = false;
+for (var frame = 0;
+    frame < 1800 && !courseClearGame.CourseClearSummaryVisible;
+    frame++)
+{
+    courseClearPhases.Add(courseClearGame.CourseClearPhase);
+    courseClearGame.Step(new SmbInput());
+    sawTimeBonusTick |= courseClearGame.Events.Any(
+        gameEvent => gameEvent.Kind == SmbEventKind.TimeBonusTick);
+}
+Assert(
+    courseClearGame.CourseClearSummaryVisible,
+    "single-level campaign did not reach its replayable course-clear card");
+Assert(
+    courseClearPhases.Contains(SmbCourseClearPhase.Turn) &&
+    courseClearPhases.Contains(SmbCourseClearPhase.CastleWalk) &&
+    courseClearPhases.Contains(SmbCourseClearPhase.TimeBonus) &&
+    courseClearPhases.Contains(SmbCourseClearPhase.CastleFlag) &&
+    courseClearPhases.Contains(SmbCourseClearPhase.OutroDelay),
+    "course-clear sequence skipped an original-game phase");
+Assert(sawTimeBonusTick, "remaining time was not converted into score");
+Assert(
+    courseClearGame.TimeSeconds == 0 &&
+    courseClearGame.CourseClearTimeBonusScore > 0,
+    "course-clear time bonus did not settle");
+var settlementSnapshot = courseClearGame.BuildRenderSnapshot();
+Assert(
+    settlementSnapshot.CourseClear.SummaryVisible &&
+    settlementSnapshot.Actors.Count == 0,
+    "settlement card must hide the completed level actors");
+var firstGoalTime = courseClearGame.CourseClearTimeBonusScore / 50;
+courseClearGame.Step(new SmbInput(Restart: true));
+Assert(
+    courseClearGame.State == SmbGameState.Ready &&
+    !courseClearGame.CourseClearSummaryVisible,
+    "R did not restart from the course-clear card");
+
+var fireworkTimeAdjustment = (1 - firstGoalTime % 10 + 10) % 10;
+var fireworkCampaign = SmbCampaign.LoadJson(
+    json.Replace(
+        "\"timeLimitSeconds\": 60",
+        $"\"timeLimitSeconds\": {60 + fireworkTimeAdjustment}",
+        StringComparison.Ordinal));
+var fireworkGame = new SmbGame(fireworkCampaign);
+for (var frame = 0;
+    frame < 1200 && fireworkGame.State != SmbGameState.LevelComplete;
+    frame++)
+{
+    fireworkGame.Step(new SmbInput(Right: true, Run: true));
+}
+Assert(
+    fireworkGame.CourseClearTimeBonusScore / 50 % 10 == 1,
+    "firework branch setup did not preserve the original time-tail rule");
+var sawFirework = false;
+for (var frame = 0; frame < 1800 && !sawFirework; frame++)
+{
+    fireworkGame.Step(new SmbInput());
+    sawFirework = fireworkGame.Events.Any(
+        gameEvent => gameEvent.Kind == SmbEventKind.Firework);
+}
+Assert(sawFirework, "time tail 1 did not emit the original firework event");
+Assert(
+    fireworkGame.BuildRenderSnapshot().Actors.Any(
+        actor => actor.Sprite == SmbSpriteKey.Firework1),
+    "firework event did not expose its first animation frame");
 
 var checkedInCampaignPath = Path.GetFullPath(
     Path.Combine(

@@ -437,10 +437,10 @@ function Assert-SmbSoundAssetContract {
         Write-Host "Private SMB sound pack is empty; skipping its asset contract."
         return
     }
-    if ($soundSources.Count -ne 17) {
+    if ($soundSources.Count -ne 19) {
         throw (
             "Private SMB sound source contract is incomplete: " +
-            "$($soundSources.Count)/17 WAV.")
+            "$($soundSources.Count)/19 WAV.")
     }
 
     foreach ($sourceFile in $soundSources) {

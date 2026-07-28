@@ -58,6 +58,15 @@ $requiredSprites = @(
     "PlayerFireRun3Left",
     "PlayerFireJumpRight",
     "PlayerFireJumpLeft",
+    "PlayerSmallFlagpole1",
+    "PlayerSmallFlagpole2",
+    "PlayerSmallFlagpoleTurn",
+    "PlayerLargeFlagpole1",
+    "PlayerLargeFlagpole2",
+    "PlayerLargeFlagpoleTurn",
+    "PlayerFireFlagpole1",
+    "PlayerFireFlagpole2",
+    "PlayerFireFlagpoleTurn",
     "PlayerDeath",
     "GoombaWalk1",
     "GoombaWalk2",
@@ -77,7 +86,17 @@ $requiredSprites = @(
     "Coin2",
     "Coin3",
     "Fireball1",
-    "Fireball2"
+    "Fireball2",
+    "GoalFlag",
+    "CastleFlag",
+    "Firework1",
+    "Firework2",
+    "Firework3",
+    "Score100",
+    "Score400",
+    "Score800",
+    "Score2000",
+    "Score5000"
 )
 
 $requiredSoundEvents = @(
@@ -96,6 +115,8 @@ $requiredSoundEvents = @(
     "OneUp",
     "TimeWarning",
     "LevelCompleted",
+    "TimeBonusTick",
+    "Firework",
     "GameOver",
     "PauseToggled"
 )
@@ -186,6 +207,34 @@ try {
 }
 finally {
     $backgroundBitmap.Dispose()
+}
+
+$hudStaticPath = Resolve-SourceAssetPath `
+    -RelativePath ([string]$manifest.hud.static)
+Assert-PngDimensions `
+    -Path $hudStaticPath `
+    -Width 256 `
+    -Height 240 `
+    -Role "HUD static layer"
+$courseClearPath = Resolve-SourceAssetPath `
+    -RelativePath ([string]$manifest.hud.courseClear)
+Assert-PngDimensions `
+    -Path $courseClearPath `
+    -Width 256 `
+    -Height 240 `
+    -Role "course-clear card"
+foreach ($digit in 0..9) {
+    $property = $manifest.hud.digits.PSObject.Properties[[string]$digit]
+    if ($null -eq $property) {
+        throw "Missing HUD digit: $digit"
+    }
+    $digitPath = Resolve-SourceAssetPath `
+        -RelativePath ([string]$property.Value)
+    Assert-PngDimensions `
+        -Path $digitPath `
+        -Width 8 `
+        -Height 8 `
+        -Role "HUD digit '$digit'"
 }
 
 foreach ($tile in $requiredTiles) {

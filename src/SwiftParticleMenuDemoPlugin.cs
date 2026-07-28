@@ -16,7 +16,7 @@ namespace SwiftParticleMenuDemo;
 
 [PluginMetadata(
     Id = "swift_particle_menu_demo",
-    Version = "1.35.0-smb-pixel-carriers",
+    Version = "1.36.0-smb-course-clear",
     Name = "Swift Particle Menu + Game Demos",
     Author = "SkinTools",
     Description = "Particle HUD, dynamic text, blackjack, and Super Mario Bros. demos.",

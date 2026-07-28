@@ -15,6 +15,7 @@
     "actorSlots": 12,
     "actorGroups": 3,
     "hudGroups": 1,
+    "settlementGroups": 1,
     "fixedSimulationHz": 60,
     "canvasPixels": [256, 256],
     "gamePixels": [256, 240],
@@ -23,13 +24,16 @@
     "tileFramePixels": [64, 64],
     "actorFramePixels": [128, 128],
     "hudDigitFramePixels": [32, 32],
+    "settlementFramePixels": [1024, 1024],
+    "settlementDigitFramePixels": [32, 32],
     "overlaySize1080p": 0.711111
   },
   "resources": {
     "background": "particles/swift_particle_menu/smb_background_root.vpcf",
     "tileGroups": "particles/swift_particle_menu/smb_tile_r{0:D2}_g{1:D2}_root.vpcf",
     "actorGroups": "particles/swift_particle_menu/smb_actor_group_{0:D2}_root.vpcf",
-    "hud": "particles/swift_particle_menu/smb_hud_dynamic_root.vpcf"
+    "hud": "particles/swift_particle_menu/smb_hud_dynamic_root.vpcf",
+    "settlement": "particles/swift_particle_menu/smb_settlement_root.vpcf"
   },
   "tileSequences": {
     "Empty": 0,

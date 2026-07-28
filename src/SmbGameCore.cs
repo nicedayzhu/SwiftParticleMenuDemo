@@ -25,6 +25,19 @@ public enum SmbGameState
     GameOver
 }
 
+public enum SmbCourseClearPhase
+{
+    None,
+    FlagSlide,
+    Turn,
+    CastleWalk,
+    TimeBonus,
+    CastleFlag,
+    Fireworks,
+    OutroDelay,
+    Summary
+}
+
 public enum SmbPlayerPower
 {
     Small,
@@ -106,6 +119,8 @@ public enum SmbEventKind
     TimeWarning,
     PauseToggled,
     LevelCompleted,
+    TimeBonusTick,
+    Firework,
     GameOver
 }
 
@@ -167,7 +182,26 @@ public enum SmbSpriteKey
     Coin2,
     Coin3,
     Fireball1,
-    Fireball2
+    Fireball2,
+    PlayerSmallFlagpole1,
+    PlayerSmallFlagpole2,
+    PlayerSmallFlagpoleTurn,
+    PlayerLargeFlagpole1,
+    PlayerLargeFlagpole2,
+    PlayerLargeFlagpoleTurn,
+    PlayerFireFlagpole1,
+    PlayerFireFlagpole2,
+    PlayerFireFlagpoleTurn,
+    GoalFlag,
+    CastleFlag,
+    Firework1,
+    Firework2,
+    Firework3,
+    Score100,
+    Score400,
+    Score800,
+    Score2000,
+    Score5000
 }
 
 public sealed record SmbRenderActor(
@@ -175,6 +209,12 @@ public sealed record SmbRenderActor(
     float X,
     float Y,
     bool Visible = true);
+
+public sealed record SmbCourseClearSnapshot(
+    SmbCourseClearPhase Phase,
+    int FlagpoleScore,
+    int TimeBonusScore,
+    bool SummaryVisible);
 
 public sealed record SmbRenderSnapshot(
     string LevelId,
@@ -187,7 +227,8 @@ public sealed record SmbRenderSnapshot(
     float CameraX,
     float CameraSubTileOffset,
     SmbTileCell[,] Tiles,
-    IReadOnlyList<SmbRenderActor> Actors);
+    IReadOnlyList<SmbRenderActor> Actors,
+    SmbCourseClearSnapshot CourseClear);
 
 public static class SmbTileEdgeClip
 {
@@ -641,6 +682,18 @@ public sealed class SmbGame
     private const int EnemyWalkSpeed = 128;
     private const int FireballSpeed = 640;
     private const int MaximumActiveFireballs = 2;
+    private const int CourseClearSlideSpeed = 2 * SubpixelsPerPixel;
+    private const int CourseClearWalkSpeed = 384;
+    private const int CourseClearTurnFrames = 36;
+    private const int CourseClearCastleOffsetTiles = 6;
+    private const int CourseClearFlagStartY = 3 * TileSubpixels;
+    private const int CourseClearFlagBottomY = 12 * TileSubpixels;
+    private const int CourseClearCastleFlagTopY = 120 * SubpixelsPerPixel;
+    private const int CourseClearCastleFlagBottomY = 144 * SubpixelsPerPixel;
+    private const int CourseClearCastleFlagDelayFrames = 8;
+    private const int CourseClearFireworkFrames = 36;
+    private const int CourseClearOutroDelayFrames = 90;
+    private const int CourseClearNextLevelSummaryFrames = 120;
 
     private readonly SmbCampaign campaign;
     private readonly List<SmbEnemy> enemies = [];
@@ -656,6 +709,18 @@ public sealed class SmbGame
     private int invulnerabilityFrames;
     private int starFrames;
     private int cameraX;
+    private SmbCourseClearPhase courseClearPhase;
+    private int courseClearPhaseFramesRemaining;
+    private int courseClearFlagY;
+    private int courseClearScoreY;
+    private int courseClearFlagpoleScore;
+    private int courseClearTimeBonusScore;
+    private int courseClearTimeAtGoal;
+    private bool courseClearPlayerVisible;
+    private int courseClearCastleFlagY;
+    private int courseClearFireworksRemaining;
+    private int courseClearFireworkOrdinal;
+    private int courseClearFireworkFramesRemaining;
 
     public SmbGame(
         SmbCampaign campaign,
@@ -687,6 +752,11 @@ public sealed class SmbGame
     public float CameraX => cameraX / (float)SubpixelsPerPixel;
     public bool IsInvulnerable => invulnerabilityFrames > 0 || starFrames > 0;
     public IReadOnlyList<SmbEvent> Events => events;
+    public SmbCourseClearPhase CourseClearPhase => courseClearPhase;
+    public int CourseClearFlagpoleScore => courseClearFlagpoleScore;
+    public int CourseClearTimeBonusScore => courseClearTimeBonusScore;
+    public bool CourseClearSummaryVisible =>
+        courseClearPhase == SmbCourseClearPhase.Summary;
 
     public void Step(SmbInput input)
     {
@@ -756,70 +826,77 @@ public sealed class SmbGame
 
         var actorWindow = new List<SmbRenderActor>(24);
         var cameraPixels = cameraX / (float)SubpixelsPerPixel;
-        if (State != SmbGameState.GameOver &&
-            (invulnerabilityFrames == 0 || (Frame / 3) % 2 == 0))
+        if (State == SmbGameState.LevelComplete)
         {
-            var playerCarrier = ResolveActorCarrierPosition(
-                PlayerX,
-                PlayerY,
-                PlayerWidth,
-                GetPlayerHeight(),
-                cameraPixels);
-            actorWindow.Add(new SmbRenderActor(
-                ResolvePlayerSprite(),
-                playerCarrier.X,
-                playerCarrier.Y));
+            AddCourseClearActors(actorWindow, cameraPixels);
         }
-
-        foreach (var enemy in enemies)
+        else
         {
-            if (!enemy.Active)
-                continue;
-            var sprite = ResolveEnemySprite(enemy);
-            var enemyCarrier = ResolveActorCarrierPosition(
-                enemy.X,
-                enemy.Y,
-                14 * SubpixelsPerPixel,
-                14 * SubpixelsPerPixel,
-                cameraPixels);
-            actorWindow.Add(new SmbRenderActor(
-                sprite,
-                enemyCarrier.X,
-                enemyCarrier.Y));
-        }
+            if (State != SmbGameState.GameOver &&
+                (invulnerabilityFrames == 0 || (Frame / 3) % 2 == 0))
+            {
+                var playerCarrier = ResolveActorCarrierPosition(
+                    PlayerX,
+                    PlayerY,
+                    PlayerWidth,
+                    GetPlayerHeight(),
+                    cameraPixels);
+                actorWindow.Add(new SmbRenderActor(
+                    ResolvePlayerSprite(),
+                    playerCarrier.X,
+                    playerCarrier.Y));
+            }
 
-        foreach (var item in items)
-        {
-            if (!item.Active)
-                continue;
-            var itemCarrier = ResolveActorCarrierPosition(
-                item.X,
-                item.Y,
-                14 * SubpixelsPerPixel,
-                14 * SubpixelsPerPixel,
-                cameraPixels);
-            actorWindow.Add(new SmbRenderActor(
-                ResolveItemSprite(item),
-                itemCarrier.X,
-                itemCarrier.Y));
-        }
+            foreach (var enemy in enemies)
+            {
+                if (!enemy.Active)
+                    continue;
+                var sprite = ResolveEnemySprite(enemy);
+                var enemyCarrier = ResolveActorCarrierPosition(
+                    enemy.X,
+                    enemy.Y,
+                    14 * SubpixelsPerPixel,
+                    14 * SubpixelsPerPixel,
+                    cameraPixels);
+                actorWindow.Add(new SmbRenderActor(
+                    sprite,
+                    enemyCarrier.X,
+                    enemyCarrier.Y));
+            }
 
-        foreach (var projectile in projectiles)
-        {
-            if (!projectile.Active)
-                continue;
-            var projectileCarrier = ResolveActorCarrierPosition(
-                projectile.X,
-                projectile.Y,
-                8 * SubpixelsPerPixel,
-                8 * SubpixelsPerPixel,
-                cameraPixels);
-            actorWindow.Add(new SmbRenderActor(
-                (Frame / 3) % 2 == 0
-                    ? SmbSpriteKey.Fireball1
-                    : SmbSpriteKey.Fireball2,
-                projectileCarrier.X,
-                projectileCarrier.Y));
+            foreach (var item in items)
+            {
+                if (!item.Active)
+                    continue;
+                var itemCarrier = ResolveActorCarrierPosition(
+                    item.X,
+                    item.Y,
+                    14 * SubpixelsPerPixel,
+                    14 * SubpixelsPerPixel,
+                    cameraPixels);
+                actorWindow.Add(new SmbRenderActor(
+                    ResolveItemSprite(item),
+                    itemCarrier.X,
+                    itemCarrier.Y));
+            }
+
+            foreach (var projectile in projectiles)
+            {
+                if (!projectile.Active)
+                    continue;
+                var projectileCarrier = ResolveActorCarrierPosition(
+                    projectile.X,
+                    projectile.Y,
+                    8 * SubpixelsPerPixel,
+                    8 * SubpixelsPerPixel,
+                    cameraPixels);
+                actorWindow.Add(new SmbRenderActor(
+                    (Frame / 3) % 2 == 0
+                        ? SmbSpriteKey.Fireball1
+                        : SmbSpriteKey.Fireball2,
+                    projectileCarrier.X,
+                    projectileCarrier.Y));
+            }
         }
 
         var fractionalCameraPixels =
@@ -835,8 +912,156 @@ public sealed class SmbGame
             cameraPixels,
             fractionalCameraPixels,
             tileWindow,
-            actorWindow);
+            actorWindow,
+            new SmbCourseClearSnapshot(
+                courseClearPhase,
+                courseClearFlagpoleScore,
+                courseClearTimeBonusScore,
+                CourseClearSummaryVisible));
     }
+
+    private void AddCourseClearActors(
+        List<SmbRenderActor> actors,
+        float cameraPixels)
+    {
+        if (courseClearPhase is
+            SmbCourseClearPhase.None or
+            SmbCourseClearPhase.Summary)
+        {
+            return;
+        }
+
+        if (courseClearPlayerVisible)
+        {
+            var playerCarrier = ResolveActorCarrierPosition(
+                PlayerX,
+                PlayerY,
+                PlayerWidth,
+                GetPlayerHeight(),
+                cameraPixels);
+            actors.Add(new SmbRenderActor(
+                ResolvePlayerSprite(),
+                playerCarrier.X,
+                playerCarrier.Y));
+        }
+
+        AddCourseClearActor(
+            actors,
+            SmbSpriteKey.GoalFlag,
+            level.GoalX - 8 * SubpixelsPerPixel,
+            courseClearFlagY,
+            16,
+            16,
+            cameraPixels);
+
+        if (courseClearPhase is
+            SmbCourseClearPhase.FlagSlide or
+            SmbCourseClearPhase.Turn)
+        {
+            AddCourseClearActor(
+                actors,
+                ResolveFlagpoleScoreSprite(courseClearFlagpoleScore),
+                level.GoalX + 4 * SubpixelsPerPixel,
+                courseClearScoreY,
+                courseClearFlagpoleScore >= 1000 ? 24 : 12,
+                8,
+                cameraPixels);
+        }
+
+        if (courseClearPhase >= SmbCourseClearPhase.CastleFlag)
+        {
+            AddCourseClearActor(
+                actors,
+                SmbSpriteKey.CastleFlag,
+                level.GoalX + CourseClearCastleOffsetTiles * TileSubpixels,
+                courseClearCastleFlagY,
+                16,
+                16,
+                cameraPixels);
+        }
+
+        if (courseClearPhase != SmbCourseClearPhase.Fireworks)
+            return;
+
+        var fireworkSprite = ResolveFireworkSprite();
+        if (fireworkSprite == SmbSpriteKey.None)
+            return;
+        var (fireworkX, fireworkY) = ResolveFireworkPosition(
+            courseClearFireworkOrdinal);
+        AddCourseClearActor(
+            actors,
+            fireworkSprite,
+            fireworkX,
+            fireworkY,
+            16,
+            16,
+            cameraPixels);
+    }
+
+    private static void AddCourseClearActor(
+        List<SmbRenderActor> actors,
+        SmbSpriteKey sprite,
+        int bodyX,
+        int bodyY,
+        int widthPixels,
+        int heightPixels,
+        float cameraPixels)
+    {
+        var carrier = ResolveActorCarrierPosition(
+            bodyX,
+            bodyY,
+            widthPixels * SubpixelsPerPixel,
+            heightPixels * SubpixelsPerPixel,
+            cameraPixels);
+        actors.Add(new SmbRenderActor(
+            sprite,
+            carrier.X,
+            carrier.Y));
+    }
+
+    private static SmbSpriteKey ResolveFlagpoleScoreSprite(int score) =>
+        score switch
+        {
+            >= 5000 => SmbSpriteKey.Score5000,
+            >= 2000 => SmbSpriteKey.Score2000,
+            >= 800 => SmbSpriteKey.Score800,
+            >= 400 => SmbSpriteKey.Score400,
+            _ => SmbSpriteKey.Score100
+        };
+
+    private SmbSpriteKey ResolveFireworkSprite()
+    {
+        if (courseClearFireworkFramesRemaining > 30)
+            return SmbSpriteKey.Firework1;
+        if (courseClearFireworkFramesRemaining > 24)
+            return SmbSpriteKey.Firework2;
+        if (courseClearFireworkFramesRemaining > 18)
+            return SmbSpriteKey.Firework3;
+        return SmbSpriteKey.None;
+    }
+
+    private (int X, int Y) ResolveFireworkPosition(int ordinal) =>
+        (ordinal % 6) switch
+        {
+            0 => (
+                level.GoalX + 4 * TileSubpixels,
+                80 * SubpixelsPerPixel),
+            1 => (
+                level.GoalX + 7 * TileSubpixels,
+                56 * SubpixelsPerPixel),
+            2 => (
+                level.GoalX + 9 * TileSubpixels,
+                88 * SubpixelsPerPixel),
+            3 => (
+                level.GoalX + 5 * TileSubpixels,
+                48 * SubpixelsPerPixel),
+            4 => (
+                level.GoalX + 8 * TileSubpixels,
+                64 * SubpixelsPerPixel),
+            _ => (
+                level.GoalX + 6 * TileSubpixels,
+                96 * SubpixelsPerPixel)
+        };
 
     private static (float X, float Y) ResolveActorCarrierPosition(
         int bodyX,
@@ -929,10 +1154,7 @@ public sealed class SmbGame
 
         if (PlayerX + PlayerWidth >= level.GoalX)
         {
-            State = SmbGameState.LevelComplete;
-            stateFramesRemaining = 150;
-            PlayerVelocityX = 0;
-            Emit(SmbEventKind.LevelCompleted, PlayerX, PlayerY);
+            BeginCourseClear();
         }
 
         var targetCamera = Math.Max(
@@ -1476,26 +1698,264 @@ public sealed class SmbGame
         State = SmbGameState.Ready;
     }
 
+    private void BeginCourseClear()
+    {
+        State = SmbGameState.LevelComplete;
+        courseClearPhase = SmbCourseClearPhase.FlagSlide;
+        courseClearPhaseFramesRemaining = 0;
+        courseClearPlayerVisible = true;
+        PlayerVelocityX = 0;
+        PlayerVelocityY = 0;
+        PlayerFacesRight = true;
+        PlayerGrounded = false;
+        PlayerX = level.GoalX - PlayerWidth;
+        PlayerY = Math.Clamp(
+            PlayerY,
+            2 * TileSubpixels,
+            GetCourseClearPlayerBottomY());
+
+        courseClearFlagY = CourseClearFlagStartY;
+        courseClearScoreY = CourseClearFlagBottomY;
+        courseClearFlagpoleScore = ResolveFlagpoleScore(PlayerY);
+        courseClearTimeAtGoal = TimeSeconds;
+        courseClearTimeBonusScore = courseClearTimeAtGoal * 50;
+        courseClearCastleFlagY = CourseClearCastleFlagBottomY;
+        courseClearFireworksRemaining =
+            ResolveCourseClearFireworkCount(courseClearTimeAtGoal);
+        courseClearFireworkOrdinal = 0;
+        courseClearFireworkFramesRemaining = 0;
+
+        AddScore(courseClearFlagpoleScore);
+        Emit(
+            SmbEventKind.LevelCompleted,
+            PlayerX,
+            PlayerY,
+            courseClearFlagpoleScore);
+    }
+
     private void StepLevelComplete()
     {
-        if (TimeFramesRemaining > 0 && Frame % 3 == 0)
+        switch (courseClearPhase)
         {
-            TimeFramesRemaining = Math.Max(0, TimeFramesRemaining - FramesPerSecond);
-            AddScore(50);
+            case SmbCourseClearPhase.FlagSlide:
+                StepCourseClearFlagSlide();
+                break;
+            case SmbCourseClearPhase.Turn:
+                StepCourseClearTurn();
+                break;
+            case SmbCourseClearPhase.CastleWalk:
+                StepCourseClearCastleWalk();
+                break;
+            case SmbCourseClearPhase.TimeBonus:
+                StepCourseClearTimeBonus();
+                break;
+            case SmbCourseClearPhase.CastleFlag:
+                StepCourseClearCastleFlag();
+                break;
+            case SmbCourseClearPhase.Fireworks:
+                StepCourseClearFireworks();
+                break;
+            case SmbCourseClearPhase.OutroDelay:
+                StepCourseClearOutroDelay();
+                break;
+            case SmbCourseClearPhase.Summary:
+                StepCourseClearSummary();
+                break;
+        }
+    }
+
+    private void StepCourseClearFlagSlide()
+    {
+        var playerBottomY = GetCourseClearPlayerBottomY();
+        PlayerY = Math.Min(
+            playerBottomY,
+            PlayerY + CourseClearSlideSpeed);
+        courseClearFlagY = Math.Min(
+            CourseClearFlagBottomY,
+            courseClearFlagY + CourseClearSlideSpeed);
+        courseClearScoreY = Math.Max(
+            4 * TileSubpixels,
+            courseClearScoreY - CourseClearSlideSpeed);
+        if (PlayerY < playerBottomY ||
+            courseClearFlagY < CourseClearFlagBottomY)
+        {
+            return;
         }
 
-        stateFramesRemaining--;
-        if (stateFramesRemaining > 0)
+        PlayerGrounded = true;
+        PlayerX = level.GoalX + 4 * SubpixelsPerPixel;
+        courseClearPhase = SmbCourseClearPhase.Turn;
+        courseClearPhaseFramesRemaining = CourseClearTurnFrames;
+    }
+
+    private void StepCourseClearTurn()
+    {
+        courseClearPhaseFramesRemaining--;
+        if (courseClearPhaseFramesRemaining > 0)
             return;
 
+        courseClearPhase = SmbCourseClearPhase.CastleWalk;
+        PlayerX = level.GoalX + TileSubpixels;
+        PlayerY = GetCourseClearPlayerBottomY();
+        PlayerVelocityX = CourseClearWalkSpeed;
+        PlayerFacesRight = true;
+        PlayerGrounded = true;
+    }
+
+    private void StepCourseClearCastleWalk()
+    {
+        PlayerVelocityX = CourseClearWalkSpeed;
+        PlayerX += PlayerVelocityX;
+        UpdateCourseClearCamera();
+
+        var hideX =
+            level.GoalX +
+            CourseClearCastleOffsetTiles * TileSubpixels;
+        if (PlayerX < hideX)
+            return;
+
+        PlayerX = hideX;
+        PlayerVelocityX = 0;
+        courseClearPlayerVisible = false;
+        courseClearPhase = SmbCourseClearPhase.TimeBonus;
+        TimeFramesRemaining = TimeSeconds * FramesPerSecond;
+    }
+
+    private void StepCourseClearTimeBonus()
+    {
+        if (TimeFramesRemaining > 0)
+        {
+            TimeFramesRemaining = Math.Max(
+                0,
+                TimeFramesRemaining - FramesPerSecond);
+            AddScore(50);
+            Emit(SmbEventKind.TimeBonusTick, PlayerX, PlayerY);
+        }
+        if (TimeFramesRemaining > 0)
+            return;
+
+        courseClearPhase = SmbCourseClearPhase.CastleFlag;
+        courseClearPhaseFramesRemaining =
+            CourseClearCastleFlagDelayFrames;
+    }
+
+    private void StepCourseClearCastleFlag()
+    {
+        if (courseClearPhaseFramesRemaining > 0)
+        {
+            courseClearPhaseFramesRemaining--;
+            return;
+        }
+
+        courseClearCastleFlagY = Math.Max(
+            CourseClearCastleFlagTopY,
+            courseClearCastleFlagY - CourseClearSlideSpeed);
+        if (courseClearCastleFlagY > CourseClearCastleFlagTopY)
+            return;
+
+        if (courseClearFireworksRemaining > 0)
+        {
+            courseClearPhase = SmbCourseClearPhase.Fireworks;
+            BeginCourseClearFirework();
+            return;
+        }
+
+        BeginCourseClearOutroDelay();
+    }
+
+    private void StepCourseClearFireworks()
+    {
+        courseClearFireworkFramesRemaining--;
+        if (courseClearFireworkFramesRemaining > 0)
+            return;
+
+        courseClearFireworksRemaining--;
+        if (courseClearFireworksRemaining > 0)
+        {
+            courseClearFireworkOrdinal++;
+            BeginCourseClearFirework();
+            return;
+        }
+
+        BeginCourseClearOutroDelay();
+    }
+
+    private void BeginCourseClearFirework()
+    {
+        courseClearFireworkFramesRemaining = CourseClearFireworkFrames;
+        var (fireworkX, fireworkY) = ResolveFireworkPosition(
+            courseClearFireworkOrdinal);
+        Emit(SmbEventKind.Firework, fireworkX, fireworkY);
+    }
+
+    private void BeginCourseClearOutroDelay()
+    {
+        courseClearPhase = SmbCourseClearPhase.OutroDelay;
+        courseClearPhaseFramesRemaining = CourseClearOutroDelayFrames;
+    }
+
+    private void StepCourseClearOutroDelay()
+    {
+        courseClearPhaseFramesRemaining--;
+        if (courseClearPhaseFramesRemaining > 0)
+            return;
+
+        courseClearPhase = SmbCourseClearPhase.Summary;
+        courseClearPhaseFramesRemaining =
+            CourseClearNextLevelSummaryFrames;
+    }
+
+    private void StepCourseClearSummary()
+    {
         var nextLevel = levelIndex + 1;
         if (nextLevel >= campaign.Levels.Count)
-        {
-            State = SmbGameState.GameOver;
             return;
-        }
+
+        courseClearPhaseFramesRemaining--;
+        if (courseClearPhaseFramesRemaining > 0)
+            return;
+
         LoadLevel(nextLevel, preserveScore: true);
         State = SmbGameState.Ready;
+    }
+
+    private int GetCourseClearPlayerBottomY() =>
+        13 * TileSubpixels - GetPlayerHeight();
+
+    private static int ResolveFlagpoleScore(int playerY)
+    {
+        var heightFromTop =
+            playerY / SubpixelsPerPixel -
+            2 * TilePixels;
+        return heightFromTop switch
+        {
+            <= 16 => 5000,
+            <= 48 => 2000,
+            <= 80 => 800,
+            <= 112 => 400,
+            _ => 100
+        };
+    }
+
+    private static int ResolveCourseClearFireworkCount(int timeAtGoal) =>
+        (timeAtGoal % 10) switch
+        {
+            1 => 1,
+            3 => 3,
+            6 => 6,
+            _ => 0
+        };
+
+    private void UpdateCourseClearCamera()
+    {
+        var targetCamera = Math.Max(
+            cameraX,
+            PlayerX - 6 * TileSubpixels);
+        var maximumCamera = Math.Max(
+            0,
+            level.Width * TileSubpixels -
+            ViewportWidthPixels * SubpixelsPerPixel);
+        cameraX = Math.Clamp(targetCamera, 0, maximumCamera);
     }
 
     private void LoadLevel(int index, bool preserveScore)
@@ -1528,6 +1988,18 @@ public sealed class SmbGame
         starFrames = 0;
         fireCooldownFrames = 0;
         stateFramesRemaining = 0;
+        courseClearPhase = SmbCourseClearPhase.None;
+        courseClearPhaseFramesRemaining = 0;
+        courseClearFlagY = CourseClearFlagStartY;
+        courseClearScoreY = CourseClearFlagBottomY;
+        courseClearFlagpoleScore = 0;
+        courseClearTimeBonusScore = 0;
+        courseClearTimeAtGoal = 0;
+        courseClearPlayerVisible = false;
+        courseClearCastleFlagY = CourseClearCastleFlagBottomY;
+        courseClearFireworksRemaining = 0;
+        courseClearFireworkOrdinal = 0;
+        courseClearFireworkFramesRemaining = 0;
         previousInput = default;
         if (!preserveScore)
         {
@@ -1569,6 +2041,8 @@ public sealed class SmbGame
     {
         if (State == SmbGameState.PlayerDying)
             return SmbSpriteKey.PlayerDeath;
+        if (State == SmbGameState.LevelComplete)
+            return ResolveCourseClearPlayerSprite();
 
         var jumping = !PlayerGrounded;
         var moving = Math.Abs(PlayerVelocityX) > 24;
@@ -1636,6 +2110,62 @@ public sealed class SmbGame
             (SmbPlayerPower.Fire, false, true, false, 1) =>
                 SmbSpriteKey.PlayerFireRun2Left,
             _ => SmbSpriteKey.PlayerFireRun3Left
+        };
+    }
+
+    private SmbSpriteKey ResolveCourseClearPlayerSprite()
+    {
+        if (courseClearPhase == SmbCourseClearPhase.Turn)
+        {
+            return Power switch
+            {
+                SmbPlayerPower.Small =>
+                    SmbSpriteKey.PlayerSmallFlagpoleTurn,
+                SmbPlayerPower.Large =>
+                    SmbSpriteKey.PlayerLargeFlagpoleTurn,
+                _ => SmbSpriteKey.PlayerFireFlagpoleTurn
+            };
+        }
+
+        if (courseClearPhase == SmbCourseClearPhase.FlagSlide)
+        {
+            var secondFrame = (Frame / 8) % 2 != 0;
+            return (Power, secondFrame) switch
+            {
+                (SmbPlayerPower.Small, false) =>
+                    SmbSpriteKey.PlayerSmallFlagpole1,
+                (SmbPlayerPower.Small, true) =>
+                    SmbSpriteKey.PlayerSmallFlagpole2,
+                (SmbPlayerPower.Large, false) =>
+                    SmbSpriteKey.PlayerLargeFlagpole1,
+                (SmbPlayerPower.Large, true) =>
+                    SmbSpriteKey.PlayerLargeFlagpole2,
+                (SmbPlayerPower.Fire, false) =>
+                    SmbSpriteKey.PlayerFireFlagpole1,
+                _ => SmbSpriteKey.PlayerFireFlagpole2
+            };
+        }
+
+        var runFrame = (Frame / 5) % 3;
+        return (Power, runFrame) switch
+        {
+            (SmbPlayerPower.Small, 0) =>
+                SmbSpriteKey.PlayerSmallRun1Right,
+            (SmbPlayerPower.Small, 1) =>
+                SmbSpriteKey.PlayerSmallRun2Right,
+            (SmbPlayerPower.Small, _) =>
+                SmbSpriteKey.PlayerSmallRun3Right,
+            (SmbPlayerPower.Large, 0) =>
+                SmbSpriteKey.PlayerLargeRun1Right,
+            (SmbPlayerPower.Large, 1) =>
+                SmbSpriteKey.PlayerLargeRun2Right,
+            (SmbPlayerPower.Large, _) =>
+                SmbSpriteKey.PlayerLargeRun3Right,
+            (SmbPlayerPower.Fire, 0) =>
+                SmbSpriteKey.PlayerFireRun1Right,
+            (SmbPlayerPower.Fire, 1) =>
+                SmbSpriteKey.PlayerFireRun2Right,
+            _ => SmbSpriteKey.PlayerFireRun3Right
         };
     }
 
