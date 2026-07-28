@@ -16,10 +16,10 @@ namespace SwiftParticleMenuDemo;
 
 [PluginMetadata(
     Id = "swift_particle_menu_demo",
-    Version = "1.27.0-blackjack-demo",
-    Name = "Swift Particle Menu + Blackjack Demo",
+    Version = "1.35.0-smb-pixel-carriers",
+    Name = "Swift Particle Menu + Game Demos",
     Author = "SkinTools",
-    Description = "Particle HUD, dynamic text, private sound menu, and blackjack demo.",
+    Description = "Particle HUD, dynamic text, blackjack, and Super Mario Bros. demos.",
     MinimumAPIVersion = "1.1.0"
 )]
 public sealed partial class SwiftParticleMenuDemoPlugin(ISwiftlyCore core) : BasePlugin(core)
@@ -136,6 +136,7 @@ public sealed partial class SwiftParticleMenuDemoPlugin(ISwiftlyCore core) : Bas
         InitializeDynamicTextDemoConfiguration();
         InitializeParticleAtlasPocConfiguration();
         InitializeParticleTextRuntime();
+        InitializeSmbRuntime();
         menuPages = LoadMenuPages();
         Core.Event.OnPrecacheResource += OnPrecacheResource;
         Core.Event.OnTick += OnTick;
@@ -143,12 +144,14 @@ public sealed partial class SwiftParticleMenuDemoPlugin(ISwiftlyCore core) : Bas
         Core.Event.OnClientConnected += OnParticleTextClientConnected;
         Core.Event.OnClientConnected += OnBoxSoundClientConnected;
         Core.Event.OnClientConnected += OnBlackjackClientConnected;
+        Core.Event.OnClientConnected += OnSmbClientConnected;
         Core.Event.OnClientDisconnected += OnParticleTextClientDisconnected;
         Core.Event.OnClientDisconnected += OnBoxSoundClientDisconnected;
         Core.Event.OnClientDisconnected += OnBlackjackClientDisconnected;
+        Core.Event.OnClientDisconnected += OnSmbClientDisconnected;
         clientChatHookId = Core.Command.HookClientChat(OnClientChat);
         Logger.LogInformation(
-            "SwiftParticleMenuDemo loaded. Blackjack: !bj / !blackjack. Box sound: !box. Tests: swift_particle_menu_test, swift_particle_menu_overlay_test [x] [y] [scale]. Menu: swift_particle_menu, pmenu, swift_particle_menu_close. Dynamic info: pspeed, pspeed_layout [x y scale|reload]. Atlas PoC: patlas, patlas_layout [x y scale|reload]. Particle text: ptext, ptext_set <rowId> <text>, ptext_auto [rowId], ptext_layout [x y scale|reload].");
+            "SwiftParticleMenuDemo loaded. SMB: !smb, smb_core_test. Blackjack: !bj / !blackjack. Box sound: !box. Tests: swift_particle_menu_test, swift_particle_menu_overlay_test [x] [y] [scale]. Menu: swift_particle_menu, pmenu, swift_particle_menu_close. Dynamic info: pspeed, pspeed_layout [x y scale|reload]. Atlas PoC: patlas, patlas_layout [x y scale|reload]. Particle text: ptext, ptext_set <rowId> <text>, ptext_auto [rowId], ptext_layout [x y scale|reload].");
     }
 
     public override void Unload()
@@ -161,9 +164,11 @@ public sealed partial class SwiftParticleMenuDemoPlugin(ISwiftlyCore core) : Bas
         Core.Event.OnClientConnected -= OnParticleTextClientConnected;
         Core.Event.OnClientConnected -= OnBoxSoundClientConnected;
         Core.Event.OnClientConnected -= OnBlackjackClientConnected;
+        Core.Event.OnClientConnected -= OnSmbClientConnected;
         Core.Event.OnClientDisconnected -= OnParticleTextClientDisconnected;
         Core.Event.OnClientDisconnected -= OnBoxSoundClientDisconnected;
         Core.Event.OnClientDisconnected -= OnBlackjackClientDisconnected;
+        Core.Event.OnClientDisconnected -= OnSmbClientDisconnected;
 
         if (clientChatHookId is { } chatHookId)
         {
@@ -178,6 +183,7 @@ public sealed partial class SwiftParticleMenuDemoPlugin(ISwiftlyCore core) : Bas
 
         ShutdownBoxSoundFeature();
         CloseAllBlackjackDemos("unload");
+        CloseAllSmbDemos("unload");
         CloseAllDynamicTextDemos("unload");
         CloseAllParticleAtlasPocs("unload");
         CloseAllParticleTextDemos("unload");
@@ -230,6 +236,7 @@ public sealed partial class SwiftParticleMenuDemoPlugin(ISwiftlyCore core) : Bas
         var resourceCount = 0;
         AddBoxSoundPrecacheResources(@event, ref resourceCount);
         AddBlackjackPrecacheResources(@event, ref resourceCount);
+        AddSmbPrecacheResources(@event, ref resourceCount);
         foreach (var resource in PrecacheResources)
         {
             @event.AddItem(resource);
@@ -1048,6 +1055,9 @@ public sealed partial class SwiftParticleMenuDemoPlugin(ISwiftlyCore core) : Bas
     private HookResult OnClientChat(int playerId, string text, bool teamOnly)
     {
         var command = FirstToken(text.Trim());
+        if (IsSmbChatAlias(command))
+            return ToggleSmbFromChat(playerId, text, teamOnly);
+
         if (IsBlackjackChatAlias(command))
             return ToggleBlackjackFromChat(playerId, text, teamOnly);
 
@@ -1089,6 +1099,9 @@ public sealed partial class SwiftParticleMenuDemoPlugin(ISwiftlyCore core) : Bas
 
     private void OnClientKeyStateChanged(IOnClientKeyStateChangedEvent @event)
     {
+        if (TryHandleSmbKeyEvent(@event))
+            return;
+
         if (TryHandleBlackjackKeyEvent(@event))
             return;
 
@@ -1130,6 +1143,7 @@ public sealed partial class SwiftParticleMenuDemoPlugin(ISwiftlyCore core) : Bas
 
     private void OnTick()
     {
+        TickSmbDemos();
         TickBlackjackDemos();
         TickBoxSoundFeature();
 
@@ -2001,7 +2015,8 @@ public sealed partial class SwiftParticleMenuDemoPlugin(ISwiftlyCore core) : Bas
 
     private void BeginParticleRemoval(
         CParticleSystem? particle,
-        string reason)
+        string reason,
+        bool requireKillControlPoint = true)
     {
         if (particle?.IsValidEntity != true)
             return;
@@ -2050,14 +2065,24 @@ public sealed partial class SwiftParticleMenuDemoPlugin(ISwiftlyCore core) : Bas
         }
         else
         {
-            Logger.LogWarning(
-                "Could not find CP17 assignment for particle {Index}; falling back to delayed entity cleanup; reason={Reason}.",
-                entityIndex,
-                reason);
+            if (requireKillControlPoint)
+            {
+                Logger.LogWarning(
+                    "Could not find CP17 assignment for particle {Index}; falling back to delayed entity cleanup; reason={Reason}.",
+                    entityIndex,
+                    reason);
+            }
+            else
+            {
+                Logger.LogDebug(
+                    "Particle {Index} uses fixed lifetime/alpha; using delayed entity cleanup; reason={Reason}.",
+                    entityIndex,
+                    reason);
+            }
         }
 
-        // Keep the entity alive briefly so the CP17 network update reaches the
-        // client before the server entity is removed.
+        // Keep the entity alive briefly so either the CP17 kill update or the
+        // StopPlayEndCap transition reaches the client before final removal.
         var handle = Core.EntitySystem.GetRefEHandle(particle);
         pendingParticleRemovals.Add(handle);
         Core.Scheduler.DelayBySeconds(0.05f, () =>
@@ -2069,7 +2094,7 @@ public sealed partial class SwiftParticleMenuDemoPlugin(ISwiftlyCore core) : Bas
             if (value?.IsValidEntity != true)
                 return;
 
-            value.AcceptInput<string>("Stop", string.Empty);
+            value.AcceptInput<string>("StopPlayEndCap", string.Empty);
             value.Active = false;
             value.ActiveUpdated();
         });
@@ -2126,7 +2151,9 @@ public sealed partial class SwiftParticleMenuDemoPlugin(ISwiftlyCore core) : Bas
         {
             try
             {
-                particle.AcceptInput<string>("Stop", string.Empty);
+                particle.AcceptInput<string>(
+                    "DestroyImmediately",
+                    string.Empty);
                 particle.Active = false;
                 particle.ActiveUpdated();
             }

@@ -4,7 +4,8 @@ param(
     [string]$VpkEditCli = "F:\cs2dev\SkinTools\VPKEdit-Windows-Standalone-msvc-Release\vpkeditcli.exe",
     [string]$OutputPath = "",
     [switch]$KeepStaging,
-    [switch]$NoVerify
+    [switch]$NoVerify,
+    [switch]$IncludePrivateSmb
 )
 
 $ErrorActionPreference = "Stop"
@@ -70,6 +71,37 @@ try {
     robocopy $compiledAddonRoot $stageRoot /E /COPY:DAT /DCOPY:DAT /R:1 /W:1 /NFL /NDL /NJH /NJS /NP | Out-Host
     if ($LASTEXITCODE -gt 7) {
         throw "robocopy failed with exit code $LASTEXITCODE"
+    }
+
+    if (!$IncludePrivateSmb) {
+        $privateResourceFiles = @(
+            Get-ChildItem -LiteralPath $stageRoot -Recurse -File |
+                Where-Object {
+                    (
+                        $_.FullName -like "*\materials\swift_particle_menu\smb_private_*"
+                    ) -or (
+                        $_.FullName -like "*\particles\swift_particle_menu\smb_*"
+                    ) -or (
+                        $_.FullName -like "*\sounds\dagou\smb_private\*"
+                    ) -or (
+                        # Exclude obsolete pre-SMB names if an old compiled
+                        # addon has not been cleaned yet.
+                        $_.FullName -like "*\materials\swift_particle_menu\platformer_private_*"
+                    ) -or (
+                        $_.FullName -like "*\particles\swift_particle_menu\platformer_*"
+                    )
+                })
+        foreach ($privateResourceFile in $privateResourceFiles) {
+            Remove-Item -LiteralPath $privateResourceFile.FullName -Force
+        }
+        Write-Host (
+            "Private SMB resources excluded from distributable VPK: " +
+            "$($privateResourceFiles.Count) file(s).")
+    }
+    else {
+        Write-Warning (
+            "Including private user-supplied SMB resources. " +
+            "This VPK is for the user's local development environment only.")
     }
 
     Write-Host "Packing local override VPK..."

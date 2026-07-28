@@ -91,7 +91,7 @@ build_and_deploy.ps1              — 一键构建部署脚本
 
 ## 独立 Demo 子系统
 
-四个独立 demo 各有自己的命令、会话、Tick、传输过滤和清理生命周期：
+五个独立 demo 各有自己的命令、会话、Tick、传输过滤和清理生命周期：
 
 | Demo | 入口命令 | 主文件 |
 |------|----------|--------|
@@ -99,6 +99,7 @@ build_and_deploy.ps1              — 一键构建部署脚本
 | Sequence Atlas | `!patlas` | `ParticleAtlasPoc.cs` |
 | 通用文字面板 | `!ptext` | `ParticleTextDemo.cs` |
 | 单机 21 点 | `!bj` | `BlackjackDemo.cs` |
+| 单机 SMB WORLD 1-1 | `!smb` | `SmbDemo.cs` / `SmbGameCore.cs` |
 
 修改菜单逻辑时不要碰这些文件；它们是独立的 partial class 片断。
 
@@ -114,7 +115,7 @@ build_and_deploy.ps1              — 一键构建部署脚本
 ## 项目元信息
 
 - **PluginMetadata ID**: `swift_particle_menu_demo`
-- **Version**: `1.27.0-blackjack-demo`
+- **Version**: `1.35.0-smb-pixel-carriers`
 - **Author**: SkinTools
 - **SwiftlyS2 配置段**: `ParticleMenu`
 - **runtime config 文件名**: `config.jsonc`

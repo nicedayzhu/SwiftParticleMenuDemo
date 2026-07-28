@@ -1,0 +1,84 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://local.skintools.dev/smb_asset_source.schema.json",
+  "title": "User-supplied SMB asset source",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schemaVersion", "packId", "background", "tiles", "sprites"],
+  "properties": {
+    "schemaVersion": {
+      "const": 1
+    },
+    "packId": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 128
+    },
+    "background": {
+      "$ref": "#/$defs/relativePng"
+    },
+    "tiles": {
+      "type": "object",
+      "additionalProperties": {
+        "$ref": "#/$defs/relativePng"
+      }
+    },
+    "sprites": {
+      "type": "object",
+      "additionalProperties": {
+        "$ref": "#/$defs/relativePng"
+      }
+    },
+    "hud": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["static", "digits"],
+      "properties": {
+        "static": {
+          "$ref": "#/$defs/relativePng"
+        },
+        "digits": {
+          "type": "object",
+          "additionalProperties": {
+            "$ref": "#/$defs/relativePng"
+          }
+        }
+      }
+    },
+    "metatiles": {
+      "type": "object",
+      "additionalProperties": {
+        "$ref": "#/$defs/relativePng"
+      }
+    },
+    "levels": {
+      "type": "object",
+      "additionalProperties": {
+        "type": "string",
+        "minLength": 6,
+        "pattern": "^[^:/\\\\].*\\.[Jj][Ss][Oo][Nn]$"
+      }
+    },
+    "sounds": {
+      "type": "object",
+      "additionalProperties": {
+        "$ref": "#/$defs/relativeWav"
+      }
+    },
+    "attribution": {
+      "type": "string"
+    }
+  },
+  "$defs": {
+    "relativePng": {
+      "type": "string",
+      "minLength": 5,
+      "pattern": "^[^:/\\\\].*\\.[Pp][Nn][Gg]$"
+    },
+    "relativeWav": {
+      "type": "string",
+      "minLength": 5,
+      "pattern": "^[^:/\\\\].*\\.[Ww][Aa][Vv]$"
+    }
+  }
+}

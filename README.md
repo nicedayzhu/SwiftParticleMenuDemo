@@ -36,6 +36,7 @@ The player must be alive. After the menu opens, move the mouse to control the cu
 ## Current Features
 
 - `!bj` or `!blackjack` opens the in-game-accepted single-player blackjack demo with animated dealing/results and event-timed sound.
+- `!smb` opens the 60 Hz Super Mario Bros. WORLD 1-1 demo with 17 locally imported original event sounds. Its 4x local pixel-carrier rendering and repeated-close cleanup passed single-client in-game acceptance on 2026-07-28; `smb_core_test` remains renderer-independent.
 - `!box`, `.box`, or `box` opens a private four-tile sound menu with bundled images and MP3-derived VSND resources.
 - The Box Sound HUD uses one ScreenLocked root particle; CP33/CP34 carry its cursor and hover state, and only changed control points are synchronized.
 - The retained Breakout-case drop, trace, and use-key implementation is disabled in the current direct-open mode.
@@ -303,7 +304,12 @@ Other local-build options:
 pwsh -NoProfile -ExecutionPolicy Bypass -File .\build_and_deploy.ps1 -ServerRoot F:\csgoserver_win\cs2 -Cs2Root "F:\Program Files (x86)\Steam\steamapps\common\Counter-Strike Global Offensive"
 pwsh -NoProfile -ExecutionPolicy Bypass -File .\build_and_deploy.ps1 -ForceAssetRebuild -VerboseAssetCompiler
 pwsh -NoProfile -ExecutionPolicy Bypass -File .\build_and_deploy.ps1 -IncludeLegacyAssets
+pwsh -NoProfile -ExecutionPolicy Bypass -File .\build_and_deploy.ps1 -IncludePrivateSmb
 ```
+
+User-supplied private SMB graphics, level, and sound resources are excluded
+from VPKs by default. `-IncludePrivateSmb` is only for the asset owner's local development
+client/server and must not be used for Workshop or public deployment.
 
 Restart the dedicated server/client after changing a local override VPK or its `gameinfo.gi` mount. Workshop deployment instead relies on AddonsManager to download and mount the same Workshop resource for the server and connecting clients.
 
@@ -311,6 +317,7 @@ Restart the dedicated server/client after changing a local override VPK or its `
 
 - This is not real Panorama UI. There is no DOM or client-side layout engine; a server-side virtual cursor drives a particle.
 - Blackjack's current single-player visual and interaction flow passed an in-game acceptance test on 2026-07-27. Multiplayer matches, systematic edge-case rule tests, two-client isolation, and performance benchmarks remain outside that result.
+- The private SMB runtime currently enables the extracted original WORLD 1-1. Seam-free tile rendering and repeated-close cleanup passed single-client in-game acceptance; a full playthrough, two-client isolation, and the remaining extracted levels still require implementation or acceptance testing.
 - The Particle Text runtime supports up to eight developer rows, 21 Unicode glyphs
   per row, and a build-time project-specific atlas. Arbitrary unbounded strings,
   runtime-generated textures, paragraphs, and automatic wrapping remain outside

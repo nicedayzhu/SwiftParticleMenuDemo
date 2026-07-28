@@ -34,6 +34,7 @@ SwiftParticleMenuDemo 是一个基于 SwiftlyS2 的 CS2 粒子菜单示例。项
 ## 当前功能
 
 - `!bj` / `!blackjack` 打开已通过当前单机游戏内验收的 21 点 Demo；牌面、点数和结算状态通过 sequence atlas 原地更新。
+- `!smb` 打开 60 Hz 定帧 Super Mario Bros. 小游戏；私有本地流程已接入原版 WORLD 1-1 和 17 类事件音效，4× 局部像素载体渲染与重复关闭清理已于 2026-07-28 通过单客户端实机复测。未安装本地素材时仍由显式 gate 拦截，可独立运行 `smb_core_test`。详细实现边界和验收清单见 [SMB 功能状态](docs/smb-implementation-status_CN.md)。
 - 21 点包含发牌/结算动画、事件同步音效、独立胜负徽章和 `PLAY AGAIN?` 结算提示；规则状态机与粒子渲染会话保持分离。
 - `!box`、`.box` 或 `box` 打开只向操作者传输的四宫格音效菜单，包含四张图片和由 MP3 编译得到的 VSND 音频。
 - Box Sound HUD 使用一个 ScreenLocked 根粒子；CP33/CP34 传递光标与 hover 状态，运行时仅同步发生变化的控制点。
@@ -333,7 +334,11 @@ Workshop 正式部署不要使用这条本菜单 SearchPath。如果之前本地
 pwsh -NoProfile -ExecutionPolicy Bypass -File .\build_and_deploy.ps1 -ServerRoot F:\csgoserver_win\cs2 -Cs2Root "F:\Program Files (x86)\Steam\steamapps\common\Counter-Strike Global Offensive"
 pwsh -NoProfile -ExecutionPolicy Bypass -File .\build_and_deploy.ps1 -ForceAssetRebuild -VerboseAssetCompiler
 pwsh -NoProfile -ExecutionPolicy Bypass -File .\build_and_deploy.ps1 -IncludeLegacyAssets
+pwsh -NoProfile -ExecutionPolicy Bypass -File .\build_and_deploy.ps1 -IncludePrivateSmb
 ```
+
+用户提供的 SMB 私有图像、关卡与音效资源默认不会进入 VPK。`-IncludePrivateSmb`
+只用于素材所有者自己的本地客户端/服务器联调，不得用于 Workshop 或公开部署。
 
 修改本地 override VPK 或 `gameinfo.gi` 挂载后，需要重启对应客户端/服务器。Workshop 正式部署则由 AddonsManager 为服务器和连接客户端下载并挂载同一个 Workshop 资源。
 
@@ -341,6 +346,7 @@ pwsh -NoProfile -ExecutionPolicy Bypass -File .\build_and_deploy.ps1 -IncludeLeg
 
 - 这不是真正的 Panorama UI，没有 DOM 和客户端布局引擎；光标是由服务端虚拟坐标驱动的粒子。
 - 21 点当前是已完成单机游戏内验收的无筹码庄家 Demo；双人 Match、匹配、回合超时和持久化结算尚未实现，系统化边界规则与性能测试仍待补充。
+- 私有 SMB 小游戏当前启用原版 WORLD 1-1；无 tile 拼缝渲染和重复关闭无残留已通过单客户端实机复测，完整通关、双客户端隔离及其余已抽取关卡仍待后续实现或验收。
 - Particle Text Runtime 最多支持 8 个开发者行、每行 21 个 Unicode 字形，并使用
   构建期项目字形子集。无界任意字符串、运行时新纹理、段落和自动换行仍不属于
   Particle 方案的能力范围。

@@ -416,6 +416,55 @@ function Assert-BlackjackAssetContract {
         $soundSources.Count)
 }
 
+function Assert-SmbSoundAssetContract {
+    param(
+        [Parameter(Mandatory = $true)][string]$SourceSoundDir,
+        [Parameter(Mandatory = $true)][string]$ContentSoundDir,
+        [Parameter(Mandatory = $true)][string]$GameSoundDir
+    )
+
+    $sourceDir = Join-Path $SourceSoundDir "smb_private"
+    if (!(Test-Path -LiteralPath $sourceDir -PathType Container)) {
+        Write-Host "Private SMB sound pack is not installed; skipping its asset contract."
+        return
+    }
+
+    $contentDir = Join-Path $ContentSoundDir "smb_private"
+    $gameDir = Join-Path $GameSoundDir "smb_private"
+    $soundSources = @(
+        Get-ChildItem -LiteralPath $sourceDir -File -Filter "*.wav")
+    if ($soundSources.Count -eq 0) {
+        Write-Host "Private SMB sound pack is empty; skipping its asset contract."
+        return
+    }
+    if ($soundSources.Count -ne 17) {
+        throw (
+            "Private SMB sound source contract is incomplete: " +
+            "$($soundSources.Count)/17 WAV.")
+    }
+
+    foreach ($sourceFile in $soundSources) {
+        $contentPath = Join-Path $contentDir $sourceFile.Name
+        if (!(Test-FileContentEqual -Source $sourceFile -Destination $contentPath)) {
+            throw "Private SMB WAV source is stale or missing: $contentPath"
+        }
+
+        $compiledPath = Join-Path $gameDir (
+            [System.IO.Path]::ChangeExtension($sourceFile.Name, ".vsnd_c"))
+        if (!(Test-Path -LiteralPath $compiledPath)) {
+            throw "Private SMB compiled audio is missing: $compiledPath"
+        }
+        $compiledFile = Get-Item -LiteralPath $compiledPath
+        if ($compiledFile.LastWriteTimeUtc -lt $sourceFile.LastWriteTimeUtc) {
+            throw "Private SMB compiled audio is older than its source: $compiledPath"
+        }
+    }
+
+    Write-Host (
+        "Private SMB sound asset contract verified: {0} WAV/VSND outputs." -f
+        $soundSources.Count)
+}
+
 if (!(Test-Path $resourceCompiler)) {
     throw "resourcecompiler.exe not found: $resourceCompiler"
 }
@@ -477,8 +526,37 @@ $obsoleteCompiledOutputs = @(
     (Join-Path $gameMaterialDir "box_sound_highlight.vtex_c"),
     (Join-Path $gameParticleDir "box_sound_highlight.vpcf_c"),
     (Join-Path $gameMaterialDir "box_sound_cursor.vtex_c"),
-    (Join-Path $gameParticleDir "box_sound_cursor.vpcf_c")
+    (Join-Path $gameParticleDir "box_sound_cursor.vpcf_c"),
+    (Join-Path $gameParticleDir "smb_actors_root.vpcf_c"),
+    (Join-Path $gameParticleDir "smb_hud_root.vpcf_c"),
+    (Join-Path $gameParticleDir "smb_actor_group_03_root.vpcf_c"),
+    (Join-Path $gameParticleDir "smb_hud_group_00_root.vpcf_c"),
+    (Join-Path $gameParticleDir "smb_hud_group_01_root.vpcf_c"),
+    (Join-Path $gameParticleDir "smb_hud_digit_11.vpcf_c"),
+    (Join-Path $gameParticleDir "smb_hud_digit_12.vpcf_c"),
+    (Join-Path $gameMaterialDir "smb_private_hud.vtex_c")
 )
+for ($legacySmbRow = 0; $legacySmbRow -lt 15; $legacySmbRow++) {
+    $obsoleteCompiledOutputs += Join-Path $gameParticleDir (
+        "smb_tile_row_{0:D2}_root.vpcf_c" -f $legacySmbRow)
+}
+for ($retiredSmbRow = 0; $retiredSmbRow -lt 15; $retiredSmbRow++) {
+    foreach ($retiredSmbColumn in @(
+            if ($retiredSmbRow -lt 2) { 0..17 } else { @(17) })) {
+        $obsoleteCompiledOutputs += Join-Path $gameParticleDir (
+            "smb_tile_r{0:D2}_c{1:D2}.vpcf_c" -f
+            $retiredSmbRow,
+            $retiredSmbColumn)
+    }
+    if ($retiredSmbRow -lt 2) {
+        for ($retiredSmbGroup = 0; $retiredSmbGroup -lt 2; $retiredSmbGroup++) {
+            $obsoleteCompiledOutputs += Join-Path $gameParticleDir (
+                "smb_tile_r{0:D2}_g{1:D2}_root.vpcf_c" -f
+                $retiredSmbRow,
+                $retiredSmbGroup)
+        }
+    }
+}
 for ($legacyParticleTextSlot = 1; $legacyParticleTextSlot -le 7; $legacyParticleTextSlot++) {
     $obsoleteCompiledOutputs += Join-Path $gameParticleDir (
         "particle_text_runtime_slot_{0}.vpcf_c" -f $legacyParticleTextSlot)
@@ -529,7 +607,9 @@ $compilerInputs += @(
 $compilerInputs += @(Get-ChildItem -LiteralPath $contentParticleDir -File -Filter "*.vpcf")
 $sourceSoundRoot = [System.IO.Path]::GetFullPath($sourceSoundDir)
 $compilerInputs += @(
-    foreach ($sourceSoundFile in Get-ChildItem -LiteralPath $sourceSoundDir -File -Recurse -Filter "*.mp3") {
+    foreach ($sourceSoundFile in @(
+            Get-ChildItem -LiteralPath $sourceSoundDir -File -Recurse |
+                Where-Object { $_.Extension -in @(".mp3", ".wav") })) {
         $relativePath = [System.IO.Path]::GetRelativePath(
             $sourceSoundRoot,
             $sourceSoundFile.FullName)
@@ -616,6 +696,11 @@ Assert-BlackjackAssetContract `
     -SourceParticleDir $sourceParticleDir `
     -ContentParticleDir $contentParticleDir `
     -GameParticleDir $gameParticleDir `
+    -SourceSoundDir $sourceSoundDir `
+    -ContentSoundDir $contentSoundDir `
+    -GameSoundDir $gameSoundDir
+
+Assert-SmbSoundAssetContract `
     -SourceSoundDir $sourceSoundDir `
     -ContentSoundDir $contentSoundDir `
     -GameSoundDir $gameSoundDir
