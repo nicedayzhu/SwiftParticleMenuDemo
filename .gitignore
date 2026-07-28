@@ -13,6 +13,7 @@ __pycache__/
 .vscode/
 .idea/
 .omo/
+.codebase-memory/
 
 # Investigation extracts and temporary archives
 official_particle_extract/
@@ -25,13 +26,15 @@ official_sprite_extract/
 *.log
 exceptions.txt
 
-# User-supplied copyrighted/local-only SMB sources
+# Generated/private SMB sources and derived local-only outputs
 smb_asset_source/
 smb_asset_manifest.local.json
 smb_campaign.local.json
 resources_src/materials/swift_particle_menu/smb_private_*
 resources_src/particles/swift_particle_menu/smb_*
 resources_src/sounds/dagou/smb_private/
+resources_src/soundevents/soundevents_swift_particle_menu_smb.vsndevts
+resources_src/soundevents/swift_particle_menu/smb_private_*
 
 # Local reference checkout used to study the ROM extractor
 .external/

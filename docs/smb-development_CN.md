@@ -1,76 +1,23 @@
 # 私有 SMB 粒子版开发与复现
 
-整体功能、地图状态、已实现/未实现矩阵及实机验收清单见
+功能范围和实机验收清单见
 [CS2 粒子版 SMB：功能实现与验收状态](smb-implementation-status_CN.md)。
 
-## 当前状态
-
-项目已接入用户自备的 `Super Mario Bros.` iNES ROM，并按
-[`aydenspringer/super-mario-bros-in-godot`](https://github.com/aydenspringer/super-mario-bros-in-godot)
-提交 `97295a82de334b118ce88781b490c6afcc4cdd3c` 的布局表在本机抽取资源。
-ROM、PNG、用户提供的原版 WAV、Source 2 派生资源、运行时清单与原版关卡数据都被
-Git 忽略，不会进入发布包。
-
-目前可玩的私有关卡是原版 WORLD 1-1：
-
-- 15×223 运行时图块（原版 13 行，顶部补两行 HUD）；
-- 原版主题 metatile 编号和逐格渲染帧；
-- 原版旗杆位置、400 秒计时和 17 个展开后的 Goomba/Koopa 实例；
-- 不可见 1UP 砖块的碰撞、显现和 1UP 道具；
-- 原版 CHR 字体 HUD、Mario/Goomba/Koopa/道具动画帧；
-- 19 类原版事件音效，包括跳跃、金币、方块、道具、受伤、死亡、暂停、
-  过关、时间换分提示和烟花；
-- 60 Hz 固定时间步、1/256 像素整数物理；
-- 行走、跑步、滑步、可变高度跳跃、砖块/问号块、成长、火球、踩踏、
-  分数、金币、生命、死亡、Game Over，以及旗杆下滑、转身、自动走入城堡、
-  时间换分、城堡升旗和按原版时间尾数触发的烟花；
-- 16×15 可见窗口，并额外提交 1 列右侧滚动缓冲；12 个活动对象槽、每位玩家独立的粒子会话与传输过滤；
-- 32 个根粒子拆为 26 个地图组、3 个角色组、1 个动态 HUD 组、1 个结算组和
-  1 个背景，
-  在降低 overlay 实体开销的同时保证任一实体最多写 4 个服务端控制点槽；
-- 背景以 256×256 逻辑载体保持 256×240 NES 画面比例；tile、角色和 HUD 数字分别
-  使用 16×16、32×32、8×8 局部载体，所有帧在生成阶段 nearest-neighbor 预放大
-  4 倍，1080p 下以 1:1 屏幕像素显示；VTEX 使用无损 `RGBA8888`，从源头避免
-  透明大画布采样造成的 tile 拼缝和 DXT/双线性模糊；
-- 每个 SMB VPCF 包含 50 ms End Cap 衰减；关闭时调用 `StopPlayEndCap`，
-  随后 `DestroyImmediately`，避免长寿命 Overlay sprite 残留。
-- 抽取流程额外生成 3568×240 的 `generated/previews/1-1-full.png` 整关图，
-  可与外部 1-1 地图拼图对照地形、旗杆和城堡位置。
-
-原版在过关演出后会进入下一关；当前垂直切片只有 WORLD 1-1，因此在完成原版
-旗杆/城堡演出后，会显示使用 ROM CHR 字体生成的本地结算卡，列出时间奖励和最终
-分数，并提示按 `R` 重玩。这张卡是单关版本的流程收口，不冒充原版独立结算界面。
-
-抽取器还会本地导出参考项目包含的 34 份关卡 JSON 和 132 个主题 metatile。
-当前游戏流程只启用 WORLD 1-1；水下、城堡机关以及其余敌人类型尚未接入运行时，
-因此不要把“已抽取”理解成“全部 8 个世界均已可玩”。
-
-## 2026-07-28 实机复测结果
-
-本轮单客户端实机复测已通过渲染与关闭生命周期专项验收：
-
-- 云朵、山丘、地面等跨 tile 图案不再出现可见拼缝，局部载体的硬边像素效果正常；
-- 再次输入 `!smb` 关闭后，长寿命 Overlay sprite 会立即结束，不再残留游戏画面；
-- 用户对当前测试环境中的整体显示效果确认“非常好”。
-
-随后完整跑到 1-1 终点的实测暴露了旧实现的问题：只冻结最后一帧并发送
-`Course clear!`，没有旗杆/城堡演出或可继续操作的收口画面。现已补齐上述状态机、
-69 帧角色/特效资源、19 类音效映射和结算粒子，并部署到客户端及测试服务器；这部分
-仍需重启后再次实机通关验收。
-
-结算修复版本通过 `verify_menu.ps1 -SkipAssetGeneration` 的 5/5 自动检查；Source 2
-增量资源为 17 个编译成功、0 个失败、1010 个跳过。部署后的客户端/服务器 VPK 与
-插件 DLL 哈希分别一致。自动化覆盖完整通关状态机，但不替代结算动画、双客户端传输
-隔离、性能和长时间稳定性的实机验收。
-
-## 私有目录与发布边界
+## 输入与隐私边界
 
 默认输入：
 
 ```text
 smb_asset_source/rom/smb.nes
 .external/super-mario-bros-in-godot/
+..\res_sound\super-mario-bros\
 ```
+
+声音目录应包含 16 个编号 MP3 和
+`NES - Super Mario Bros. - Miscellaneous - Sound Effects` WAV 子目录。
+导入器保留 MP3 压缩编码并读取实际时长，事件短音效则保留 WAV；两者共同生成
+循环/非循环音乐与事件音效契约。背景音乐直接交给 ResourceCompiler，避免先展开为
+44.1 kHz 双声道 PCM 后把 VPK 放大约 100 MiB。
 
 默认私有输出：
 
@@ -79,22 +26,23 @@ smb_asset_source/generated/
 smb_asset_source/source_manifest.json
 smb_asset_source/extraction_report.json
 smb_asset_source/sounds/*.wav
+smb_asset_source/sounds/music_*.mp3
 smb_campaign.local.json
 smb_asset_manifest.local.json
 resources_src/materials/swift_particle_menu/smb_private_*
 resources_src/particles/swift_particle_menu/smb_*
 resources_src/sounds/dagou/smb_private/*.wav
+resources_src/sounds/dagou/smb_private/music_*.mp3
+resources_src/soundevents/soundevents_swift_particle_menu_smb.vsndevts
 ```
 
-这些路径均在 `.gitignore` 中。`SwiftParticleMenuDemo.csproj` 只把两个
-`.local.json` 复制到本地 build 输出，并明确设置 `CopyToPublishDirectory="Never"`。
-仓库内的 `smb_campaign.json` 和 `smb_asset_manifest.json` 仍是不含原版
-数据/素材的安全回退文件。
+这些路径均由 Git 忽略，也不会进入普通 publish。不要提交、发布或转发 ROM、
+抽取像素、私有音频、`.local.json` 或对应编译资源。
 
-## 从 ROM 重新生成
+## 重新生成
 
-要求：PowerShell 7、Python 3、Pillow、固定版本的参考仓库，以及用户本地提供的
-`res_sound/NES - Super Mario Bros. - Miscellaneous - Sound Effects.zip`。
+要求 PowerShell 7、Python 3、Pillow、FFprobe、固定提交
+`97295a82de334b118ce88781b490c6afcc4cdd3c` 的参考工程，以及用户本地 ROM/声音。
 
 ```powershell
 pwsh -NoProfile -File .\tools\extract_smb_private_assets.ps1
@@ -102,77 +50,108 @@ pwsh -NoProfile -File .\tools\generate_smb_private_source2.ps1
 pwsh -NoProfile -File .\tools\build_source2_assets.ps1
 ```
 
-第一步验证 iNES 头、NROM mapper、PRG/CHR bank，记录 ROM SHA-256，并从 ZIP 安全
-导入 19 个运行时事件 WAV；第二步生成 VTEX/MKS/VPCF、私有 WAV 源和本地运行时
-清单；第三步增量同步、调用 Source 2 `resourcecompiler.exe`，把 WAV 编译为 VSND_C
-并检查输出。
+流程结果：
 
-不要提交、发布、压缩或转发 ROM、抽取 PNG、`.local.json`、生成的
-`smb_private_*`、私有 WAV 或对应编译资源。
+1. 验证 iNES/NROM 与 ROM 哈希；
+2. 导出 45 份关卡源、137 个主题元块和 144 个角色帧；
+3. 从 ROM 元块表补全参考工程遗漏的桥、弹簧底座和水下横管；
+4. 生成按 1-1 至 8-4 排列的 32 关主战役；
+5. 导入 20 类事件音效映射和 16 首音乐；
+6. 为每组关卡生成“全局地块编号 → 局部 atlas 编号”映射，只保留实际引用帧；
+7. 自动聚类关卡元块，将每个边缘裁切 atlas 控制在
+   ResourceCompiler 安全阈值 920 sequence 以内；
+8. 生成 VTEX/MKS/VPCF、VSND、逐玩家音乐 VSNDEVTS 和本地运行时清单。
 
-通用 VPK 打包默认剔除这些私有资源。本地客户端/专用服务器联调时必须显式选择：
+当前一次完整生成得到 8 个图块集、5927 个边缘裁切序列，最大单集为 905。
+该数字由素材内容自动决定，代码不能假定固定图块集数量。920 不是 MKS 的理论
+1024 上限，而是为 ResourceCompiler 的 128 KiB 非流式序列元数据限制预留余量。
+
+HUD 字形不使用关卡背景调色板。抽取器将所有可见字形像素固定映射到 NES `$30`
+白色，即 `RGB(236,238,236)`；验证脚本会逐像素拒绝粉色或其他错误颜色。
+
+## 运行时数据契约
+
+`SmbCampaign` 读取：
+
+- `id`、`theme`、`goalKind`；
+- `spawnX`、`spawnY`、`goalX`、400 秒限制；
+- 15 行 metatile（原版 13 行加 2 行 HUD）；
+- 展开后的敌人、平台、弹簧、炮弹、火棒、Bowser 和结尾角色。
+
+`SmbAssetManifest` 读取：
+
+- `tileEdgeClips` 与 `levelTileSets`；
+- `backgroundSequences`；
+- 144 个 `spriteSequences`；
+- 20 类 `eventSounds` 与 16 个带路径、SoundEvent 名称、时长和循环标记的
+  `musicTracks`；
+- background、tile、actor、HUD、WORLD HUD 和 settlement 粒子路径。
+
+公开的 `smb_campaign.json` 与 `smb_asset_manifest.json` 只是无版权素材的安全回退
+契约。私有文件存在时优先加载 `.local.json`。
+
+以下内容都是私有素材的可复现生成物，不纳入 Git：
+
+- `smb_asset_manifest.local.json`、`smb_campaign.local.json`；
+- `resources_src/materials/swift_particle_menu/smb_private_*`；
+- `resources_src/particles/swift_particle_menu/smb_*`；
+- `resources_src/sounds/dagou/smb_private/`；
+- `resources_src/soundevents/soundevents_swift_particle_menu_smb.vsndevts`。
+
+版本库只保存抽取器、生成器、schema、公共占位清单和验证脚本。这样既避免提交
+ROM/音频衍生内容，也避免数千个 PNG、MKS、VTEX、VPCF、WAV 和 MP3
+重复占用历史。
+
+## 音乐状态机
+
+正常游戏按主题选择 Overworld、Underground、Underwater 或 Castle；100 秒警告后
+切换对应 Hurry 版本。无敌星覆盖主题音乐；死亡、Game Over、普通过关、世界完成和
+8-4 结尾使用各自非循环音乐。循环由清单中的 FFprobe 时长调度，切换或关闭时向该
+玩家发送对应音乐 GUID 的 `CMsgSosStopSoundEvent`。
+
+音乐不能用客户端控制台 `play`/`stopsound` 作为成对生命周期接口：CS2 允许服务端
+执行 `play`，但 `stopsound` 是作弊受限命令。生成器因此为 16 首音乐创建
+`csgo_mega` SoundEvent，并严格使用该类型要求的 `vsnd_files_track_01` 字段。事件
+沿用 CS2 自带 UI 声音的 `UI` mixgroup、无距离衰减和未过滤立体声曲线；SwiftlyS2
+以 `SourceEntityIndex = -1` 在接收者位置发声，因此只对所属玩家居中播放，同时不受
+`snd_musicvolume = 0` 影响。运行时保存 Emit 返回的 GUID，并在 `F` 退出、暂停、切换
+曲目和循环重播前精确停止该 GUID。事件短音效仍使用原有一次性播放路径，不会被退出
+音乐清理误伤。
+
+自定义事件生成到插件唯一命名的根资源
+`soundevents/soundevents_swift_particle_menu_smb.vsndevts`，并在地图 precache 阶段
+显式加入资源清单。这与 Quake Sounds 的“唯一事件文件 + 显式 precache + 命名事件
+Emit”链路一致，也与 SwiftlyS2 AdminSounds 的 `SoundEvent(eventName, volume, pitch)` +
+玩家 slot 接收者用法一致，可避免多个 addon 共用 `soundevents_addon.vsndevts` 时的
+资源覆盖。16 个曲目事件继承同一个 `SwiftParticleMenu.SMB.Base`，只覆盖音频路径和
+时长。
+
+参考依据：
+
+- [Valve：CS2 Workshop Tools / Addon Sounds](https://developer.valvesoftware.com/wiki/Counter-Strike_2_Workshop_Tools/Addon_Sounds)；
+- [Valve：Soundevents](https://developer.valvesoftware.com/wiki/Zh/Destinations/Adding_Sound/Soundevents)；
+- [CS2 音频自定义编写与编译](https://buyi.dev/2024/cs2-snd/)；
+- [Kandru/cs2-quake-sounds](https://github.com/Kandru/cs2-quake-sounds) 及其
+  [事件资源](https://github.com/Kandru/cs2-quake-sounds-resources)；
+- [SyntX34/swiftlys2-AdminSounds](https://github.com/SyntX34/swiftlys2-AdminSounds)；
+- [GianniKoch/EndRoundSounds](https://github.com/GianniKoch/EndRoundSounds)，仅作为
+  直接 `play` 路径对照，不用于需要 GUID 停止的背景音乐。
+
+`1.38.0-smb-ui-audio` 已于 2026-07-28 通过单客户端实测：背景音乐可听见，`F`
+退出后音乐停止。完整 32 关逐关和双客户端隔离仍应单独回归。
+
+死亡状态维持 240 帧，确保约 3.85 秒的 Lost A Life 音乐不会被关卡主题提前截断。
+
+## 验证与部署
 
 ```powershell
+dotnet run --project .\tests\SmbCoreSmoke\SmbCoreSmoke.csproj --no-restore
+dotnet build .\SwiftParticleMenuDemo.csproj --no-restore
 pwsh -NoProfile -File .\build_and_deploy.ps1 -IncludePrivateSmb
 ```
 
-该开关会把私有编译资源放进本地 override VPK，并把两个 `.local.json` 复制到配置的
-本地测试服务器插件目录。不要在 Workshop、公开服务器或对外发布流程中使用它。
+本地部署开关只用于素材所有者的客户端/专用服务器，不能用于 Workshop、公开服务器
+或对外发布。
 
-## 验证
-
-```powershell
-pwsh -NoProfile -File .\tools\verify_menu.ps1 -SkipAssetGeneration
-dotnet run --project .\tests\SmbCoreSmoke\SmbCoreSmoke.csproj --no-restore
-dotnet build .\SwiftParticleMenuDemo.csproj --no-restore
-```
-
-`SmbCoreSmoke` 只是由 `dotnet run` 调用的自动化测试程序集，配置为不生成
-Windows EXE。实际 CS2 服务器只加载 `SwiftParticleMenuDemo.dll`，不要从资源管理器
-直接启动任何测试输出。
-
-私有文件存在时，验证器还会检查 WORLD 1-1 的 223 列、15 行、第一只 Goomba
-位于 X=22、精确 metatile 序列、32 根粒子分组、256×240 有效画面、
-`RGBA8888` 纹理、每实体最多 4 个网络槽、19 个事件音效映射和本地
-`installed=true` 清单。游戏内先运行
-`smb_core_test`，然后用 `!smb` 打开关卡。
-
-验证器同时要求整关预览为 3568×240，并检查跨粒子实体的固定覆盖顺序：
-背景 `m_flDepthSortBias=10`、图块 `6`、角色 `3`、HUD `0`、结算卡 `-2`。
-Source 2 overlay 按较大值先画、较小值后画，因此结算卡位于最前，不能只依赖
-renderer 内部的 `m_flDepthBias`。
-
-按键：
-
-- `A` / `D`：左右移动；
-- `W` / `Space`：跳跃；
-- `Shift`：跑步；
-- `E` / `Mouse1`：火球；
-- `Tab`：暂停；
-- `R`：重开；在最终结算卡上重玩 WORLD 1-1；
-- `Esc`：关闭。
-
-## 数据契约
-
-公开的 `smb_asset_source.schema.json` 只描述文件路径与尺寸契约，不包含任何
-原版像素。语义关卡仍可使用字符行；私有精确关卡使用 `theme` +
-`metatileRows`。运行时的 `SmbTileCell` 同时保存：
-
-- `Kind`：碰撞、砖块内容与游戏逻辑；
-- `FrameKey`：例如 `overworld:84`，用于从私有 atlas 选择精确原版帧。
-
-这样装饰云、山丘、城堡和旗杆可以正常显示而不变成碰撞墙；图块被顶出或破坏后，
-则切换回语义帧继续渲染。
-
-当前渲染层提交 16 个可见列和 1 个右侧滚动缓冲列，摄像机偏移按源画面 1 像素量化，
-不再每 16 像素整格跳动。角色载体以碰撞盒底边为锚点，并与摄像机使用同一像素网格，
-避免 Mario、Goomba 和 Koopa 的 32×32 透明载体被误当成实体碰撞盒而陷入地面。
-ScreenLocked 粒子没有真正的矩形裁剪，因此运行时会按每个 1 像素子格偏移，为最左
-离场列和最右入场列选择预裁切 sequence。生成器对裁切后的 RGBA 帧去重，WORLD 1-1
-当前得到 865 个 atlas sequence，低于 Source 2 MKS 的 1024 序列上限；画面两侧不再
-依赖父粒子裁剪，也不会把云、方块或地面画到游戏框外。
-
-用户提供的 `bg-1-1-a.png` 是很有价值的人工对照资料：上半部分约 212 格宽，与
-WORLD 1-1 的主要可见段一致。但该文件还包含地下区、署名、隐藏 1UP 标记，且不能
-反映砖块被顶、问号块耗尽等动态状态，所以不会直接打包成运行时底图。运行时仍以
-ROM 抽取的 metatile 数据为准。
+操作键为 `A/D`、`W/Space`、`Shift`、`E/Mouse1`、`Tab`、`R` 和 `F`。
+`Esc` 在 CS2 实测中无法作为可靠退出键，因此 SMB 不注册也不提示 `Esc`。

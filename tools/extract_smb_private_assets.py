@@ -30,6 +30,7 @@ EXPECTED_PRG_BANKS = 2
 EXPECTED_CHR_BANKS = 1
 THEMES = ("overworld", "underground", "castle", "water")
 THEME_INDEX = {name: index for index, name in enumerate(THEMES)}
+HUD_WHITE_NES_INDEX = 0x30
 THEME_CLEAR = {
     "overworld": (148, 148, 255, 255),
     "underground": (0, 0, 0, 255),
@@ -59,6 +60,18 @@ SCENE_METATILES: dict[int, tuple[int, int, int, int, str]] = {
     195: (256, 80, 16, 16, "gold"),
     196: (48, 0, 16, 16, "gold"),
     197: (272, 112, 16, 16, "red_enemies"),
+}
+
+# Palette-1 metatiles omitted by the Godot reference's direct TileMap map.
+# The four CHR indices are stored in the original ROM's column-major order:
+# top-left, bottom-left, top-right, bottom-right.
+ROM_METATILES: dict[int, tuple[int, int, int, int]] = {
+    68: (0x24, 0x24, 0x24, 0x24),   # balance-rope blank
+    99: (0xC1, 0x24, 0xC1, 0x24),   # bridge
+    103: (0x24, 0x24, 0x24, 0x24),  # jumpspring blank
+    104: (0x24, 0x47, 0x24, 0x47),  # jumpspring half brick
+    107: (0x86, 0x8A, 0x87, 0x8B),  # underwater pipe top
+    108: (0x8E, 0x91, 0x8F, 0x92),  # underwater pipe bottom
 }
 
 SEMANTIC_TILE_SPECS = {
@@ -107,6 +120,24 @@ SPRITE_KEYS = (
     "PlayerFireRun3Left",
     "PlayerFireJumpRight",
     "PlayerFireJumpLeft",
+    "PlayerSmallSwim1Right",
+    "PlayerSmallSwim1Left",
+    "PlayerSmallSwim2Right",
+    "PlayerSmallSwim2Left",
+    "PlayerSmallSwim3Right",
+    "PlayerSmallSwim3Left",
+    "PlayerLargeSwim1Right",
+    "PlayerLargeSwim1Left",
+    "PlayerLargeSwim2Right",
+    "PlayerLargeSwim2Left",
+    "PlayerLargeSwim3Right",
+    "PlayerLargeSwim3Left",
+    "PlayerFireSwim1Right",
+    "PlayerFireSwim1Left",
+    "PlayerFireSwim2Right",
+    "PlayerFireSwim2Left",
+    "PlayerFireSwim3Right",
+    "PlayerFireSwim3Left",
     "PlayerSmallFlagpole1",
     "PlayerSmallFlagpole2",
     "PlayerSmallFlagpoleTurn",
@@ -125,6 +156,63 @@ SPRITE_KEYS = (
     "KoopaWalk2Left",
     "KoopaWalk2Right",
     "KoopaShell",
+    "KoopaRedWalk1Left",
+    "KoopaRedWalk1Right",
+    "KoopaRedWalk2Left",
+    "KoopaRedWalk2Right",
+    "KoopaRedShell",
+    "ParatroopaGreen1Left",
+    "ParatroopaGreen1Right",
+    "ParatroopaGreen2Left",
+    "ParatroopaGreen2Right",
+    "ParatroopaRed1Left",
+    "ParatroopaRed1Right",
+    "ParatroopaRed2Left",
+    "ParatroopaRed2Right",
+    "BuzzyWalk1",
+    "BuzzyWalk2",
+    "BuzzyShell",
+    "Blooper1",
+    "Blooper2",
+    "CheepGreen1Left",
+    "CheepGreen1Right",
+    "CheepGreen2Left",
+    "CheepGreen2Right",
+    "CheepRed1Left",
+    "CheepRed1Right",
+    "CheepRed2Left",
+    "CheepRed2Right",
+    "HammerBro1Left",
+    "HammerBro1Right",
+    "HammerBro2Left",
+    "HammerBro2Right",
+    "Lakitu",
+    "LakituDuck",
+    "Spiny1Left",
+    "Spiny1Right",
+    "Spiny2Left",
+    "Spiny2Right",
+    "SpinyEgg1",
+    "SpinyEgg2",
+    "Piranha1",
+    "Piranha2",
+    "Podoboo",
+    "BowserOpen1Left",
+    "BowserOpen1Right",
+    "BowserOpen2Left",
+    "BowserOpen2Right",
+    "BowserClosed1Left",
+    "BowserClosed1Right",
+    "BowserClosed2Left",
+    "BowserClosed2Right",
+    "BulletBillLeft",
+    "BulletBillRight",
+    "Spring1",
+    "Spring2",
+    "Spring3",
+    "Toad",
+    "Princess",
+    "Platform",
     "Mushroom",
     "FireFlower1",
     "FireFlower2",
@@ -283,6 +371,22 @@ def colorize_indexed(
     return result
 
 
+def colorize_monochrome(
+    indexed: Image.Image,
+    color: tuple[int, int, int],
+) -> Image.Image:
+    result = Image.new("RGBA", indexed.size, (0, 0, 0, 0))
+    source = indexed.convert("RGBA")
+    source_pixels = source.load()
+    target_pixels = result.load()
+    for y in range(source.height):
+        for x in range(source.width):
+            _red, _green, _blue, alpha = source_pixels[x, y]
+            if alpha >= 128:
+                target_pixels[x, y] = (*color, 255)
+    return result
+
+
 def load_palette_records(path: pathlib.Path) -> dict[int, list[int]]:
     records = json.loads(path.read_text(encoding="utf-8"))
     return {int(record["id"]): list(record["nes_indices"]) for record in records}
@@ -307,7 +411,7 @@ def parse_metatile_map(path: pathlib.Path) -> dict[int, tuple[int, int, str]]:
 def iter_level_json(reference: pathlib.Path) -> Iterable[pathlib.Path]:
     level_dir = reference / "data" / "levels"
     for path in sorted(level_dir.glob("*.json")):
-        if path.stem.startswith(("bonus_", "misc-")) or re.fullmatch(
+        if path.stem.startswith(("bonus_", "bonus-", "misc-")) or re.fullmatch(
             r"[1-8]-[1-4]", path.stem
         ):
             yield path
@@ -340,6 +444,8 @@ def palette_for_family(family: str, theme: str) -> int:
 def render_metatile(
     metatile_id: int,
     theme: str,
+    chr_data: bytes,
+    extractor: Any,
     indexed_atlas: Image.Image,
     direct_map: dict[int, tuple[int, int, str]],
     palette_records: dict[int, list[int]],
@@ -361,6 +467,25 @@ def render_metatile(
         palette_id = palette_for_family(family, theme)
         return colorize_indexed(indexed, palette_id, palette_records, nes_palette)
 
+    if metatile_id in ROM_METATILES:
+        palette_id = palette_for_family("background", theme)
+        palette = palette_records[palette_id]
+        image = Image.new("RGBA", (16, 16), (0, 0, 0, 0))
+        positions = ((0, 0), (0, 8), (8, 0), (8, 8))
+        for tile_index, position in zip(
+            ROM_METATILES[metatile_id],
+            positions,
+            strict=True,
+        ):
+            pixels = extractor.decode_tile(
+                chr_data,
+                tile_index,
+                is_bg=True,
+            )
+            tile = extractor.render_tile(pixels, palette)
+            image.alpha_composite(tile, position)
+        return image
+
     # A transparent frame is safer than substituting unrelated artwork.  The
     # unresolved ID remains listed in extraction_report.json for follow-up.
     return Image.new("RGBA", (16, 16), (0, 0, 0, 0))
@@ -369,6 +494,8 @@ def render_metatile(
 def export_metatiles(
     output: pathlib.Path,
     levels: list[dict[str, Any]],
+    chr_data: bytes,
+    extractor: Any,
     indexed_atlas: Image.Image,
     direct_map: dict[int, tuple[int, int, str]],
     palette_records: dict[int, list[int]],
@@ -392,6 +519,8 @@ def export_metatiles(
             image = render_metatile(
                 metatile_id,
                 theme,
+                chr_data,
+                extractor,
                 indexed_atlas,
                 direct_map,
                 palette_records,
@@ -401,6 +530,7 @@ def export_metatiles(
                 metatile_id != 0
                 and metatile_id not in direct_map
                 and metatile_id not in SCENE_METATILES
+                and metatile_id not in ROM_METATILES
             ):
                 unresolved.add(key)
             save_png(image, output / relative)
@@ -434,6 +564,7 @@ def export_sprites(
     fire_palette = palette_records[23]
     dark_enemy_palette = list(extractor.SPRITE_PALETTES["overworld"][3])
     green_enemy_palette = list(extractor.SPRITE_PALETTES["overworld"][1])
+    red_enemy_palette = list(extractor.SPRITE_PALETTES["overworld"][2])
 
     def player(name: str, frame: int, palette: list[int]) -> Image.Image:
         return pad_sprite(
@@ -472,6 +603,15 @@ def export_sprites(
         right_jump = player(jump_name, 0, palette)
         images[f"Player{power_name}JumpRight"] = right_jump
         images[f"Player{power_name}JumpLeft"] = flipped(right_jump)
+        swim_name = (
+            "swim_small" if power_name == "Small" else "swim_large"
+        )
+        for index in range(3):
+            right_swim = player(swim_name, index, palette)
+            images[f"Player{power_name}Swim{index + 1}Right"] = right_swim
+            images[f"Player{power_name}Swim{index + 1}Left"] = flipped(
+                right_swim
+            )
         climb_name = (
             "climb_small" if power_name == "Small" else "climb_large"
         )
@@ -496,6 +636,117 @@ def export_sprites(
     images["KoopaWalk2Right"] = koopa_2
     images["KoopaWalk2Left"] = flipped(koopa_2)
     images["KoopaShell"] = actor("koopa_stun", 0, green_enemy_palette)
+    red_koopa_1 = actor("koopa", 0, red_enemy_palette)
+    red_koopa_2 = actor("koopa", 1, red_enemy_palette)
+    images["KoopaRedWalk1Right"] = red_koopa_1
+    images["KoopaRedWalk1Left"] = flipped(red_koopa_1)
+    images["KoopaRedWalk2Right"] = red_koopa_2
+    images["KoopaRedWalk2Left"] = flipped(red_koopa_2)
+    images["KoopaRedShell"] = actor(
+        "koopa_stun",
+        0,
+        red_enemy_palette,
+    )
+
+    green_para_1 = actor("koopa_para", 0, green_enemy_palette)
+    green_para_2 = actor("koopa_para", 1, green_enemy_palette)
+    red_para_1 = actor("koopa_para", 0, red_enemy_palette)
+    red_para_2 = actor("koopa_para", 1, red_enemy_palette)
+    for color, first, second in (
+        ("Green", green_para_1, green_para_2),
+        ("Red", red_para_1, red_para_2),
+    ):
+        images[f"Paratroopa{color}1Right"] = first
+        images[f"Paratroopa{color}1Left"] = flipped(first)
+        images[f"Paratroopa{color}2Right"] = second
+        images[f"Paratroopa{color}2Left"] = flipped(second)
+
+    def actor_auto(name: str, frame: int = 0) -> Image.Image:
+        definition = sprite_data.ACTOR_ANIMATIONS[name]
+        palette = definition.get("custom_palette")
+        if palette is None:
+            palette = extractor.SPRITE_PALETTES["overworld"][
+                int(definition["palette"])
+            ]
+        return actor(name, frame, list(palette))
+
+    for key, name, frame in (
+        ("BuzzyWalk1", "buzzy", 0),
+        ("BuzzyWalk2", "buzzy", 1),
+        ("BuzzyShell", "buzzy_stun", 0),
+        ("Blooper1", "blooper", 0),
+        ("Blooper2", "blooper", 1),
+        ("CheepGreen1Right", "cheep", 0),
+        ("CheepGreen2Right", "cheep", 1),
+        ("HammerBro1Right", "hammer_bro_a", 0),
+        ("HammerBro2Right", "hammer_bro_a", 1),
+        ("Lakitu", "lakitu", 0),
+        ("LakituDuck", "lakitu_duck", 0),
+        ("Spiny1Right", "spiny", 0),
+        ("Spiny2Right", "spiny", 1),
+        ("SpinyEgg1", "spiny_egg", 0),
+        ("SpinyEgg2", "spiny_egg", 1),
+        ("Piranha1", "piranha", 0),
+        ("Piranha2", "piranha", 1),
+        ("Podoboo", "podoboo", 0),
+        ("BulletBillRight", "bullet", 0),
+        ("Spring1", "spring_a", 0),
+        ("Spring2", "spring_b", 0),
+        ("Spring3", "spring_c", 0),
+        ("Toad", "toad", 0),
+        ("Princess", "princess", 0),
+    ):
+        images[key] = actor_auto(name, frame)
+
+    for first_key, second_key in (
+        ("CheepGreen1Right", "CheepGreen1Left"),
+        ("CheepGreen2Right", "CheepGreen2Left"),
+        ("HammerBro1Right", "HammerBro1Left"),
+        ("HammerBro2Right", "HammerBro2Left"),
+        ("Spiny1Right", "Spiny1Left"),
+        ("Spiny2Right", "Spiny2Left"),
+        ("BulletBillRight", "BulletBillLeft"),
+    ):
+        images[second_key] = flipped(images[first_key])
+
+    # Red cheep-cheeps use the red sprite palette with the same CHR layout.
+    for frame in range(2):
+        right = actor("cheep", frame, red_enemy_palette)
+        images[f"CheepRed{frame + 1}Right"] = right
+        images[f"CheepRed{frame + 1}Left"] = flipped(right)
+
+    def bowser_frame(mouth: str, step: str) -> Image.Image:
+        canvas = Image.new("RGBA", (32, 32), (0, 0, 0, 0))
+        mouth_image = render_colored_frame(
+            extractor,
+            sprite_data.ACTOR_ANIMATIONS,
+            mouth,
+            0,
+            chr_data,
+            green_enemy_palette,
+        )
+        step_image = render_colored_frame(
+            extractor,
+            sprite_data.ACTOR_ANIMATIONS,
+            step,
+            0,
+            chr_data,
+            green_enemy_palette,
+        )
+        canvas.alpha_composite(mouth_image, (0, 32 - mouth_image.height))
+        canvas.alpha_composite(step_image, (16, 32 - step_image.height))
+        return canvas
+
+    for state, mouth in (
+        ("Open", "bowser_mouth_opened"),
+        ("Closed", "bowser_mouth_closed"),
+    ):
+        first = bowser_frame(mouth, "bowser_step_right")
+        second = bowser_frame(mouth, "bowser_step_left")
+        images[f"Bowser{state}1Right"] = first
+        images[f"Bowser{state}1Left"] = flipped(first)
+        images[f"Bowser{state}2Right"] = second
+        images[f"Bowser{state}2Left"] = flipped(second)
 
     def atlas_sprite(
         x: int,
@@ -530,6 +781,13 @@ def export_sprites(
     images["Score800"] = atlas_sprite(384, 112, 12, 8, 24)
     images["Score2000"] = atlas_sprite(396, 88, 24, 8, 24)
     images["Score5000"] = atlas_sprite(396, 104, 24, 8, 24)
+    platform = colorize_indexed(
+        indexed_atlas.crop((344, 80, 376, 88)),
+        27,
+        palette_records,
+        nes_palette,
+    )
+    images["Platform"] = pad_sprite(platform, x=0)
 
     missing = sorted(set(SPRITE_KEYS) - images.keys())
     extra = sorted(images.keys() - set(SPRITE_KEYS))
@@ -568,11 +826,14 @@ def export_semantic_tiles(
     return result
 
 
-def export_background(output: pathlib.Path) -> str:
-    image = Image.new("RGBA", (256, 240), THEME_CLEAR["overworld"])
-    relative = pathlib.Path("generated") / "background.png"
-    save_png(image, output / relative)
-    return relative.as_posix()
+def export_backgrounds(output: pathlib.Path) -> dict[str, str]:
+    backgrounds: dict[str, str] = {}
+    for theme in THEMES:
+        image = Image.new("RGBA", (256, 240), THEME_CLEAR[theme])
+        relative = pathlib.Path("generated") / "backgrounds" / f"{theme}.png"
+        save_png(image, output / relative)
+        backgrounds[theme] = relative.as_posix()
+    return backgrounds
 
 
 def glyph_grid(character: str) -> tuple[int, int]:
@@ -593,18 +854,15 @@ def glyph_grid(character: str) -> tuple[int, int]:
 def export_hud(
     output: pathlib.Path,
     indexed_atlas: Image.Image,
-    palette_records: dict[int, list[int]],
     nes_palette: list[tuple[int, int, int]],
 ) -> dict[str, Any]:
     def glyph(character: str) -> Image.Image:
         column, row = glyph_grid(character)
         x = 160 + column * 8
         y = 144 + row * 8
-        return colorize_indexed(
+        return colorize_monochrome(
             indexed_atlas.crop((x, y, x + 8, y + 8)),
-            4,
-            palette_records,
-            nes_palette,
+            nes_palette[HUD_WHITE_NES_INDEX],
         )
 
     static = Image.new("RGBA", (256, 240), (0, 0, 0, 0))
@@ -639,18 +897,38 @@ def export_hud(
 
     course_clear = Image.new("RGBA", (256, 240), (0, 0, 0, 255))
     draw_text(course_clear, "COURSE CLEAR!", 76, 56)
-    draw_text(course_clear, "WORLD 1-1", 92, 80)
+    draw_text(course_clear, "STAGE COMPLETE", 76, 80)
     draw_text(course_clear, "TIME BONUS", 88, 112)
     draw_text(course_clear, "FINAL SCORE", 84, 152)
-    draw_text(course_clear, "R TO REPLAY", 84, 200)
+    draw_text(course_clear, "CONTINUING...", 76, 200)
     course_clear_relative = (
         pathlib.Path("generated") / "hud" / "course_clear.png"
     )
     save_png(course_clear, output / course_clear_relative)
+
+    world_clear = Image.new("RGBA", (256, 240), (0, 0, 0, 255))
+    draw_text(world_clear, "WORLD CLEAR!", 80, 64)
+    draw_text(world_clear, "THANK YOU MARIO!", 64, 104)
+    draw_text(world_clear, "YOUR QUEST CONTINUES", 40, 152)
+    world_clear_relative = (
+        pathlib.Path("generated") / "hud" / "world_clear.png"
+    )
+    save_png(world_clear, output / world_clear_relative)
+
+    game_complete = Image.new("RGBA", (256, 240), (0, 0, 0, 255))
+    draw_text(game_complete, "THANK YOU MARIO!", 64, 56)
+    draw_text(game_complete, "YOUR QUEST IS OVER", 56, 104)
+    draw_text(game_complete, "THE END", 100, 176)
+    game_complete_relative = (
+        pathlib.Path("generated") / "hud" / "game_complete.png"
+    )
+    save_png(game_complete, output / game_complete_relative)
     return {
         "static": static_relative.as_posix(),
         "digits": digits,
         "courseClear": course_clear_relative.as_posix(),
+        "worldClear": world_clear_relative.as_posix(),
+        "gameComplete": game_complete_relative.as_posix(),
     }
 
 
@@ -673,56 +951,168 @@ def export_level_sources(
     return result
 
 
-def export_runtime_campaign(
-    level: dict[str, Any],
-    path: pathlib.Path,
-) -> dict[str, Any]:
-    """Convert the reference 1-1 grid into the private runtime schema."""
+def expand_runtime_entities(level: dict[str, Any]) -> list[dict[str, Any]]:
+    """Expand reference stream/group entities into deterministic runtime actors."""
 
-    width = int(level["cols"])
-    empty_hud_row = [0] * width
-    metatile_rows = [
-        empty_hud_row.copy(),
-        empty_hud_row.copy(),
-        *[[int(value) for value in row] for row in level["grid"]],
-    ]
+    simple_types = {
+        "goomba": "goomba",
+        "koopa_green": "koopa_green",
+        "koopa_red": "koopa_red",
+        "koopa_para_jump_green": "paratroopa_jump_green",
+        "koopa_para_jump_red": "paratroopa_jump_red",
+        "koopa_para_fly_green": "paratroopa_fly_green",
+        "koopa_para_fly_red": "paratroopa_fly_red",
+        "buzzy_beetle": "buzzy_beetle",
+        "blooper": "blooper",
+        "cheep_red": "cheep_red",
+        "cheep_grey": "cheep_grey",
+        "cheep_fly": "cheep_fly",
+        "hammer_bro": "hammer_bro",
+        "lakitu": "lakitu",
+        "piranha_plant": "piranha_plant",
+        "spiny": "spiny",
+        "podoboo": "podoboo",
+        "bowser": "bowser",
+        "bowser_flame": "bowser_flame",
+        "bullet": "bullet",
+        "spring": "spring",
+        "toad": "toad",
+        "princess": "princess",
+        "plat_std_h": "platform_horizontal",
+        "plat_std_h_b": "platform_horizontal_phase",
+        "plat_std_v": "platform_vertical",
+        "plat_l_up": "platform_lift_up",
+        "plat_s_up": "platform_lift_up",
+        "plat_l_down": "platform_lift_down",
+        "plat_s_down": "platform_lift_down",
+        "plat_drop": "platform_drop",
+        "plat_bal": "platform_balance",
+        "firebar_clock_slow": "firebar_clockwise",
+        "firebar_clock_fast": "firebar_clockwise_fast",
+        "firebar_counter_slow": "firebar_counter",
+        "firebar_long": "firebar_long",
+        "bullet_cheep_swarm": "cheep_fly",
+    }
+    group_types = {
+        "goomba_duo_lo": ("goomba", 2),
+        "goomba_trio_lo": ("goomba", 3),
+        "goomba_duo_hi": ("goomba", 2),
+        "goomba_trio_hi": ("goomba", 3),
+        "koopa_duo_lo": ("koopa_green", 2),
+        "koopa_trio_lo": ("koopa_green", 3),
+        "koopa_duo_hi": ("koopa_green", 2),
+        "koopa_trio_hi": ("koopa_green", 3),
+    }
 
-    enemies: list[dict[str, Any]] = []
+    actors: list[dict[str, Any]] = []
     for entity in level.get("entities", []):
-        entity_type = str(entity.get("type", ""))
-        if entity_type == "goomba":
-            kind, count = "goomba", 1
-        elif entity_type == "goomba_duo_lo":
-            kind, count = "goomba", 2
-        elif entity_type == "koopa_green":
-            kind, count = "koopa", 1
+        entity_type = str(entity.get("type", "")).strip().lower()
+        if entity_type in group_types:
+            kind, count = group_types[entity_type]
+        elif entity_type in simple_types:
+            kind, count = simple_types[entity_type], 1
         else:
+            # Warp markers are exported separately by the reference level
+            # scenes and are not hostile/rendered actors.
             continue
+        if kind == "toad" and str(level.get("_id", "")) == "8-4":
+            kind = "princess"
 
         for offset in range(count):
-            enemies.append(
+            actors.append(
                 {
                     "type": kind,
-                    # SMB's enemy stream is positioned one 256 px screen
-                    # after the area-object coordinate origin. The reference
-                    # extractor exposes the raw enemy column, so restore that
-                    # initial 16-metatile page here.
+                    # SMB's enemy stream starts one 256 px page after the
+                    # area-object coordinate origin.
                     "x": int(entity["col"]) + 16 + offset,
-                    # The reference places a 16px actor at row*16 - 16.
-                    # Two HUD rows shift that top-left coordinate to row + 1.
+                    # Two HUD rows shift the reference top-left row by +2;
+                    # the reference actor origin itself is one row above.
                     "y": int(entity["row"]) + 1,
                 }
             )
+    for row, metatile_row in enumerate(level.get("grid", [])):
+        for column, metatile in enumerate(metatile_row):
+            if int(metatile) == 103:
+                actors.append(
+                    {
+                        "type": "spring",
+                        "x": column,
+                        # Runtime rows include the two NES HUD rows.
+                        "y": row + 2,
+                    }
+                )
+            elif int(metatile) == 100:
+                actors.append(
+                    {
+                        "type": "bullet",
+                        "x": column,
+                        "y": row + 2,
+                    }
+                )
+    return actors
 
-    goal_x = next(
-        (
-            column
-            for row in level["grid"]
-            for column, metatile in enumerate(row)
-            if int(metatile) == 36
-        ),
-        width - 25,
+
+def runtime_goal(level: dict[str, Any]) -> tuple[int, str]:
+    width = int(level["cols"])
+    grid = level["grid"]
+    for target, goal_kind in ((197, "castle_axe"), (36, "flagpole")):
+        for row in grid:
+            for column, metatile in enumerate(row):
+                if int(metatile) == target:
+                    return column, goal_kind
+
+    # Underground and underwater main areas hand off to a short exterior
+    # segment in the original. Until that visual segment is represented as a
+    # separate campaign area, finish near the end of the imported layout.
+    return max(1, width - 16), "area_exit"
+
+
+def export_runtime_campaign(
+    levels: list[dict[str, Any]],
+    path: pathlib.Path,
+) -> dict[str, Any]:
+    """Convert all 32 reference main courses into the private runtime schema."""
+
+    runtime_levels: list[dict[str, Any]] = []
+    main_levels = [
+        level
+        for level in levels
+        if re.fullmatch(r"[1-8]-[1-4]", str(level["_id"]))
+    ]
+    main_levels.sort(
+        key=lambda level: tuple(
+            int(part) for part in str(level["_id"]).split("-")
+        )
     )
+    for level in main_levels:
+        width = int(level["cols"])
+        empty_hud_row = [0] * width
+        metatile_rows = [
+            empty_hud_row.copy(),
+            empty_hud_row.copy(),
+            *[[int(value) for value in row] for row in level["grid"]],
+        ]
+        goal_x, goal_kind = runtime_goal(level)
+        runtime_levels.append(
+            {
+                "id": str(level["_id"]),
+                "name": f"WORLD {level['_id']}",
+                "theme": str(level["area_type_name"]).lower(),
+                "spawnX": 2,
+                "spawnY": 12,
+                "goalX": goal_x,
+                "goalKind": goal_kind,
+                "timeLimitSeconds": 400,
+                "metatileRows": metatile_rows,
+                "enemies": expand_runtime_entities(level),
+            }
+        )
+
+    if len(runtime_levels) != 32:
+        raise RuntimeError(
+            f"Expected 32 main courses, exported {len(runtime_levels)}."
+        )
+
     campaign = {
         "schemaVersion": 1,
         "assetSource": "private-local-rom-extraction",
@@ -730,19 +1120,7 @@ def export_runtime_campaign(
             "Generated locally from the user's ROM. "
             "Do not commit, publish, package, or redistribute."
         ),
-        "levels": [
-            {
-                "id": "1-1",
-                "name": "WORLD 1-1",
-                "theme": str(level["area_type_name"]).lower(),
-                "spawnX": 2,
-                "spawnY": 12,
-                "goalX": goal_x,
-                "timeLimitSeconds": 400,
-                "metatileRows": metatile_rows,
-                "enemies": enemies,
-            }
-        ],
+        "levels": runtime_levels,
     }
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_text(
@@ -848,11 +1226,10 @@ def main() -> int:
     if not levels:
         raise RuntimeError("Reference checkout contains no level JSON sources.")
 
-    background = export_background(output)
+    backgrounds = export_backgrounds(output)
     hud = export_hud(
         output,
         indexed_atlas,
-        palette_records,
         extractor.NES_PALETTE,
     )
     tiles = export_semantic_tiles(
@@ -873,6 +1250,8 @@ def main() -> int:
     metatiles, unresolved = export_metatiles(
         output,
         levels,
+        chr_data,
+        extractor,
         indexed_atlas,
         direct_map,
         palette_records,
@@ -893,7 +1272,7 @@ def main() -> int:
         )
     level_files = export_level_sources(output, levels)
 
-    runtime_campaign = export_runtime_campaign(first_level, campaign_path)
+    runtime_campaign = export_runtime_campaign(levels, campaign_path)
     level_preview = build_level_preview(output, first_level, metatiles)
     full_level_preview = build_level_preview(
         output,
@@ -908,7 +1287,8 @@ def main() -> int:
         "$schema": "../smb_asset_source.schema.json",
         "schemaVersion": 1,
         "packId": f"smb-private-{rom_info['sha256'][:12].lower()}",
-        "background": background,
+        "background": backgrounds["overworld"],
+        "backgrounds": backgrounds,
         "tiles": tiles,
         "sprites": sprites,
         "hud": hud,

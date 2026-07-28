@@ -156,6 +156,15 @@ try {
                 ConvertFrom-Json -Depth 100
             Assert-Condition ($assetManifest.installed -eq $true) (
                 "private SMB manifest must set installed=true")
+            $backgroundSequenceNames = @(
+                $assetManifest.backgroundSequences.PSObject.Properties.Name)
+            Assert-Condition (
+                $backgroundSequenceNames.Count -eq 4 -and
+                $backgroundSequenceNames -ccontains "Overworld" -and
+                $backgroundSequenceNames -ccontains "Underground" -and
+                $backgroundSequenceNames -ccontains "Water" -and
+                $backgroundSequenceNames -ccontains "Castle") (
+                "private SMB manifest must use canonical runtime background theme names")
             Assert-Condition (
                 $assetManifest.renderContract.viewportTiles[0] -eq 16 -and
                 $assetManifest.renderContract.viewportTiles[1] -eq 15 -and
@@ -163,9 +172,10 @@ try {
                 $assetManifest.renderContract.particleTileRows -eq 13 -and
                 $assetManifest.renderContract.tilesPerRow -eq 17 -and
                 $assetManifest.renderContract.scrollBufferColumns -eq 1 -and
-                $assetManifest.renderContract.actorSlots -eq 12 -and
-                $assetManifest.renderContract.actorGroups -eq 3 -and
+                $assetManifest.renderContract.actorSlots -eq 32 -and
+                $assetManifest.renderContract.actorGroups -eq 8 -and
                 $assetManifest.renderContract.hudGroups -eq 1 -and
+                $assetManifest.renderContract.worldHudGroups -eq 1 -and
                 $assetManifest.renderContract.settlementGroups -eq 1 -and
                 $assetManifest.renderContract.canvasPixels[0] -eq 256 -and
                 $assetManifest.renderContract.canvasPixels[1] -eq 256 -and
@@ -174,8 +184,8 @@ try {
                 $assetManifest.renderContract.pixelScale -eq 4 -and
                 $assetManifest.renderContract.backgroundFramePixels[0] -eq 1024 -and
                 $assetManifest.renderContract.backgroundFramePixels[1] -eq 1024 -and
-                $assetManifest.renderContract.tileFramePixels[0] -eq 64 -and
-                $assetManifest.renderContract.tileFramePixels[1] -eq 64 -and
+                $assetManifest.renderContract.tileFramePixels[0] -eq 32 -and
+                $assetManifest.renderContract.tileFramePixels[1] -eq 32 -and
                 $assetManifest.renderContract.actorFramePixels[0] -eq 128 -and
                 $assetManifest.renderContract.actorFramePixels[1] -eq 128 -and
                 $assetManifest.renderContract.hudDigitFramePixels[0] -eq 32 -and
@@ -188,32 +198,43 @@ try {
             Assert-Condition (
                 @($assetManifest.tileFrameSequences.PSObject.Properties).Count -ge 132) (
                 "private SMB manifest is missing exact metatile sequences")
-            $tileEdgeClip = $assetManifest.tileEdgeClip
-            $baseTileSequenceCount = [int]$tileEdgeClip.baseSequenceCount
-            $edgeSequenceMapLength =
-                $baseTileSequenceCount * 16
-            Assert-Condition (
-                $baseTileSequenceCount -gt 0 -and
-                $tileEdgeClip.maxSubTileOffset -eq 15 -and
-                $tileEdgeClip.transparentSequence -ge 0 -and
-                $tileEdgeClip.transparentSequence -lt $baseTileSequenceCount -and
-                $tileEdgeClip.atlasSequenceCount -gt $baseTileSequenceCount -and
-                $tileEdgeClip.atlasSequenceCount -le 1024 -and
-                $tileEdgeClip.leftSequences.Count -eq $edgeSequenceMapLength -and
-                $tileEdgeClip.rightSequences.Count -eq $edgeSequenceMapLength) (
-                "private SMB tile atlas must define deduplicated left/right edge clips within Source 2's 1024-sequence limit")
-            foreach ($sequence in @(
-                    $tileEdgeClip.leftSequences) + @(
-                    $tileEdgeClip.rightSequences)) {
+            $tileEdgeClipProperties = @(
+                $assetManifest.tileEdgeClips.PSObject.Properties)
+            Assert-Condition ($tileEdgeClipProperties.Count -gt 0) (
+                "private SMB manifest must contain at least one tile set")
+            foreach ($tileSetProperty in $tileEdgeClipProperties) {
+                $tileEdgeClip = $tileSetProperty.Value
+                $baseTileSequenceCount =
+                    [int]$tileEdgeClip.baseSequenceCount
+                $edgeSequenceMapLength =
+                    $baseTileSequenceCount * 16
                 Assert-Condition (
-                    $sequence -ge 0 -and
-                    $sequence -lt $tileEdgeClip.atlasSequenceCount) (
-                    "private SMB edge sequence map references an invalid atlas sequence")
+                    $baseTileSequenceCount -gt 0 -and
+                    $tileEdgeClip.baseSequences.Count -eq
+                        $baseTileSequenceCount -and
+                    $tileEdgeClip.maxSubTileOffset -eq 15 -and
+                    $tileEdgeClip.transparentSequence -ge 0 -and
+                    $tileEdgeClip.transparentSequence -lt
+                        $tileEdgeClip.atlasSequenceCount -and
+                    $tileEdgeClip.atlasSequenceCount -gt 0 -and
+                    $tileEdgeClip.atlasSequenceCount -le 920 -and
+                    $tileEdgeClip.leftSequences.Count -eq $edgeSequenceMapLength -and
+                    $tileEdgeClip.rightSequences.Count -eq $edgeSequenceMapLength) (
+                    "private SMB tile set '$($tileSetProperty.Name)' exceeds the edge-clip contract")
+                foreach ($sequence in @(
+                        $tileEdgeClip.baseSequences) + @(
+                        $tileEdgeClip.leftSequences) + @(
+                        $tileEdgeClip.rightSequences)) {
+                    Assert-Condition (
+                        $sequence -ge 0 -and
+                        $sequence -lt $tileEdgeClip.atlasSequenceCount) (
+                        "private SMB edge sequence map references an invalid atlas sequence")
+                }
             }
             $eventSoundProperties = @(
                 $assetManifest.eventSounds.PSObject.Properties)
-            Assert-Condition ($eventSoundProperties.Count -eq 19) (
-                "private SMB manifest must map exactly 19 event sounds")
+            Assert-Condition ($eventSoundProperties.Count -eq 20) (
+                "private SMB manifest must map exactly 20 event sounds")
             foreach ($eventSound in $eventSoundProperties) {
                 Assert-Condition (
                     ([string]$eventSound.Value).StartsWith(
@@ -225,12 +246,108 @@ try {
                     "private SMB event sound has an unsafe runtime path: " +
                     "$($eventSound.Name)")
             }
+            $musicProperties = @(
+                $assetManifest.musicTracks.PSObject.Properties)
+            Assert-Condition ($musicProperties.Count -eq 16) (
+                "private SMB manifest must contain exactly 16 music tracks")
+            foreach ($music in $musicProperties) {
+                Assert-Condition (
+                    ([string]$music.Value.path).StartsWith(
+                        "sounds/dagou/smb_private/",
+                        [System.StringComparison]::OrdinalIgnoreCase) -and
+                    ([string]$music.Value.path).EndsWith(
+                        ".vsnd",
+                        [System.StringComparison]::OrdinalIgnoreCase) -and
+                    ([string]$music.Value.event) -eq (
+                        "SwiftParticleMenu.SMB.Music." + $music.Name) -and
+                    [double]$music.Value.durationSeconds -gt 0) (
+                    "private SMB music track is invalid: $($music.Name)")
+            }
+            $musicSoundEventPath = Join-Path $projectRoot (
+                "resources_src\soundevents\" +
+                "soundevents_swift_particle_menu_smb.vsndevts")
+            Assert-Condition (
+                Test-Path -LiteralPath $musicSoundEventPath -PathType Leaf) (
+                "private SMB sound-event resource was not generated")
+            Assert-Condition (
+                (Split-Path -Leaf $musicSoundEventPath) -eq
+                    "soundevents_swift_particle_menu_smb.vsndevts") (
+                "private SMB music must use its collision-safe resource name")
+            $musicSoundEventText = Get-Content -Raw -LiteralPath (
+                $musicSoundEventPath)
+            $declaredMusicEvents = @(
+                [regex]::Matches(
+                    $musicSoundEventText,
+                    "(?m)^\s*SwiftParticleMenu\.SMB\.Music\." +
+                    "[A-Za-z][A-Za-z0-9]*\s*="))
+            Assert-Condition ($declaredMusicEvents.Count -eq 16) (
+                "private SMB music sound-event resource must define 16 events")
+            $declaredMusicTypes = @(
+                [regex]::Matches(
+                    $musicSoundEventText,
+                    '(?m)^\s*type\s*=\s*"csgo_mega"\s*$'))
+            $declaredMusicTracks = @(
+                [regex]::Matches(
+                    $musicSoundEventText,
+                    '(?m)^\s*vsnd_files_track_01\s*=\s*' +
+                    '"sounds/dagou/smb_private/[^"]+\.vsnd"\s*$'))
+            Assert-Condition (
+                $declaredMusicTypes.Count -eq 1 -and
+                $declaredMusicTracks.Count -eq 16 -and
+                $musicSoundEventText.Contains(
+                    "SwiftParticleMenu.SMB.Base",
+                    [System.StringComparison]::Ordinal) -and
+                @(
+                    [regex]::Matches(
+                        $musicSoundEventText,
+                        '(?m)^\s*base\s*=\s*' +
+                        '"SwiftParticleMenu\.SMB\.Base"\s*$')
+                ).Count -eq 16 -and
+                !$musicSoundEventText.Contains(
+                    "core_start_simple_oneshot",
+                    [System.StringComparison]::Ordinal) -and
+                !$musicSoundEventText.Contains(
+                    "vsnd_files =",
+                    [System.StringComparison]::Ordinal)) (
+                "private SMB music must use CS2's csgo_mega/" +
+                "vsnd_files_track_01 contract")
+            Assert-Condition (
+                $musicSoundEventText.Contains(
+                    'mixgroup = "UI"',
+                    [System.StringComparison]::Ordinal) -and
+                $musicSoundEventText.Contains(
+                    "use_distance_unfiltered_stereo_mapping_curve = true",
+                    [System.StringComparison]::Ordinal)) (
+                "private SMB music must retain the recipient-local UI stereo stack")
+            foreach ($music in $musicProperties) {
+                Assert-Condition (
+                    $musicSoundEventText.Contains(
+                        ([string]$music.Value.event),
+                        [System.StringComparison]::Ordinal) -and
+                    $musicSoundEventText.Contains(
+                        ([string]$music.Value.path),
+                        [System.StringComparison]::Ordinal)) (
+                    "private SMB sound-event mapping is missing: $($music.Name)")
+            }
 
             $localCampaign = Join-Path $projectRoot "smb_campaign.local.json"
             Assert-Condition (Test-Path -LiteralPath $localCampaign -PathType Leaf) (
                 "private WORLD 1-1 campaign was not generated")
             $campaign = Get-Content -Raw -LiteralPath $localCampaign |
                 ConvertFrom-Json -Depth 100
+            Assert-Condition ($campaign.levels.Count -eq 32) (
+                "private campaign must contain all 32 main courses")
+            for ($world = 1; $world -le 8; $world++) {
+                for ($stage = 1; $stage -le 4; $stage++) {
+                    $index = (($world - 1) * 4) + $stage - 1
+                    Assert-Condition (
+                        $campaign.levels[$index].id -eq "$world-$stage") (
+                        "private campaign order changed at WORLD $world-$stage")
+                }
+            }
+            Assert-Condition (
+                @($assetManifest.levelTileSets.PSObject.Properties).Count -eq 32) (
+                "private manifest must map all 32 main courses to tile sets")
             $world11 = $campaign.levels[0]
             Assert-Condition ($world11.id -eq "1-1") (
                 "private campaign must begin with WORLD 1-1")
@@ -246,6 +363,15 @@ try {
                 "private WORLD 1-1 must contain 17 expanded enemy instances")
             Assert-Condition ($world11.enemies[0].x -eq 22) (
                 "private WORLD 1-1 first Goomba must include the initial NES screen offset")
+            $world23 = $campaign.levels[6]
+            Assert-Condition (
+                $world23.metatileRows[10][15] -eq 99) (
+                "private WORLD 2-3 bridge metatile was not restored")
+            $world84 = $campaign.levels[31]
+            Assert-Condition (
+                @($world84.enemies | Where-Object type -eq "princess").Count -eq 1 -and
+                @($world84.enemies | Where-Object type -eq "toad").Count -eq 0) (
+                "private WORLD 8-4 must end with Princess Peach")
             $fullLevelPreview = Join-Path $projectRoot (
                 "smb_asset_source\generated\previews\1-1-full.png")
             Assert-Condition (
@@ -274,7 +400,7 @@ try {
                 "resources_src\particles\swift_particle_menu")
             $tileGroupRoots = @(
                 Get-ChildItem -LiteralPath $particleDirectory -File `
-                    -Filter "smb_tile_r*_g*_root.vpcf")
+                    -Filter "smb_*_tile_r*_g*_root.vpcf")
             $actorGroupRoots = @(
                 Get-ChildItem -LiteralPath $particleDirectory -File `
                     -Filter "smb_actor_group_*_root.vpcf")
@@ -287,6 +413,12 @@ try {
             $hudLeaves = @(
                 Get-ChildItem -LiteralPath $particleDirectory -File `
                     -Filter "smb_hud_digit_*.vpcf")
+            $worldHudRoots = @(
+                Get-ChildItem -LiteralPath $particleDirectory -File `
+                    -Filter "smb_world_hud_dynamic_root.vpcf")
+            $worldHudLeaves = @(
+                Get-ChildItem -LiteralPath $particleDirectory -File `
+                    -Filter "smb_world_hud_digit_*.vpcf")
             $settlementRoots = @(
                 Get-ChildItem -LiteralPath $particleDirectory -File `
                     -Filter "smb_settlement_root.vpcf")
@@ -295,17 +427,20 @@ try {
                     -Filter "smb_settlement_digit_*.vpcf")
             $tileLeaves = @(
                 Get-ChildItem -LiteralPath $particleDirectory -File `
-                    -Filter "smb_tile_r*_c*.vpcf")
+                    -Filter "smb_*_tile_r*_c*.vpcf")
+            $tileSetCount = $tileEdgeClipProperties.Count
             Assert-Condition (
-                $tileGroupRoots.Count -eq 26 -and
-                $tileLeaves.Count -eq 221 -and
-                $actorGroupRoots.Count -eq 3 -and
-                $actorLeaves.Count -eq 12 -and
+                $tileGroupRoots.Count -eq (26 * $tileSetCount) -and
+                $tileLeaves.Count -eq (221 * $tileSetCount) -and
+                $actorGroupRoots.Count -eq 8 -and
+                $actorLeaves.Count -eq 32 -and
                 $hudRoots.Count -eq 1 -and
                 $hudLeaves.Count -eq 11 -and
+                $worldHudRoots.Count -eq 1 -and
+                $worldHudLeaves.Count -eq 2 -and
                 $settlementRoots.Count -eq 1 -and
                 $settlementLeaves.Count -eq 11) (
-                "private SMB particles must contain 26 tile roots/221 leaves, 3 actor roots/12 leaves, 1 HUD root/11 leaves, and 1 settlement root/11 leaves")
+                "private SMB particle topology does not match its tile-set/actor/HUD contract")
             $depthSortContracts = @(
                 @{
                     Name = "background"
@@ -326,7 +461,7 @@ try {
                 },
                 @{
                     Name = "HUD"
-                    Files = $hudRoots
+                    Files = @($hudRoots) + @($worldHudRoots)
                     Expected = "0.000000"
                 },
                 @{
@@ -347,21 +482,34 @@ try {
                         "cross-entity depth sort bias: $($particleFile.Name)")
                 }
             }
-            $smbTextureDefinition = Get-Content -Raw -LiteralPath (
-                Join-Path $projectRoot (
-                    "resources_src\materials\swift_particle_menu\smb_private_tiles.vtex"))
+            $smbTextureDefinitions = @(
+                Get-ChildItem -LiteralPath (
+                    Join-Path $projectRoot (
+                        "resources_src\materials\swift_particle_menu")) `
+                    -File -Filter "smb_private_tiles_*.vtex")
             Assert-Condition (
-                $smbTextureDefinition -match
-                    'm_outputFormat" "string" "RGBA8888"') (
-                "private SMB textures must use uncompressed RGBA8888 pixel data")
+                $smbTextureDefinitions.Count -eq $tileSetCount) (
+                "private SMB tile-set VTEX count does not match the manifest")
+            foreach ($textureDefinition in $smbTextureDefinitions) {
+                $smbTextureDefinition = Get-Content -Raw -LiteralPath (
+                    $textureDefinition.FullName)
+                Assert-Condition (
+                    $smbTextureDefinition -match
+                        'm_outputFormat" "string" "RGBA8888"') (
+                    "private SMB textures must use uncompressed RGBA8888 pixel data")
+            }
             $tileAtlasFrames = @(
                 Get-ChildItem -LiteralPath (
                     Join-Path $projectRoot (
                         "resources_src\materials\swift_particle_menu")) `
                     -File -Filter "smb_private_tiles_*.png")
+            $expectedTileAtlasFrames = 0
+            foreach ($tileSetProperty in $tileEdgeClipProperties) {
+                $expectedTileAtlasFrames +=
+                    [int]$tileSetProperty.Value.atlasSequenceCount
+            }
             Assert-Condition (
-                $tileAtlasFrames.Count -eq
-                    [int]$tileEdgeClip.atlasSequenceCount) (
+                $tileAtlasFrames.Count -eq $expectedTileAtlasFrames) (
                 "private SMB tile atlas frame count does not match its edge-clipping contract")
             $firstTileAtlasBitmap = [System.Drawing.Bitmap]::new(
                 $tileAtlasFrames[0].FullName)
@@ -387,8 +535,8 @@ try {
                     "smb_private_settlement_digits_000.png")))
             try {
                 Assert-Condition (
-                    $firstTileAtlasBitmap.Width -eq 64 -and
-                    $firstTileAtlasBitmap.Height -eq 64 -and
+                    $firstTileAtlasBitmap.Width -eq 32 -and
+                    $firstTileAtlasBitmap.Height -eq 32 -and
                     $backgroundBitmap.Width -eq 1024 -and
                     $backgroundBitmap.Height -eq 1024 -and
                     $actorBitmap.Width -eq 128 -and
@@ -399,7 +547,7 @@ try {
                     $settlementBitmap.Height -eq 1024 -and
                     $settlementDigitBitmap.Width -eq 32 -and
                     $settlementDigitBitmap.Height -eq 32) (
-                    "private SMB pixel carriers must be pre-scaled 4x for 1:1 screen sampling")
+                    "private SMB pixel carriers must match the 2x tile / 4x screen sampling contract")
             }
             finally {
                 $firstTileAtlasBitmap.Dispose()
@@ -410,6 +558,11 @@ try {
                 $settlementDigitBitmap.Dispose()
             }
 
+            $world11TileSet = [string](
+                $assetManifest.levelTileSets.PSObject.Properties["1-1"].Value)
+            $tileEdgeClip = (
+                $assetManifest.tileEdgeClips.PSObject.Properties[
+                    $world11TileSet].Value)
             $groundSequence = [int]$assetManifest.tileSequences.Ground
             $leftClipSequence = [int]$tileEdgeClip.leftSequences[
                 $groundSequence * 16 + 15]
@@ -417,20 +570,22 @@ try {
                 $groundSequence * 16 + 1]
             $leftClipPath = Join-Path $projectRoot (
                 "resources_src\materials\swift_particle_menu\" +
-                "smb_private_tiles_$($leftClipSequence.ToString('D3')).png")
+                "smb_private_tiles_$world11TileSet" +
+                "_$($leftClipSequence.ToString('D3')).png")
             $rightClipPath = Join-Path $projectRoot (
                 "resources_src\materials\swift_particle_menu\" +
-                "smb_private_tiles_$($rightClipSequence.ToString('D3')).png")
+                "smb_private_tiles_$world11TileSet" +
+                "_$($rightClipSequence.ToString('D3')).png")
             $leftClipBitmap = [System.Drawing.Bitmap]::new($leftClipPath)
             $rightClipBitmap = [System.Drawing.Bitmap]::new($rightClipPath)
             try {
                 Assert-Condition (
-                    $leftClipBitmap.GetPixel(59, 32).A -eq 0 -and
-                    $leftClipBitmap.GetPixel(60, 32).A -gt 0) (
+                    $leftClipBitmap.GetPixel(29, 16).A -eq 0 -and
+                    $leftClipBitmap.GetPixel(30, 16).A -gt 0) (
                     "left edge frame must discard the first 15 tile pixels")
                 Assert-Condition (
-                    $rightClipBitmap.GetPixel(3, 32).A -gt 0 -and
-                    $rightClipBitmap.GetPixel(4, 32).A -eq 0) (
+                    $rightClipBitmap.GetPixel(1, 16).A -gt 0 -and
+                    $rightClipBitmap.GetPixel(2, 16).A -eq 0) (
                     "right edge frame must retain only its first tile pixel")
             }
             finally {
@@ -481,16 +636,18 @@ try {
             }
             $missingFrameKeys = [System.Collections.Generic.HashSet[string]]::new(
                 [System.StringComparer]::OrdinalIgnoreCase)
-            foreach ($row in $world11.metatileRows) {
-                foreach ($metatile in $row) {
-                    $frameKey = "$($world11.theme):$metatile"
-                    if (!$availableFrameKeys.Contains($frameKey)) {
-                        [void]$missingFrameKeys.Add($frameKey)
+            foreach ($level in $campaign.levels) {
+                foreach ($row in $level.metatileRows) {
+                    foreach ($metatile in $row) {
+                        $frameKey = "$($level.theme):$metatile"
+                        if (!$availableFrameKeys.Contains($frameKey)) {
+                            [void]$missingFrameKeys.Add($frameKey)
+                        }
                     }
                 }
             }
             Assert-Condition ($missingFrameKeys.Count -eq 0) (
-                "private WORLD 1-1 references missing exact frames: " +
+                "private SMB campaign references missing exact frames: " +
                 (($missingFrameKeys | Sort-Object) -join ", "))
         }
     }
@@ -528,7 +685,7 @@ try {
     Write-Host "`nVerification passed ($($passed.Count) steps):" -ForegroundColor Green
     $passed | ForEach-Object { Write-Host "  [OK] $_" -ForegroundColor Green }
     if (Test-Path -LiteralPath $localSmbManifest -PathType Leaf) {
-        Write-Host "`nNext: restart the local server, run smb_core_test, then open WORLD 1-1 with !smb." -ForegroundColor Yellow
+        Write-Host "`nNext: restart the local server, run smb_core_test, then test the 32-course campaign with !smb (F closes)." -ForegroundColor Yellow
     }
     else {
         Write-Host "`nNext: run smb_core_test in-game. !smb remains asset-gated until a local installed manifest is generated." -ForegroundColor Yellow

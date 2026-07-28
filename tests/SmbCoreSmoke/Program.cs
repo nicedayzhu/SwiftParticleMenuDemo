@@ -53,8 +53,11 @@ var leftEdgeSequences =
     new int[edgeBaseSequenceCount * SmbGame.TilePixels];
 var rightEdgeSequences =
     new int[edgeBaseSequenceCount * SmbGame.TilePixels];
+var compactBaseSequences =
+    Enumerable.Range(0, edgeBaseSequenceCount).ToArray();
+compactBaseSequences[edgeBaseSequence] = 777;
 leftEdgeSequences[edgeBaseSequence * SmbGame.TilePixels] =
-    edgeBaseSequence;
+    compactBaseSequences[edgeBaseSequence];
 leftEdgeSequences[
     edgeBaseSequence * SmbGame.TilePixels + 15] = 901;
 rightEdgeSequences[
@@ -71,8 +74,9 @@ Assert(
         0,
         0,
         transparentTileSequence,
+        compactBaseSequences,
         leftEdgeSequences,
-        rightEdgeSequences) == edgeBaseSequence,
+        rightEdgeSequences) == compactBaseSequences[edgeBaseSequence],
     "left edge must remain unclipped at a tile boundary");
 Assert(
     SmbTileEdgeClip.ResolveSequence(
@@ -81,6 +85,7 @@ Assert(
         0,
         15,
         transparentTileSequence,
+        compactBaseSequences,
         leftEdgeSequences,
         rightEdgeSequences) == 901,
     "left edge must select the 15-pixel pre-clipped frame");
@@ -91,6 +96,7 @@ Assert(
         16,
         0,
         transparentTileSequence,
+        compactBaseSequences,
         leftEdgeSequences,
         rightEdgeSequences) == transparentTileSequence,
     "right buffer must be transparent at a tile boundary");
@@ -101,6 +107,7 @@ Assert(
         16,
         1,
         transparentTileSequence,
+        compactBaseSequences,
         leftEdgeSequences,
         rightEdgeSequences) == 902,
     "right edge must select the one-pixel visible frame");
@@ -111,6 +118,7 @@ Assert(
         16,
         15,
         transparentTileSequence,
+        compactBaseSequences,
         leftEdgeSequences,
         rightEdgeSequences) == 903,
     "right edge must select the 15-pixel visible frame");
@@ -121,9 +129,10 @@ Assert(
         8,
         9,
         transparentTileSequence,
+        compactBaseSequences,
         leftEdgeSequences,
-        rightEdgeSequences) == edgeBaseSequence,
-    "interior tile sequences must not be remapped");
+        rightEdgeSequences) == compactBaseSequences[edgeBaseSequence],
+    "interior tile sequences must use the compact atlas mapping");
 
 const string json = """
 {
@@ -285,6 +294,38 @@ if (File.Exists(localCampaignPath))
 {
     var localCampaign = SmbCampaign.LoadJson(
         File.ReadAllText(localCampaignPath));
+    Assert(
+        localCampaign.Levels.Count == 32,
+        "private campaign must contain all 32 main courses");
+    for (var world = 1; world <= 8; world++)
+    {
+        for (var stage = 1; stage <= 4; stage++)
+        {
+            var index = (world - 1) * 4 + stage - 1;
+            Assert(
+                localCampaign.Levels[index].Id == $"{world}-{stage}",
+                $"private campaign order changed at WORLD {world}-{stage}");
+        }
+    }
+    Assert(
+        localCampaign.Levels.Count(level =>
+            level.Theme == SmbLevelTheme.Overworld) == 20 &&
+        localCampaign.Levels.Count(level =>
+            level.Theme == SmbLevelTheme.Underground) == 2 &&
+        localCampaign.Levels.Count(level =>
+            level.Theme == SmbLevelTheme.Water) == 2 &&
+        localCampaign.Levels.Count(level =>
+            level.Theme == SmbLevelTheme.Castle) == 8,
+        "private campaign theme coverage changed");
+    Assert(
+        localCampaign.Levels.Count(level =>
+            level.GoalKind == SmbGoalKind.Flagpole) == 20 &&
+        localCampaign.Levels.Count(level =>
+            level.GoalKind == SmbGoalKind.AreaExit) == 4 &&
+        localCampaign.Levels.Count(level =>
+            level.GoalKind == SmbGoalKind.CastleAxe) == 8,
+        "private campaign goal coverage changed");
+
     var world11 = localCampaign.Levels[0];
     Assert(world11.Id == "1-1", "private campaign must begin at WORLD 1-1");
     Assert(world11.Width == 223, "WORLD 1-1 metatile width changed");
@@ -312,6 +353,29 @@ if (File.Exists(localCampaignPath))
     Assert(
         world11.Tiles[101, 9].Contents == SmbBlockContents.Star,
         "WORLD 1-1 star brick contract changed");
+    var world21 = localCampaign.Levels[4];
+    Assert(
+        world21.EnemySpawns.Any(enemy =>
+            enemy.Kind == SmbEnemyKind.Spring &&
+            enemy.X / SmbGame.TileSubpixels == 188),
+        "WORLD 2-1 springboard was not reconstructed from ROM metatiles");
+    var world22 = localCampaign.Levels[5];
+    Assert(
+        world22.Tiles[189, 7].Kind == SmbTileKind.Pipe &&
+        world22.Tiles[189, 8].Kind == SmbTileKind.Pipe,
+        "WORLD 2-2 underwater side pipe lost collision");
+    var world23 = localCampaign.Levels[6];
+    Assert(
+        world23.Tiles[15, 10].Kind == SmbTileKind.HardBlock &&
+        world23.Tiles[15, 10].FrameKey == "overworld:99",
+        "WORLD 2-3 bridge metatile must be visible and solid");
+    var world84 = localCampaign.Levels[^1];
+    Assert(
+        world84.EnemySpawns.Any(enemy =>
+            enemy.Kind == SmbEnemyKind.Princess) &&
+        world84.EnemySpawns.All(enemy =>
+            enemy.Kind != SmbEnemyKind.Toad),
+        "WORLD 8-4 must end with Princess Peach");
 
     var idleWorld11 = new SmbGame(localCampaign);
     for (var frame = 0; frame < 300; frame++)
@@ -328,6 +392,45 @@ if (File.Exists(localCampaignPath))
             SmbGame.ActorCarrierPixels -
             13 * SmbGame.TilePixels) < 0.01f,
         "player sprite carrier bottom must align with the WORLD 1-1 ground");
+
+    var localManifestPath = Path.GetFullPath(
+        Path.Combine(
+            AppContext.BaseDirectory,
+            "..", "..", "..", "..", "..",
+            "smb_asset_manifest.local.json"));
+    Assert(
+        File.Exists(localManifestPath),
+        "generated SMB runtime manifest was not found");
+    using var localManifest = System.Text.Json.JsonDocument.Parse(
+        File.ReadAllText(localManifestPath));
+    var manifestRoot = localManifest.RootElement;
+    Assert(
+        manifestRoot.GetProperty("levelTileSets").EnumerateObject().Count() == 32,
+        "runtime manifest must map all 32 main courses to tile sets");
+    Assert(
+        manifestRoot.GetProperty("spriteSequences").EnumerateObject().Count() == 144,
+        "runtime manifest actor atlas coverage changed");
+    Assert(
+        manifestRoot.GetProperty("musicTracks").EnumerateObject().Count() == 16,
+        "runtime manifest must contain all 16 music tracks");
+    Assert(
+        manifestRoot.GetProperty("resources")
+            .GetProperty("worldHud")
+            .GetString()?
+            .EndsWith(
+                "smb_world_hud_dynamic_root.vpcf",
+                StringComparison.Ordinal) == true,
+        "runtime manifest lost the dynamic WORLD-stage HUD");
+    Assert(
+        manifestRoot.GetProperty("tileEdgeClips")
+            .EnumerateObject()
+            .All(tileSet =>
+                tileSet.Value.GetProperty("atlasSequenceCount").GetInt32()
+                <= 920 &&
+                tileSet.Value.GetProperty("baseSequences")
+                    .GetArrayLength() ==
+                tileSet.Value.GetProperty("baseSequenceCount").GetInt32()),
+        "a generated SMB tile atlas exceeds the ResourceCompiler-safe contract");
 }
 
 var deterministicA = new SmbGame(campaign);

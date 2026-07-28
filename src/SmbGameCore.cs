@@ -22,7 +22,23 @@ public enum SmbGameState
     Paused,
     PlayerDying,
     LevelComplete,
-    GameOver
+    GameOver,
+    GameComplete
+}
+
+public enum SmbLevelTheme
+{
+    Overworld,
+    Underground,
+    Water,
+    Castle
+}
+
+public enum SmbGoalKind
+{
+    Flagpole,
+    CastleAxe,
+    AreaExit
 }
 
 public enum SmbCourseClearPhase
@@ -90,7 +106,38 @@ public readonly record struct SmbTileCell(
 public enum SmbEnemyKind
 {
     Goomba,
-    Koopa
+    KoopaGreen,
+    KoopaRed,
+    ParatroopaJumpGreen,
+    ParatroopaJumpRed,
+    ParatroopaFlyGreen,
+    ParatroopaFlyRed,
+    BuzzyBeetle,
+    Blooper,
+    CheepGreen,
+    CheepRed,
+    HammerBro,
+    Lakitu,
+    PiranhaPlant,
+    Spiny,
+    Podoboo,
+    Bowser,
+    BowserFlame,
+    BulletBill,
+    Spring,
+    Toad,
+    Princess,
+    PlatformHorizontal,
+    PlatformHorizontalPhase,
+    PlatformVertical,
+    PlatformLiftUp,
+    PlatformLiftDown,
+    PlatformDrop,
+    PlatformBalance,
+    FirebarClockwise,
+    FirebarClockwiseFast,
+    FirebarCounter,
+    FirebarLong
 }
 
 public enum SmbItemKind
@@ -121,7 +168,10 @@ public enum SmbEventKind
     LevelCompleted,
     TimeBonusTick,
     Firework,
-    GameOver
+    GameOver,
+    BowserDefeated,
+    Pipe,
+    Vine
 }
 
 public readonly record struct SmbEvent(
@@ -163,6 +213,24 @@ public enum SmbSpriteKey
     PlayerFireRun3Left,
     PlayerFireJumpRight,
     PlayerFireJumpLeft,
+    PlayerSmallSwim1Right,
+    PlayerSmallSwim1Left,
+    PlayerSmallSwim2Right,
+    PlayerSmallSwim2Left,
+    PlayerSmallSwim3Right,
+    PlayerSmallSwim3Left,
+    PlayerLargeSwim1Right,
+    PlayerLargeSwim1Left,
+    PlayerLargeSwim2Right,
+    PlayerLargeSwim2Left,
+    PlayerLargeSwim3Right,
+    PlayerLargeSwim3Left,
+    PlayerFireSwim1Right,
+    PlayerFireSwim1Left,
+    PlayerFireSwim2Right,
+    PlayerFireSwim2Left,
+    PlayerFireSwim3Right,
+    PlayerFireSwim3Left,
     PlayerDeath,
     GoombaWalk1,
     GoombaWalk2,
@@ -172,6 +240,63 @@ public enum SmbSpriteKey
     KoopaWalk2Left,
     KoopaWalk2Right,
     KoopaShell,
+    KoopaRedWalk1Left,
+    KoopaRedWalk1Right,
+    KoopaRedWalk2Left,
+    KoopaRedWalk2Right,
+    KoopaRedShell,
+    ParatroopaGreen1Left,
+    ParatroopaGreen1Right,
+    ParatroopaGreen2Left,
+    ParatroopaGreen2Right,
+    ParatroopaRed1Left,
+    ParatroopaRed1Right,
+    ParatroopaRed2Left,
+    ParatroopaRed2Right,
+    BuzzyWalk1,
+    BuzzyWalk2,
+    BuzzyShell,
+    Blooper1,
+    Blooper2,
+    CheepGreen1Left,
+    CheepGreen1Right,
+    CheepGreen2Left,
+    CheepGreen2Right,
+    CheepRed1Left,
+    CheepRed1Right,
+    CheepRed2Left,
+    CheepRed2Right,
+    HammerBro1Left,
+    HammerBro1Right,
+    HammerBro2Left,
+    HammerBro2Right,
+    Lakitu,
+    LakituDuck,
+    Spiny1Left,
+    Spiny1Right,
+    Spiny2Left,
+    Spiny2Right,
+    SpinyEgg1,
+    SpinyEgg2,
+    Piranha1,
+    Piranha2,
+    Podoboo,
+    BowserOpen1Left,
+    BowserOpen1Right,
+    BowserOpen2Left,
+    BowserOpen2Right,
+    BowserClosed1Left,
+    BowserClosed1Right,
+    BowserClosed2Left,
+    BowserClosed2Right,
+    BulletBillLeft,
+    BulletBillRight,
+    Spring1,
+    Spring2,
+    Spring3,
+    Toad,
+    Princess,
+    Platform,
     Mushroom,
     FireFlower1,
     FireFlower2,
@@ -238,6 +363,7 @@ public static class SmbTileEdgeClip
         int viewportColumn,
         int cameraSubTileOffset,
         int transparentSequence,
+        IReadOnlyList<int> baseSequences,
         IReadOnlyList<int> leftSequences,
         IReadOnlyList<int> rightSequences,
         int viewportColumns = SmbLevel.ViewportWidthTiles)
@@ -246,11 +372,8 @@ public static class SmbTileEdgeClip
             throw new ArgumentOutOfRangeException(nameof(baseSequenceCount));
         if (baseSequence < 0 || baseSequence >= baseSequenceCount)
             throw new ArgumentOutOfRangeException(nameof(baseSequence));
-        if (transparentSequence < 0 ||
-            transparentSequence >= baseSequenceCount)
-        {
+        if (transparentSequence < 0)
             throw new ArgumentOutOfRangeException(nameof(transparentSequence));
-        }
 
         var offset = Math.Clamp(
             cameraSubTileOffset,
@@ -259,7 +382,8 @@ public static class SmbTileEdgeClip
         var mappingIndex =
             baseSequence * SmbGame.TilePixels +
             offset;
-        if (leftSequences.Count !=
+        if (baseSequences.Count != baseSequenceCount ||
+            leftSequences.Count !=
                 baseSequenceCount * SmbGame.TilePixels ||
             rightSequences.Count !=
                 baseSequenceCount * SmbGame.TilePixels)
@@ -274,7 +398,7 @@ public static class SmbTileEdgeClip
         if (viewportColumn == viewportColumns)
             return rightSequences[mappingIndex];
 
-        return baseSequence;
+        return baseSequences[baseSequence];
     }
 }
 
@@ -382,7 +506,9 @@ public sealed class SmbCampaign
                 levelSource.SpawnY * SmbGame.TileSubpixels,
                 Math.Clamp(levelSource.GoalX, 1, width - 1) * SmbGame.TileSubpixels,
                 Math.Clamp(levelSource.TimeLimitSeconds, 30, 999),
-                enemies));
+                enemies,
+                ParseTheme(levelSource.Theme, levelSource.Id),
+                ParseGoalKind(levelSource.GoalKind, levelSource.Id)));
         }
 
         return new SmbCampaign(levels);
@@ -436,7 +562,7 @@ public sealed class SmbCampaign
                 34 * SmbGame.TileSubpixels,
                 (height - 3) * SmbGame.TileSubpixels),
             new SmbEnemySpawn(
-                SmbEnemyKind.Koopa,
+                SmbEnemyKind.KoopaGreen,
                 45 * SmbGame.TileSubpixels,
                 (height - 4) * SmbGame.TileSubpixels),
             new SmbEnemySpawn(
@@ -512,11 +638,14 @@ public sealed class SmbCampaign
                 SmbTileKind.Pipe,
             36 or 37 => SmbTileKind.FlagPole,
             >= 69 and <= 75 => SmbTileKind.Castle,
-            84 => SmbTileKind.Ground,
-            >= 81 and <= 94 => SmbTileKind.Brick,
+            81 or 82 or 83 or >= 85 and <= 94 => SmbTileKind.Brick,
             95 => SmbTileKind.HiddenCoin,
             96 => SmbTileKind.HiddenOneUp,
-            97 or 98 or 105 => SmbTileKind.HardBlock,
+            84 => SmbTileKind.Ground,
+            99 or 104 or
+            97 or 98 or 100 or 101 or 102 or 105 =>
+                SmbTileKind.HardBlock,
+            107 or 108 => SmbTileKind.Pipe,
             192 => SmbTileKind.QuestionCoin,
             193 => SmbTileKind.QuestionPower,
             196 => SmbTileKind.UsedBlock,
@@ -551,9 +680,68 @@ public sealed class SmbCampaign
         return value?.Trim().ToLowerInvariant() switch
         {
             "goomba" => SmbEnemyKind.Goomba,
-            "koopa" => SmbEnemyKind.Koopa,
+            "koopa" or "koopa_green" => SmbEnemyKind.KoopaGreen,
+            "koopa_red" => SmbEnemyKind.KoopaRed,
+            "paratroopa_jump_green" => SmbEnemyKind.ParatroopaJumpGreen,
+            "paratroopa_jump_red" => SmbEnemyKind.ParatroopaJumpRed,
+            "paratroopa_fly_green" => SmbEnemyKind.ParatroopaFlyGreen,
+            "paratroopa_fly_red" => SmbEnemyKind.ParatroopaFlyRed,
+            "buzzy_beetle" => SmbEnemyKind.BuzzyBeetle,
+            "blooper" => SmbEnemyKind.Blooper,
+            "cheep_green" => SmbEnemyKind.CheepGreen,
+            "cheep_red" or "cheep_grey" or "cheep_fly" =>
+                SmbEnemyKind.CheepRed,
+            "hammer_bro" => SmbEnemyKind.HammerBro,
+            "lakitu" => SmbEnemyKind.Lakitu,
+            "piranha_plant" => SmbEnemyKind.PiranhaPlant,
+            "spiny" => SmbEnemyKind.Spiny,
+            "podoboo" => SmbEnemyKind.Podoboo,
+            "bowser" => SmbEnemyKind.Bowser,
+            "bowser_flame" => SmbEnemyKind.BowserFlame,
+            "bullet" => SmbEnemyKind.BulletBill,
+            "spring" => SmbEnemyKind.Spring,
+            "toad" => SmbEnemyKind.Toad,
+            "princess" => SmbEnemyKind.Princess,
+            "platform_horizontal" => SmbEnemyKind.PlatformHorizontal,
+            "platform_horizontal_phase" =>
+                SmbEnemyKind.PlatformHorizontalPhase,
+            "platform_vertical" => SmbEnemyKind.PlatformVertical,
+            "platform_lift_up" => SmbEnemyKind.PlatformLiftUp,
+            "platform_lift_down" => SmbEnemyKind.PlatformLiftDown,
+            "platform_drop" => SmbEnemyKind.PlatformDrop,
+            "platform_balance" => SmbEnemyKind.PlatformBalance,
+            "firebar_clockwise" => SmbEnemyKind.FirebarClockwise,
+            "firebar_clockwise_fast" =>
+                SmbEnemyKind.FirebarClockwiseFast,
+            "firebar_counter" => SmbEnemyKind.FirebarCounter,
+            "firebar_long" => SmbEnemyKind.FirebarLong,
             _ => throw new InvalidDataException(
                 $"Level '{levelId}' contains unsupported enemy type '{value}'.")
+        };
+    }
+
+    private static SmbLevelTheme ParseTheme(string? value, string levelId)
+    {
+        return value?.Trim().ToLowerInvariant() switch
+        {
+            null or "" or "overworld" => SmbLevelTheme.Overworld,
+            "underground" => SmbLevelTheme.Underground,
+            "water" or "underwater" => SmbLevelTheme.Water,
+            "castle" => SmbLevelTheme.Castle,
+            _ => throw new InvalidDataException(
+                $"Level '{levelId}' contains unsupported theme '{value}'.")
+        };
+    }
+
+    private static SmbGoalKind ParseGoalKind(string? value, string levelId)
+    {
+        return value?.Trim().ToLowerInvariant() switch
+        {
+            null or "" or "flagpole" => SmbGoalKind.Flagpole,
+            "castle_axe" => SmbGoalKind.CastleAxe,
+            "area_exit" => SmbGoalKind.AreaExit,
+            _ => throw new InvalidDataException(
+                $"Level '{levelId}' contains unsupported goal kind '{value}'.")
         };
     }
 
@@ -572,6 +760,7 @@ public sealed class SmbCampaign
         public int GoalX { get; init; } = 14;
         public int TimeLimitSeconds { get; init; } = 300;
         public string Theme { get; init; } = "overworld";
+        public string GoalKind { get; init; } = "flagpole";
         public List<string?>? Rows { get; init; }
         public List<List<int>?>? MetatileRows { get; init; }
         public List<EnemySource>? Enemies { get; init; }
@@ -598,7 +787,9 @@ public sealed class SmbLevel
         int spawnY,
         int goalX,
         int timeLimitSeconds,
-        IReadOnlyList<SmbEnemySpawn> enemies)
+        IReadOnlyList<SmbEnemySpawn> enemies,
+        SmbLevelTheme theme = SmbLevelTheme.Overworld,
+        SmbGoalKind goalKind = SmbGoalKind.Flagpole)
     {
         Id = id;
         Name = name;
@@ -608,6 +799,8 @@ public sealed class SmbLevel
         GoalX = goalX;
         TimeLimitSeconds = timeLimitSeconds;
         EnemySpawns = enemies;
+        Theme = theme;
+        GoalKind = goalKind;
     }
 
     public string Id { get; }
@@ -620,6 +813,8 @@ public sealed class SmbLevel
     public int GoalX { get; }
     public int TimeLimitSeconds { get; }
     public IReadOnlyList<SmbEnemySpawn> EnemySpawns { get; }
+    public SmbLevelTheme Theme { get; }
+    public SmbGoalKind GoalKind { get; }
 
     public SmbTileKind GetTile(int x, int y)
     {
@@ -747,6 +942,12 @@ public sealed class SmbGame
     public bool PlayerFacesRight { get; private set; } = true;
     public string LevelId => level.Id;
     public int LevelIndex => levelIndex;
+    public SmbLevelTheme LevelTheme => level.Theme;
+    public SmbGoalKind GoalKind => level.GoalKind;
+    public bool IsFinalLevel => levelIndex == campaign.Levels.Count - 1;
+    public bool StarActive => starFrames > 0;
+    public bool HurryActive =>
+        TimeFramesRemaining <= 100 * FramesPerSecond;
     public int TimeSeconds =>
         Math.Max(0, (TimeFramesRemaining + FramesPerSecond - 1) / FramesPerSecond);
     public float CameraX => cameraX / (float)SubpixelsPerPixel;
@@ -801,6 +1002,7 @@ public sealed class SmbGame
                 StepLevelComplete();
                 break;
             case SmbGameState.GameOver:
+            case SmbGameState.GameComplete:
                 break;
         }
 
@@ -832,7 +1034,9 @@ public sealed class SmbGame
         }
         else
         {
-            if (State != SmbGameState.GameOver &&
+            if (State is not (
+                    SmbGameState.GameOver or
+                    SmbGameState.GameComplete) &&
                 (invulnerabilityFrames == 0 || (Frame / 3) % 2 == 0))
             {
                 var playerCarrier = ResolveActorCarrierPosition(
@@ -852,11 +1056,13 @@ public sealed class SmbGame
                 if (!enemy.Active)
                     continue;
                 var sprite = ResolveEnemySprite(enemy);
+                var (enemyWidth, enemyHeight) =
+                    GetEnemyDimensions(enemy.Kind);
                 var enemyCarrier = ResolveActorCarrierPosition(
                     enemy.X,
                     enemy.Y,
-                    14 * SubpixelsPerPixel,
-                    14 * SubpixelsPerPixel,
+                    enemyWidth,
+                    enemyHeight,
                     cameraPixels);
                 actorWindow.Add(new SmbRenderActor(
                     sprite,
@@ -1109,7 +1315,7 @@ public sealed class SmbGame
             fireCooldownFrames--;
 
         TimeFramesRemaining--;
-        if (TimeFramesRemaining == 10 * FramesPerSecond)
+        if (TimeFramesRemaining == 100 * FramesPerSecond)
             Emit(SmbEventKind.TimeWarning, PlayerX, PlayerY);
         if (TimeFramesRemaining <= 0)
         {
@@ -1141,6 +1347,7 @@ public sealed class SmbGame
         }
 
         StepEnemies();
+        ResolvePlayerPlatformCollisions();
         StepItems();
         StepProjectiles();
         ResolvePlayerEnemyCollisions();
@@ -1201,6 +1408,20 @@ public sealed class SmbGame
 
     private void ApplyJumpAndGravity(SmbInput input)
     {
+        if (level.Theme == SmbLevelTheme.Water)
+        {
+            if (input.Jump && !previousInput.Jump)
+            {
+                PlayerVelocityY = -560;
+                PlayerGrounded = false;
+                Emit(SmbEventKind.Jump, PlayerX, PlayerY, (int)Power);
+            }
+            PlayerVelocityY = Math.Min(
+                448,
+                PlayerVelocityY + (input.Jump ? 18 : 28));
+            return;
+        }
+
         if (input.Jump && !previousInput.Jump && PlayerGrounded)
         {
             PlayerVelocityY =
@@ -1387,9 +1608,11 @@ public sealed class SmbGame
                 SpawnBlockItem(x, y, SmbItemKind.OneUp);
                 break;
             case SmbBlockContents.Vine:
-                // Vine traversal is not part of the current WORLD 1-1 runtime.
-                // Consume the block without substituting unrelated artwork.
                 tiles[x, y] = SmbTileKind.UsedBlock;
+                Emit(
+                    SmbEventKind.Vine,
+                    x * TileSubpixels,
+                    y * TileSubpixels);
                 break;
         }
     }
@@ -1420,10 +1643,12 @@ public sealed class SmbGame
 
     private void StepEnemies()
     {
+        List<SmbEnemy>? pendingEnemies = null;
         foreach (var enemy in enemies)
         {
             if (!enemy.Active)
                 continue;
+            enemy.Age++;
             if (enemy.X >
                 cameraX +
                 (ViewportWidthPixels + 2 * TilePixels) * SubpixelsPerPixel)
@@ -1438,22 +1663,229 @@ public sealed class SmbGame
                 continue;
             }
 
-            enemy.VelocityY = Math.Min(TerminalVelocity, enemy.VelocityY + FallingGravity);
-            MoveBodyHorizontal(
-                enemy,
-                14 * SubpixelsPerPixel,
-                14 * SubpixelsPerPixel,
-                reverseOnCollision: true);
-            MoveBodyVertical(
-                enemy,
-                14 * SubpixelsPerPixel,
-                14 * SubpixelsPerPixel,
-                bounceOnGround: false);
+            var (width, height) = GetEnemyDimensions(enemy.Kind);
+            if (enemy.Kind == SmbEnemyKind.Lakitu &&
+                enemy.Age % 180 == 0)
+            {
+                pendingEnemies ??= [];
+                pendingEnemies.Add(new SmbEnemy
+                {
+                    Kind = SmbEnemyKind.Spiny,
+                    X = enemy.X,
+                    Y = enemy.Y + 12 * SubpixelsPerPixel,
+                    OriginX = enemy.X,
+                    OriginY = enemy.Y,
+                    VelocityX =
+                        PlayerX < enemy.X
+                            ? -EnemyWalkSpeed
+                            : EnemyWalkSpeed,
+                    VelocityY = -320,
+                    Active = true
+                });
+            }
+            else if (enemy.Kind == SmbEnemyKind.Bowser &&
+                     enemy.Age % 180 == 0)
+            {
+                pendingEnemies ??= [];
+                pendingEnemies.Add(new SmbEnemy
+                {
+                    Kind = SmbEnemyKind.BowserFlame,
+                    X = enemy.X,
+                    Y = enemy.Y + 8 * SubpixelsPerPixel,
+                    OriginX = enemy.X,
+                    OriginY = enemy.Y,
+                    VelocityX =
+                        PlayerX < enemy.X ? -384 : 384,
+                    Active = true
+                });
+            }
+            switch (enemy.Kind)
+            {
+                case SmbEnemyKind.PlatformHorizontal:
+                case SmbEnemyKind.PlatformHorizontalPhase:
+                    enemy.VelocityX =
+                        enemy.X >= enemy.OriginX + 48 * SubpixelsPerPixel
+                            ? -96
+                            : enemy.X <= enemy.OriginX - 48 * SubpixelsPerPixel
+                                ? 96
+                                : enemy.VelocityX;
+                    enemy.X += enemy.VelocityX;
+                    break;
+                case SmbEnemyKind.PlatformVertical:
+                case SmbEnemyKind.PlatformBalance:
+                    enemy.VelocityY =
+                        enemy.Y >= enemy.OriginY + 48 * SubpixelsPerPixel
+                            ? -96
+                            : enemy.Y <= enemy.OriginY - 48 * SubpixelsPerPixel
+                                ? 96
+                                : enemy.VelocityY;
+                    enemy.Y += enemy.VelocityY;
+                    break;
+                case SmbEnemyKind.PlatformLiftUp:
+                    enemy.Y -= 96;
+                    if (enemy.Y < -TileSubpixels)
+                        enemy.Y = level.Height * TileSubpixels;
+                    break;
+                case SmbEnemyKind.PlatformLiftDown:
+                    enemy.Y += 96;
+                    if (enemy.Y > level.Height * TileSubpixels)
+                        enemy.Y = -TileSubpixels;
+                    break;
+                case SmbEnemyKind.PlatformDrop:
+                    if (enemy.Triggered)
+                    {
+                        enemy.VelocityY = Math.Min(
+                            TerminalVelocity,
+                            enemy.VelocityY + 24);
+                        enemy.Y += enemy.VelocityY;
+                    }
+                    break;
+                case SmbEnemyKind.Blooper:
+                    enemy.X -= 72;
+                    enemy.Y = enemy.OriginY +
+                        TriangleWave(enemy.Age, 120, 32 * SubpixelsPerPixel);
+                    break;
+                case SmbEnemyKind.CheepGreen:
+                case SmbEnemyKind.CheepRed:
+                    enemy.X += enemy.VelocityX;
+                    enemy.Y = enemy.OriginY +
+                        TriangleWave(enemy.Age, 90, 20 * SubpixelsPerPixel);
+                    break;
+                case SmbEnemyKind.ParatroopaFlyGreen:
+                case SmbEnemyKind.ParatroopaFlyRed:
+                    enemy.X += enemy.VelocityX;
+                    enemy.Y = enemy.OriginY +
+                        TriangleWave(enemy.Age, 120, 40 * SubpixelsPerPixel);
+                    break;
+                case SmbEnemyKind.Lakitu:
+                    enemy.X = cameraX + 190 * SubpixelsPerPixel +
+                        TriangleWave(enemy.Age, 180, 40 * SubpixelsPerPixel);
+                    enemy.Y = enemy.OriginY +
+                        TriangleWave(enemy.Age, 120, 16 * SubpixelsPerPixel);
+                    break;
+                case SmbEnemyKind.PiranhaPlant:
+                    enemy.Y = enemy.OriginY +
+                        TriangleWave(enemy.Age, 180, 24 * SubpixelsPerPixel);
+                    break;
+                case SmbEnemyKind.Podoboo:
+                    enemy.Y = enemy.OriginY -
+                        Math.Abs(TriangleWave(
+                            enemy.Age,
+                            150,
+                            88 * SubpixelsPerPixel));
+                    break;
+                case SmbEnemyKind.BowserFlame:
+                case SmbEnemyKind.BulletBill:
+                    enemy.X += enemy.VelocityX;
+                    break;
+                case SmbEnemyKind.FirebarClockwise:
+                case SmbEnemyKind.FirebarClockwiseFast:
+                case SmbEnemyKind.FirebarCounter:
+                case SmbEnemyKind.FirebarLong:
+                    var direction =
+                        enemy.Kind == SmbEnemyKind.FirebarCounter ? -1 : 1;
+                    var speed =
+                        enemy.Kind == SmbEnemyKind.FirebarClockwiseFast ? 4 : 2;
+                    var radius =
+                        enemy.Kind == SmbEnemyKind.FirebarLong ? 48 : 28;
+                    var angle =
+                        enemy.Age * direction * speed * Math.PI / 180.0;
+                    enemy.X = enemy.OriginX +
+                        (int)(Math.Cos(angle) * radius * SubpixelsPerPixel);
+                    enemy.Y = enemy.OriginY +
+                        (int)(Math.Sin(angle) * radius * SubpixelsPerPixel);
+                    break;
+                case SmbEnemyKind.Spring:
+                case SmbEnemyKind.Toad:
+                case SmbEnemyKind.Princess:
+                    break;
+                default:
+                    enemy.VelocityY = Math.Min(
+                        TerminalVelocity,
+                        enemy.VelocityY + FallingGravity);
+                    MoveBodyHorizontal(
+                        enemy,
+                        width,
+                        height,
+                        reverseOnCollision: true);
+                    MoveBodyVertical(
+                        enemy,
+                        width,
+                        height,
+                        bounceOnGround: enemy.Kind is
+                            SmbEnemyKind.ParatroopaJumpGreen or
+                            SmbEnemyKind.ParatroopaJumpRed or
+                            SmbEnemyKind.HammerBro);
+                    break;
+            }
 
             if (enemy.Y > level.Height * TileSubpixels + TileSubpixels)
                 enemy.Active = false;
-            if (enemy.X < cameraX - 2 * TileSubpixels)
+            if (enemy.X < cameraX - 2 * TileSubpixels &&
+                enemy.Kind != SmbEnemyKind.Lakitu &&
+                !IsPlatform(enemy.Kind))
+            {
                 enemy.Active = false;
+            }
+        }
+        if (pendingEnemies is not null)
+            enemies.AddRange(pendingEnemies);
+        ResolveShellEnemyCollisions();
+    }
+
+    private static int TriangleWave(int frame, int period, int amplitude)
+    {
+        var normalized = frame % period;
+        var half = period / 2;
+        var ramp = normalized <= half
+            ? normalized
+            : period - normalized;
+        return (ramp * 2 * amplitude / Math.Max(1, half)) - amplitude;
+    }
+
+    private void ResolveShellEnemyCollisions()
+    {
+        foreach (var shell in enemies)
+        {
+            if (!shell.Active ||
+                !shell.Shelled ||
+                Math.Abs(shell.VelocityX) < 256)
+            {
+                continue;
+            }
+            foreach (var enemy in enemies)
+            {
+                if (ReferenceEquals(shell, enemy) ||
+                    !enemy.Active ||
+                    IsPlatform(enemy.Kind) ||
+                    IsHarmlessEnemy(enemy.Kind))
+                {
+                    continue;
+                }
+                var (width, height) = GetEnemyDimensions(enemy.Kind);
+                if (!Intersects(
+                        shell.X,
+                        shell.Y,
+                        14 * SubpixelsPerPixel,
+                        14 * SubpixelsPerPixel,
+                        enemy.X,
+                        enemy.Y,
+                        width,
+                        height))
+                {
+                    continue;
+                }
+                DamageEnemy(enemy);
+                if (!enemy.Active)
+                {
+                    AddScore(200);
+                    Emit(
+                        SmbEventKind.EnemyDefeated,
+                        enemy.X,
+                        enemy.Y,
+                        200);
+                }
+            }
         }
     }
 
@@ -1508,8 +1940,20 @@ public sealed class SmbGame
 
             foreach (var enemy in enemies)
             {
-                if (!enemy.Active || enemy.SquashedFrames > 0)
+                if (!enemy.Active ||
+                    enemy.SquashedFrames > 0 ||
+                    IsPlatform(enemy.Kind) ||
+                    IsHarmlessEnemy(enemy.Kind) ||
+                    enemy.Kind is
+                        SmbEnemyKind.FirebarClockwise or
+                        SmbEnemyKind.FirebarClockwiseFast or
+                        SmbEnemyKind.FirebarCounter or
+                        SmbEnemyKind.FirebarLong)
+                {
                     continue;
+                }
+                var (enemyWidth, enemyHeight) =
+                    GetEnemyDimensions(enemy.Kind);
                 if (!Intersects(
                         projectile.X,
                         projectile.Y,
@@ -1517,16 +1961,24 @@ public sealed class SmbGame
                         8 * SubpixelsPerPixel,
                         enemy.X,
                         enemy.Y,
-                        14 * SubpixelsPerPixel,
-                        14 * SubpixelsPerPixel))
+                        enemyWidth,
+                        enemyHeight))
                 {
                     continue;
                 }
 
                 projectile.Active = false;
-                enemy.Active = false;
-                AddScore(200);
-                Emit(SmbEventKind.EnemyDefeated, enemy.X, enemy.Y, 200);
+                var wasActive = enemy.Active;
+                DamageEnemy(enemy);
+                if (wasActive && !enemy.Active)
+                {
+                    AddScore(200);
+                    Emit(
+                        SmbEventKind.EnemyDefeated,
+                        enemy.X,
+                        enemy.Y,
+                        200);
+                }
                 break;
             }
 
@@ -1546,6 +1998,10 @@ public sealed class SmbGame
         {
             if (!enemy.Active || enemy.SquashedFrames > 0)
                 continue;
+            if (IsPlatform(enemy.Kind) || IsHarmlessEnemy(enemy.Kind))
+                continue;
+            var (enemyWidth, enemyHeight) =
+                GetEnemyDimensions(enemy.Kind);
             if (!Intersects(
                     PlayerX,
                     PlayerY,
@@ -1553,15 +2009,15 @@ public sealed class SmbGame
                     playerHeight,
                     enemy.X,
                     enemy.Y,
-                    14 * SubpixelsPerPixel,
-                    14 * SubpixelsPerPixel))
+                    enemyWidth,
+                    enemyHeight))
             {
                 continue;
             }
 
             if (starFrames > 0)
             {
-                enemy.Active = false;
+                DamageEnemy(enemy);
                 AddScore(200);
                 Emit(SmbEventKind.EnemyDefeated, enemy.X, enemy.Y, 200);
                 continue;
@@ -1570,12 +2026,20 @@ public sealed class SmbGame
             var playerBottomBeforeMove =
                 PlayerY + playerHeight - Math.Max(PlayerVelocityY, 0);
             if (PlayerVelocityY > 0 &&
-                playerBottomBeforeMove <= enemy.Y + 4 * SubpixelsPerPixel)
+                playerBottomBeforeMove <= enemy.Y + 4 * SubpixelsPerPixel &&
+                CanStompEnemy(enemy.Kind))
             {
-                enemy.SquashedFrames = 30;
                 PlayerVelocityY = -720;
-                AddScore(100);
-                Emit(SmbEventKind.Stomp, enemy.X, enemy.Y, 100);
+                StompEnemy(enemy);
+                continue;
+            }
+
+            if (enemy.Shelled && enemy.VelocityX == 0)
+            {
+                enemy.VelocityX =
+                    PlayerX < enemy.X ? 768 : -768;
+                AddScore(400);
+                Emit(SmbEventKind.EnemyDefeated, enemy.X, enemy.Y, 400);
                 continue;
             }
 
@@ -1583,6 +2047,115 @@ public sealed class SmbGame
             if (State != SmbGameState.Running)
                 return;
         }
+    }
+
+    private void ResolvePlayerPlatformCollisions()
+    {
+        var playerHeight = GetPlayerHeight();
+        var playerBottom = PlayerY + playerHeight;
+        foreach (var enemy in enemies)
+        {
+            if (!enemy.Active)
+                continue;
+            if (enemy.Kind == SmbEnemyKind.Spring)
+            {
+                var (springWidth, springHeight) =
+                    GetEnemyDimensions(enemy.Kind);
+                if (PlayerVelocityY >= 0 &&
+                    Intersects(
+                        PlayerX,
+                        PlayerY,
+                        PlayerWidth,
+                        playerHeight,
+                        enemy.X,
+                        enemy.Y,
+                        springWidth,
+                        springHeight))
+                {
+                    PlayerY = enemy.Y - playerHeight;
+                    PlayerVelocityY = -1560;
+                    PlayerGrounded = false;
+                    Emit(SmbEventKind.Jump, PlayerX, PlayerY, (int)Power);
+                }
+                continue;
+            }
+            if (!IsPlatform(enemy.Kind) || PlayerVelocityY < 0)
+                continue;
+
+            var (width, height) = GetEnemyDimensions(enemy.Kind);
+            var previousBottom =
+                playerBottom - Math.Max(PlayerVelocityY, 0);
+            var overlapsX =
+                PlayerX + PlayerWidth > enemy.X &&
+                PlayerX < enemy.X + width;
+            if (!overlapsX ||
+                previousBottom > enemy.Y + 4 * SubpixelsPerPixel ||
+                playerBottom < enemy.Y ||
+                playerBottom > enemy.Y + height + 8 * SubpixelsPerPixel)
+            {
+                continue;
+            }
+
+            PlayerY = enemy.Y - playerHeight;
+            PlayerVelocityY = 0;
+            PlayerGrounded = true;
+            PlayerX += enemy.VelocityX;
+            if (enemy.Kind == SmbEnemyKind.PlatformDrop)
+                enemy.Triggered = true;
+        }
+    }
+
+    private void StompEnemy(SmbEnemy enemy)
+    {
+        switch (enemy.Kind)
+        {
+            case SmbEnemyKind.Goomba:
+                enemy.SquashedFrames = 30;
+                break;
+            case SmbEnemyKind.ParatroopaJumpGreen:
+            case SmbEnemyKind.ParatroopaFlyGreen:
+                enemy.Kind = SmbEnemyKind.KoopaGreen;
+                enemy.VelocityX = -EnemyWalkSpeed;
+                enemy.VelocityY = 0;
+                break;
+            case SmbEnemyKind.ParatroopaJumpRed:
+            case SmbEnemyKind.ParatroopaFlyRed:
+                enemy.Kind = SmbEnemyKind.KoopaRed;
+                enemy.VelocityX = -EnemyWalkSpeed;
+                enemy.VelocityY = 0;
+                break;
+            case SmbEnemyKind.KoopaGreen:
+            case SmbEnemyKind.KoopaRed:
+            case SmbEnemyKind.BuzzyBeetle:
+                if (!enemy.Shelled)
+                {
+                    enemy.Shelled = true;
+                    enemy.VelocityX = 0;
+                }
+                else
+                {
+                    enemy.VelocityX =
+                        PlayerX < enemy.X ? 768 : -768;
+                }
+                break;
+            default:
+                enemy.Active = false;
+                break;
+        }
+        AddScore(100);
+        Emit(SmbEventKind.Stomp, enemy.X, enemy.Y, 100);
+    }
+
+    private void DamageEnemy(SmbEnemy enemy)
+    {
+        if (enemy.Kind == SmbEnemyKind.BuzzyBeetle)
+            return;
+        enemy.Health--;
+        if (enemy.Health > 0)
+            return;
+        enemy.Active = false;
+        if (enemy.Kind == SmbEnemyKind.Bowser)
+            Emit(SmbEventKind.BowserDefeated, enemy.X, enemy.Y);
     }
 
     private void ResolvePlayerItemCollisions()
@@ -1671,7 +2244,10 @@ public sealed class SmbGame
         if (State != SmbGameState.Running)
             return;
         State = SmbGameState.PlayerDying;
-        stateFramesRemaining = 90;
+        // The original lost-life cue is about 3.85 seconds long. Keep the
+        // death state alive for the full cue instead of restarting the level
+        // and its background theme halfway through the music.
+        stateFramesRemaining = 240;
         PlayerVelocityX = 0;
         PlayerVelocityY = -960;
         Emit(SmbEventKind.PlayerDied, PlayerX, PlayerY);
@@ -1701,9 +2277,12 @@ public sealed class SmbGame
     private void BeginCourseClear()
     {
         State = SmbGameState.LevelComplete;
-        courseClearPhase = SmbCourseClearPhase.FlagSlide;
+        courseClearPhase = level.GoalKind == SmbGoalKind.Flagpole
+            ? SmbCourseClearPhase.FlagSlide
+            : SmbCourseClearPhase.TimeBonus;
         courseClearPhaseFramesRemaining = 0;
-        courseClearPlayerVisible = true;
+        courseClearPlayerVisible =
+            level.GoalKind == SmbGoalKind.Flagpole;
         PlayerVelocityX = 0;
         PlayerVelocityY = 0;
         PlayerFacesRight = true;
@@ -1716,7 +2295,10 @@ public sealed class SmbGame
 
         courseClearFlagY = CourseClearFlagStartY;
         courseClearScoreY = CourseClearFlagBottomY;
-        courseClearFlagpoleScore = ResolveFlagpoleScore(PlayerY);
+        courseClearFlagpoleScore =
+            level.GoalKind == SmbGoalKind.Flagpole
+                ? ResolveFlagpoleScore(PlayerY)
+                : 0;
         courseClearTimeAtGoal = TimeSeconds;
         courseClearTimeBonusScore = courseClearTimeAtGoal * 50;
         courseClearCastleFlagY = CourseClearCastleFlagBottomY;
@@ -1724,6 +2306,18 @@ public sealed class SmbGame
             ResolveCourseClearFireworkCount(courseClearTimeAtGoal);
         courseClearFireworkOrdinal = 0;
         courseClearFireworkFramesRemaining = 0;
+
+        if (level.GoalKind == SmbGoalKind.CastleAxe)
+        {
+            foreach (var enemy in enemies)
+            {
+                if (enemy.Kind == SmbEnemyKind.Bowser && enemy.Active)
+                {
+                    enemy.Active = false;
+                    Emit(SmbEventKind.BowserDefeated, enemy.X, enemy.Y);
+                }
+            }
+        }
 
         AddScore(courseClearFlagpoleScore);
         Emit(
@@ -1834,6 +2428,12 @@ public sealed class SmbGame
         if (TimeFramesRemaining > 0)
             return;
 
+        if (level.GoalKind != SmbGoalKind.Flagpole)
+        {
+            BeginCourseClearOutroDelay();
+            return;
+        }
+
         courseClearPhase = SmbCourseClearPhase.CastleFlag;
         courseClearPhaseFramesRemaining =
             CourseClearCastleFlagDelayFrames;
@@ -1909,7 +2509,12 @@ public sealed class SmbGame
     {
         var nextLevel = levelIndex + 1;
         if (nextLevel >= campaign.Levels.Count)
+        {
+            courseClearPhaseFramesRemaining--;
+            if (courseClearPhaseFramesRemaining <= 0)
+                State = SmbGameState.GameComplete;
             return;
+        }
 
         courseClearPhaseFramesRemaining--;
         if (courseClearPhaseFramesRemaining > 0)
@@ -1969,7 +2574,11 @@ public sealed class SmbGame
             Kind = spawn.Kind,
             X = spawn.X,
             Y = spawn.Y,
-            VelocityX = -EnemyWalkSpeed,
+            OriginX = spawn.X,
+            OriginY = spawn.Y,
+            VelocityX = InitialEnemyVelocityX(spawn.Kind),
+            VelocityY = InitialEnemyVelocityY(spawn.Kind),
+            Health = spawn.Kind == SmbEnemyKind.Bowser ? 5 : 1,
             Active = true
         }));
         items.Clear();
@@ -2022,6 +2631,43 @@ public sealed class SmbGame
         Emit(SmbEventKind.CoinCollected, x, y, 200);
     }
 
+    private static int InitialEnemyVelocityX(SmbEnemyKind kind) =>
+        kind switch
+        {
+            SmbEnemyKind.PlatformHorizontalPhase => 96,
+            SmbEnemyKind.PlatformHorizontal => -96,
+            SmbEnemyKind.CheepGreen or
+            SmbEnemyKind.CheepRed or
+            SmbEnemyKind.ParatroopaFlyGreen or
+            SmbEnemyKind.ParatroopaFlyRed => -160,
+            SmbEnemyKind.BowserFlame or
+            SmbEnemyKind.BulletBill => -384,
+            SmbEnemyKind.PlatformVertical or
+            SmbEnemyKind.PlatformBalance or
+            SmbEnemyKind.PlatformLiftUp or
+            SmbEnemyKind.PlatformLiftDown or
+            SmbEnemyKind.PlatformDrop or
+            SmbEnemyKind.Spring or
+            SmbEnemyKind.Toad or
+            SmbEnemyKind.Princess or
+            SmbEnemyKind.Lakitu or
+            SmbEnemyKind.PiranhaPlant or
+            SmbEnemyKind.Podoboo or
+            SmbEnemyKind.FirebarClockwise or
+            SmbEnemyKind.FirebarClockwiseFast or
+            SmbEnemyKind.FirebarCounter or
+            SmbEnemyKind.FirebarLong => 0,
+            _ => -EnemyWalkSpeed
+        };
+
+    private static int InitialEnemyVelocityY(SmbEnemyKind kind) =>
+        kind switch
+        {
+            SmbEnemyKind.PlatformVertical or
+            SmbEnemyKind.PlatformBalance => -96,
+            _ => 0
+        };
+
     private void AddScore(int value)
     {
         Score = Math.Min(9_999_999, Score + value);
@@ -2043,6 +2689,48 @@ public sealed class SmbGame
             return SmbSpriteKey.PlayerDeath;
         if (State == SmbGameState.LevelComplete)
             return ResolveCourseClearPlayerSprite();
+        if (level.Theme == SmbLevelTheme.Water)
+        {
+            var swimFrame = (Frame / 6) % 3;
+            return (Power, PlayerFacesRight, swimFrame) switch
+            {
+                (SmbPlayerPower.Small, true, 0) =>
+                    SmbSpriteKey.PlayerSmallSwim1Right,
+                (SmbPlayerPower.Small, true, 1) =>
+                    SmbSpriteKey.PlayerSmallSwim2Right,
+                (SmbPlayerPower.Small, true, _) =>
+                    SmbSpriteKey.PlayerSmallSwim3Right,
+                (SmbPlayerPower.Small, false, 0) =>
+                    SmbSpriteKey.PlayerSmallSwim1Left,
+                (SmbPlayerPower.Small, false, 1) =>
+                    SmbSpriteKey.PlayerSmallSwim2Left,
+                (SmbPlayerPower.Small, false, _) =>
+                    SmbSpriteKey.PlayerSmallSwim3Left,
+                (SmbPlayerPower.Large, true, 0) =>
+                    SmbSpriteKey.PlayerLargeSwim1Right,
+                (SmbPlayerPower.Large, true, 1) =>
+                    SmbSpriteKey.PlayerLargeSwim2Right,
+                (SmbPlayerPower.Large, true, _) =>
+                    SmbSpriteKey.PlayerLargeSwim3Right,
+                (SmbPlayerPower.Large, false, 0) =>
+                    SmbSpriteKey.PlayerLargeSwim1Left,
+                (SmbPlayerPower.Large, false, 1) =>
+                    SmbSpriteKey.PlayerLargeSwim2Left,
+                (SmbPlayerPower.Large, false, _) =>
+                    SmbSpriteKey.PlayerLargeSwim3Left,
+                (SmbPlayerPower.Fire, true, 0) =>
+                    SmbSpriteKey.PlayerFireSwim1Right,
+                (SmbPlayerPower.Fire, true, 1) =>
+                    SmbSpriteKey.PlayerFireSwim2Right,
+                (SmbPlayerPower.Fire, true, _) =>
+                    SmbSpriteKey.PlayerFireSwim3Right,
+                (SmbPlayerPower.Fire, false, 0) =>
+                    SmbSpriteKey.PlayerFireSwim1Left,
+                (SmbPlayerPower.Fire, false, 1) =>
+                    SmbSpriteKey.PlayerFireSwim2Left,
+                _ => SmbSpriteKey.PlayerFireSwim3Left
+            };
+        }
 
         var jumping = !PlayerGrounded;
         var moving = Math.Abs(PlayerVelocityX) > 24;
@@ -2171,25 +2859,132 @@ public sealed class SmbGame
 
     private SmbSpriteKey ResolveEnemySprite(SmbEnemy enemy)
     {
-        if (enemy.SquashedFrames > 0)
+        if (enemy.SquashedFrames > 0 &&
+            enemy.Kind == SmbEnemyKind.Goomba)
         {
-            return enemy.Kind == SmbEnemyKind.Goomba
-                ? SmbSpriteKey.GoombaSquashed
-                : SmbSpriteKey.KoopaShell;
+            return SmbSpriteKey.GoombaSquashed;
         }
-        if (enemy.Kind == SmbEnemyKind.Goomba)
+        if (enemy.Shelled)
         {
-            return (Frame / 8) % 2 == 0
-                ? SmbSpriteKey.GoombaWalk1
-                : SmbSpriteKey.GoombaWalk2;
+            return enemy.Kind switch
+            {
+                SmbEnemyKind.KoopaRed => SmbSpriteKey.KoopaRedShell,
+                SmbEnemyKind.BuzzyBeetle => SmbSpriteKey.BuzzyShell,
+                _ => SmbSpriteKey.KoopaShell
+            };
         }
+        var secondFrame = (Frame / 8) % 2 != 0;
         var facesRight = enemy.VelocityX > 0;
-        return ((Frame / 8) % 2, facesRight) switch
+        return enemy.Kind switch
         {
-            (0, true) => SmbSpriteKey.KoopaWalk1Right,
-            (1, true) => SmbSpriteKey.KoopaWalk2Right,
-            (0, false) => SmbSpriteKey.KoopaWalk1Left,
-            _ => SmbSpriteKey.KoopaWalk2Left
+            SmbEnemyKind.Goomba => secondFrame
+                ? SmbSpriteKey.GoombaWalk2
+                : SmbSpriteKey.GoombaWalk1,
+            SmbEnemyKind.KoopaGreen => (secondFrame, facesRight) switch
+            {
+                (false, true) => SmbSpriteKey.KoopaWalk1Right,
+                (true, true) => SmbSpriteKey.KoopaWalk2Right,
+                (false, false) => SmbSpriteKey.KoopaWalk1Left,
+                _ => SmbSpriteKey.KoopaWalk2Left
+            },
+            SmbEnemyKind.KoopaRed => (secondFrame, facesRight) switch
+            {
+                (false, true) => SmbSpriteKey.KoopaRedWalk1Right,
+                (true, true) => SmbSpriteKey.KoopaRedWalk2Right,
+                (false, false) => SmbSpriteKey.KoopaRedWalk1Left,
+                _ => SmbSpriteKey.KoopaRedWalk2Left
+            },
+            SmbEnemyKind.ParatroopaJumpGreen or
+            SmbEnemyKind.ParatroopaFlyGreen =>
+                (secondFrame, facesRight) switch
+                {
+                    (false, true) => SmbSpriteKey.ParatroopaGreen1Right,
+                    (true, true) => SmbSpriteKey.ParatroopaGreen2Right,
+                    (false, false) => SmbSpriteKey.ParatroopaGreen1Left,
+                    _ => SmbSpriteKey.ParatroopaGreen2Left
+                },
+            SmbEnemyKind.ParatroopaJumpRed or
+            SmbEnemyKind.ParatroopaFlyRed =>
+                (secondFrame, facesRight) switch
+                {
+                    (false, true) => SmbSpriteKey.ParatroopaRed1Right,
+                    (true, true) => SmbSpriteKey.ParatroopaRed2Right,
+                    (false, false) => SmbSpriteKey.ParatroopaRed1Left,
+                    _ => SmbSpriteKey.ParatroopaRed2Left
+                },
+            SmbEnemyKind.BuzzyBeetle => secondFrame
+                ? SmbSpriteKey.BuzzyWalk2
+                : SmbSpriteKey.BuzzyWalk1,
+            SmbEnemyKind.Blooper => secondFrame
+                ? SmbSpriteKey.Blooper2
+                : SmbSpriteKey.Blooper1,
+            SmbEnemyKind.CheepGreen => (secondFrame, facesRight) switch
+            {
+                (false, true) => SmbSpriteKey.CheepGreen1Right,
+                (true, true) => SmbSpriteKey.CheepGreen2Right,
+                (false, false) => SmbSpriteKey.CheepGreen1Left,
+                _ => SmbSpriteKey.CheepGreen2Left
+            },
+            SmbEnemyKind.CheepRed => (secondFrame, facesRight) switch
+            {
+                (false, true) => SmbSpriteKey.CheepRed1Right,
+                (true, true) => SmbSpriteKey.CheepRed2Right,
+                (false, false) => SmbSpriteKey.CheepRed1Left,
+                _ => SmbSpriteKey.CheepRed2Left
+            },
+            SmbEnemyKind.HammerBro =>
+                (secondFrame, facesRight) switch
+                {
+                    (false, true) => SmbSpriteKey.HammerBro1Right,
+                    (true, true) => SmbSpriteKey.HammerBro2Right,
+                    (false, false) => SmbSpriteKey.HammerBro1Left,
+                    _ => SmbSpriteKey.HammerBro2Left
+                },
+            SmbEnemyKind.Lakitu => SmbSpriteKey.Lakitu,
+            SmbEnemyKind.PiranhaPlant => secondFrame
+                ? SmbSpriteKey.Piranha2
+                : SmbSpriteKey.Piranha1,
+            SmbEnemyKind.Spiny => (secondFrame, facesRight) switch
+            {
+                (false, true) => SmbSpriteKey.Spiny1Right,
+                (true, true) => SmbSpriteKey.Spiny2Right,
+                (false, false) => SmbSpriteKey.Spiny1Left,
+                _ => SmbSpriteKey.Spiny2Left
+            },
+            SmbEnemyKind.Podoboo => SmbSpriteKey.Podoboo,
+            SmbEnemyKind.Bowser => (secondFrame, facesRight) switch
+            {
+                (false, true) => SmbSpriteKey.BowserOpen1Right,
+                (true, true) => SmbSpriteKey.BowserClosed2Right,
+                (false, false) => SmbSpriteKey.BowserOpen1Left,
+                _ => SmbSpriteKey.BowserClosed2Left
+            },
+            SmbEnemyKind.BowserFlame or
+            SmbEnemyKind.FirebarClockwise or
+            SmbEnemyKind.FirebarClockwiseFast or
+            SmbEnemyKind.FirebarCounter or
+            SmbEnemyKind.FirebarLong => secondFrame
+                ? SmbSpriteKey.Fireball2
+                : SmbSpriteKey.Fireball1,
+            SmbEnemyKind.BulletBill => facesRight
+                ? SmbSpriteKey.BulletBillRight
+                : SmbSpriteKey.BulletBillLeft,
+            SmbEnemyKind.Spring => ((Frame / 6) % 3) switch
+            {
+                0 => SmbSpriteKey.Spring1,
+                1 => SmbSpriteKey.Spring2,
+                _ => SmbSpriteKey.Spring3
+            },
+            SmbEnemyKind.Toad => SmbSpriteKey.Toad,
+            SmbEnemyKind.Princess => SmbSpriteKey.Princess,
+            SmbEnemyKind.PlatformHorizontal or
+            SmbEnemyKind.PlatformHorizontalPhase or
+            SmbEnemyKind.PlatformVertical or
+            SmbEnemyKind.PlatformLiftUp or
+            SmbEnemyKind.PlatformLiftDown or
+            SmbEnemyKind.PlatformDrop or
+            SmbEnemyKind.PlatformBalance => SmbSpriteKey.Platform,
+            _ => SmbSpriteKey.GoombaWalk1
         };
     }
 
@@ -2307,6 +3102,54 @@ public sealed class SmbGame
             SmbTileKind.Pipe;
     }
 
+    private static bool IsPlatform(SmbEnemyKind kind) =>
+        kind is
+            SmbEnemyKind.PlatformHorizontal or
+            SmbEnemyKind.PlatformHorizontalPhase or
+            SmbEnemyKind.PlatformVertical or
+            SmbEnemyKind.PlatformLiftUp or
+            SmbEnemyKind.PlatformLiftDown or
+            SmbEnemyKind.PlatformDrop or
+            SmbEnemyKind.PlatformBalance;
+
+    private static bool IsHarmlessEnemy(SmbEnemyKind kind) =>
+        kind is SmbEnemyKind.Toad or SmbEnemyKind.Princess;
+
+    private static bool CanStompEnemy(SmbEnemyKind kind) =>
+        kind is not (
+            SmbEnemyKind.PiranhaPlant or
+            SmbEnemyKind.Podoboo or
+            SmbEnemyKind.Bowser or
+            SmbEnemyKind.BowserFlame or
+            SmbEnemyKind.FirebarClockwise or
+            SmbEnemyKind.FirebarClockwiseFast or
+            SmbEnemyKind.FirebarCounter or
+            SmbEnemyKind.FirebarLong);
+
+    private static (int Width, int Height) GetEnemyDimensions(
+        SmbEnemyKind kind) =>
+        kind switch
+        {
+            SmbEnemyKind.Bowser => (
+                28 * SubpixelsPerPixel,
+                28 * SubpixelsPerPixel),
+            SmbEnemyKind.PiranhaPlant => (
+                14 * SubpixelsPerPixel,
+                24 * SubpixelsPerPixel),
+            SmbEnemyKind.PlatformHorizontal or
+            SmbEnemyKind.PlatformHorizontalPhase or
+            SmbEnemyKind.PlatformVertical or
+            SmbEnemyKind.PlatformLiftUp or
+            SmbEnemyKind.PlatformLiftDown or
+            SmbEnemyKind.PlatformDrop or
+            SmbEnemyKind.PlatformBalance => (
+                32 * SubpixelsPerPixel,
+                8 * SubpixelsPerPixel),
+            _ => (
+                14 * SubpixelsPerPixel,
+                14 * SubpixelsPerPixel)
+        };
+
     private static bool IsHiddenBlock(SmbTileKind tile) =>
         tile is SmbTileKind.HiddenCoin or SmbTileKind.HiddenOneUp;
 
@@ -2351,8 +3194,14 @@ public sealed class SmbGame
 
     private sealed class SmbEnemy : SmbBody
     {
-        public SmbEnemyKind Kind { get; init; }
+        public SmbEnemyKind Kind { get; set; }
+        public int OriginX { get; init; }
+        public int OriginY { get; init; }
+        public int Age { get; set; }
+        public int Health { get; set; } = 1;
         public int SquashedFrames { get; set; }
+        public bool Shelled { get; set; }
+        public bool Triggered { get; set; }
     }
 
     private sealed class SmbItem : SmbBody

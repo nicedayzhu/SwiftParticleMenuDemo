@@ -20,7 +20,16 @@ CANVAS_HEIGHT = 256
 GAME_HEIGHT = 240
 CANVAS_Y_OFFSET = (CANVAS_HEIGHT - GAME_HEIGHT) // 2
 PIXEL_SCALE = 4
+# Tile cards are displayed at the same world-overlay size regardless of their
+# source texture resolution. A 2x nearest-neighbour carrier keeps every NES
+# pixel aligned to the 4x 1080p output grid while preventing large MKS atlases
+# from crossing Source 2's 128 KiB non-streaming texture payload limit.
+TILE_TEXTURE_PIXEL_SCALE = 2
 TILE_SIZE_PIXELS = 16
+# ResourceCompiler stores per-sequence metadata in the non-streaming payload.
+# Its 128 KiB ceiling is reached before MKS's absolute 1024-sequence limit, so
+# leave enough headroom for the texture header and future compiler variation.
+MAX_TILE_ATLAS_SEQUENCES = 920
 ACTOR_SIZE_PIXELS = 32
 HUD_DIGIT_SIZE_PIXELS = 8
 VIEWPORT_TILE_COLUMNS = 16
@@ -28,7 +37,7 @@ VIEWPORT_TILE_COLUMNS = 16
 TILE_COLUMNS = VIEWPORT_TILE_COLUMNS + 1
 TILE_ROWS = 15
 FIRST_TILE_ROW = 2
-ACTOR_SLOTS = 12
+ACTOR_SLOTS = 32
 TILE_GROUPS_PER_ROW = 2
 TILES_PER_GROUP = (
     TILE_COLUMNS + TILE_GROUPS_PER_ROW - 1
@@ -75,6 +84,15 @@ def parse_args() -> argparse.Namespace:
         default=project_root / "resources_src" / "sounds" / "dagou" / "smb_private",
     )
     parser.add_argument(
+        "--soundevents",
+        type=pathlib.Path,
+        default=(
+            project_root
+            / "resources_src"
+            / "soundevents"
+        ),
+    )
+    parser.add_argument(
         "--manifest",
         type=pathlib.Path,
         default=project_root / "smb_asset_manifest.local.json",
@@ -118,7 +136,7 @@ def generate_sounds(
     source: pathlib.Path,
     output: pathlib.Path,
     source_manifest: dict[str, Any],
-) -> dict[str, str]:
+) -> tuple[dict[str, str], dict[str, dict[str, Any]]]:
     output.mkdir(parents=True, exist_ok=True)
     for stale in output.iterdir():
         if stale.is_file():
@@ -137,15 +155,140 @@ def generate_sounds(
             raise ValueError(f"SMB sound must be an existing WAV file: {relative}")
 
         destination_name = source_path.name.lower()
-        if destination_name in used_names:
-            raise ValueError(f"Duplicate SMB sound output name: {destination_name}")
-        used_names.add(destination_name)
-        shutil.copy2(source_path, output / destination_name)
+        if destination_name not in used_names:
+            used_names.add(destination_name)
+            shutil.copy2(source_path, output / destination_name)
         event_sounds[event_name] = (
             "sounds/dagou/smb_private/"
             f"{pathlib.Path(destination_name).stem}.vsnd"
         )
-    return event_sounds
+
+    music_tracks: dict[str, dict[str, Any]] = {}
+    for track_name, track in source_manifest.get("music", {}).items():
+        if not re.fullmatch(r"[A-Za-z][A-Za-z0-9]*", track_name):
+            raise ValueError(f"Invalid SMB music track key: {track_name}")
+        if not isinstance(track, dict):
+            raise ValueError(f"SMB music track must be an object: {track_name}")
+        relative = str(track.get("file", ""))
+        source_path = (source / relative).resolve()
+        if source_root not in source_path.parents:
+            raise ValueError(f"Music path escapes source directory: {relative}")
+        if source_path.suffix.lower() != ".mp3" or not source_path.is_file():
+            raise ValueError(
+                f"SMB music must be an existing MP3 file: {relative}"
+            )
+        duration_seconds = float(track.get("durationSeconds", 0))
+        if duration_seconds <= 0:
+            raise ValueError(
+                f"SMB music duration must be positive: {track_name}"
+            )
+
+        destination_name = source_path.name.lower()
+        if destination_name in used_names:
+            raise ValueError(f"Duplicate SMB sound output name: {destination_name}")
+        used_names.add(destination_name)
+        shutil.copy2(source_path, output / destination_name)
+        music_tracks[track_name] = {
+            "path": (
+                "sounds/dagou/smb_private/"
+                f"{pathlib.Path(destination_name).stem}.vsnd"
+            ),
+            "event": f"SwiftParticleMenu.SMB.Music.{track_name}",
+            "durationSeconds": duration_seconds,
+            "loop": bool(track.get("loop", False)),
+        }
+    return event_sounds, music_tracks
+
+
+def generate_music_soundevents(
+    output: pathlib.Path,
+    music_tracks: dict[str, dict[str, Any]],
+) -> pathlib.Path:
+    output.mkdir(parents=True, exist_ok=True)
+    legacy_event_paths = [
+        output / "soundevents_addon.vsndevts",
+        output / "swift_particle_menu" / "smb_private_music.vsndevts",
+    ]
+    for legacy_event_path in legacy_event_paths:
+        if legacy_event_path.is_file():
+            legacy_event_path.unlink()
+    legacy_event_dir = legacy_event_paths[-1].parent
+    if legacy_event_dir.is_dir() and not any(legacy_event_dir.iterdir()):
+        legacy_event_dir.rmdir()
+
+    # Use a unique root-level resource and explicitly precache it at map load.
+    # This follows established CS2 sound plugins and prevents an unrelated
+    # addon's generic soundevents_addon resource from shadowing our events.
+    event_path = output / "soundevents_swift_particle_menu_smb.vsndevts"
+    lines = [
+        (
+            "<!-- kv3 encoding:text:version"
+            "{e21c7f3c-8a33-41c5-9977-a76d3a32aa0d} "
+            "format:generic:version"
+            "{7412167c-06e9-4698-aff2-e63eb59037e7} -->"
+        ),
+        "{",
+        "\tSwiftParticleMenu.SMB.Base =",
+        "\t{",
+        # Match CS2's own recipient-local UI event stack. csgo_music is
+        # semantically tempting here, but it is muted when the player's
+        # music-volume setting is zero. SwiftlyS2 emits a source index of -1
+        # at the recipient, so this non-attenuating csgo_mega definition
+        # remains local, centered, and governed by normal game/UI volume.
+        '\t\ttype = "csgo_mega"',
+        "\t\tvolume = 1.0",
+        "\t\tpitch = 1.0",
+        '\t\tmixgroup = "UI"',
+        "\t\tducking_bypass = 1.0",
+        "\t\treverb_wet = 0.0",
+        "\t\tvsnd_pause_with_game = false",
+        "\t\tdistance_effect_mix = 0.0",
+        "\t\tocclusion_frequency_scale = 0.0",
+        "\t\tuse_distance_volume_mapping_curve = true",
+        "\t\tuse_distance_unfiltered_stereo_mapping_curve = true",
+        "\t\tdistance_volume_mapping_curve =",
+        "\t\t[",
+        "\t\t\t[",
+        "\t\t\t\t0.0, 1.0, 0.0, 0.0,",
+        "\t\t\t\t2.0, 3.0,",
+        "\t\t\t],",
+        "\t\t\t[",
+        "\t\t\t\t300.0, 1.0, 0.0, 0.0,",
+        "\t\t\t\t2.0, 3.0,",
+        "\t\t\t],",
+        "\t\t]",
+        "\t\tdistance_unfiltered_stereo_mapping_curve =",
+        "\t\t[",
+        "\t\t\t[",
+        "\t\t\t\t0.0, 1.0, 0.0, 0.0,",
+        "\t\t\t\t2.0, 3.0,",
+        "\t\t\t],",
+        "\t\t\t[",
+        "\t\t\t\t300.0, 1.0, 0.0, 0.0,",
+        "\t\t\t\t2.0, 3.0,",
+        "\t\t\t],",
+        "\t\t]",
+        "\t}",
+    ]
+    for track in music_tracks.values():
+        event_name = str(track["event"])
+        sound_path = str(track["path"])
+        duration_seconds = float(track["durationSeconds"])
+        if not re.fullmatch(r"[A-Za-z][A-Za-z0-9.]*", event_name):
+            raise ValueError(f"Invalid SMB music sound event: {event_name}")
+        lines.extend(
+            [
+                f"\t{event_name} =",
+                "\t{",
+                '\t\tbase = "SwiftParticleMenu.SMB.Base"',
+                f'\t\tvsnd_files_track_01 = "{sound_path}"',
+                f"\t\tvsnd_duration = {duration_seconds:.6f}",
+                "\t}",
+            ]
+        )
+    lines.append("}")
+    write_text(event_path, "\n".join(lines))
+    return event_path
 
 
 def canvas_frame(image: Image.Image) -> Image.Image:
@@ -167,9 +310,12 @@ def exact_frame(image: Image.Image, size: int, label: str) -> Image.Image:
     return image
 
 
-def pixel_scaled_frame(image: Image.Image) -> Image.Image:
+def pixel_scaled_frame(
+    image: Image.Image,
+    scale: int = PIXEL_SCALE,
+) -> Image.Image:
     return image.resize(
-        (image.width * PIXEL_SCALE, image.height * PIXEL_SCALE),
+        (image.width * scale, image.height * scale),
         Image.Resampling.NEAREST,
     )
 
@@ -431,6 +577,7 @@ def build_tile_edge_clip_atlas(
     base_frames: list[Image.Image],
     transparent_sequence: int,
     used_sequences: set[int],
+    max_sequences: int = 1024,
 ) -> tuple[list[Image.Image], dict[str, int]]:
     if not base_frames:
         raise ValueError("Tile atlas cannot be empty.")
@@ -443,19 +590,29 @@ def build_tile_edge_clip_atlas(
     ):
         raise ValueError("Edge-clipped tile sequence is outside the base atlas.")
 
-    frames = list(base_frames)
-    sequences_by_digest = {
-        hashlib.sha256(frame.tobytes()).digest(): sequence
-        for sequence, frame in enumerate(frames)
-    }
+    retained_sequences = sorted(used_sequences | {transparent_sequence})
+    frames: list[Image.Image] = []
+    sequences_by_digest: dict[bytes, int] = {}
+    base_sequences = [0] * len(base_frames)
+    for base_sequence in retained_sequences:
+        base_sequences[base_sequence] = append_unique_frame(
+            frames,
+            sequences_by_digest,
+            base_frames[base_sequence],
+        )
+    transparent_atlas_sequence = base_sequences[transparent_sequence]
+    for base_sequence in range(len(base_frames)):
+        if base_sequence not in used_sequences:
+            base_sequences[base_sequence] = transparent_atlas_sequence
+
     mapping_size = len(base_frames) * TILE_SIZE_PIXELS
-    left_sequences = [transparent_sequence] * mapping_size
-    right_sequences = [transparent_sequence] * mapping_size
+    left_sequences = [transparent_atlas_sequence] * mapping_size
+    right_sequences = [transparent_atlas_sequence] * mapping_size
 
     for base_sequence, frame in enumerate(base_frames):
         mapping_start = base_sequence * TILE_SIZE_PIXELS
-        left_sequences[mapping_start] = base_sequence
-        right_sequences[mapping_start] = transparent_sequence
+        left_sequences[mapping_start] = base_sequences[base_sequence]
+        right_sequences[mapping_start] = transparent_atlas_sequence
         if base_sequence not in used_sequences:
             continue
 
@@ -479,22 +636,113 @@ def build_tile_edge_clip_atlas(
                 ),
             )
 
-    if len(frames) > 1024:
+    if len(frames) > max_sequences:
         raise ValueError(
-            "Source 2 MKS supports sequence IDs 0..1023, but the "
+            "The Source 2 tile-atlas sequence budget is "
+            f"{max_sequences}, but the "
             f"deduplicated SMB tile edge atlas requires {len(frames)}. "
             "Split the campaign or tile atlas before adding more levels."
         )
 
     contract = {
         "baseSequenceCount": len(base_frames),
+        "baseSequences": base_sequences,
         "maxSubTileOffset": TILE_SIZE_PIXELS - 1,
-        "transparentSequence": transparent_sequence,
+        "transparentSequence": transparent_atlas_sequence,
         "atlasSequenceCount": len(frames),
         "leftSequences": left_sequences,
         "rightSequences": right_sequences,
     }
     return frames, contract
+
+
+def partition_tile_sets(
+    campaign: dict[str, Any],
+    base_frames: list[Image.Image],
+    transparent_sequence: int,
+    tile_sequences: dict[str, int],
+    tile_frame_sequences: dict[str, int],
+) -> tuple[dict[str, list[dict[str, Any]]], dict[str, str]]:
+    """Greedily group levels into ResourceCompiler-safe per-theme atlases."""
+
+    indexed_levels = list(enumerate(campaign.get("levels", [])))
+    groups: list[tuple[str, list[tuple[int, dict[str, Any]]], set[int]]] = []
+    for campaign_index, level in indexed_levels:
+        theme = str(level.get("theme", "overworld")).strip().lower()
+        used = collect_edge_used_tile_sequences(
+            {"levels": [level]},
+            tile_sequences,
+            tile_frame_sequences,
+        )
+        groups.append((theme, [(campaign_index, level)], used))
+
+    while True:
+        best: tuple[
+            tuple[int, int, int],
+            int,
+            int,
+            set[int],
+        ] | None = None
+        for first in range(len(groups)):
+            theme, first_levels, first_used = groups[first]
+            for second in range(first + 1, len(groups)):
+                second_theme, second_levels, second_used = groups[second]
+                if second_theme != theme:
+                    continue
+                combined = first_used | second_used
+                try:
+                    atlas_frames, _contract = build_tile_edge_clip_atlas(
+                        base_frames,
+                        transparent_sequence,
+                        combined,
+                        MAX_TILE_ATLAS_SEQUENCES,
+                    )
+                except ValueError:
+                    continue
+                overlap = len(first_used) + len(second_used) - len(combined)
+                earliest = -min(
+                    first_levels[0][0],
+                    second_levels[0][0],
+                )
+                score = (overlap, -len(atlas_frames), earliest)
+                if best is None or score > best[0]:
+                    best = (score, first, second, combined)
+        if best is None:
+            break
+
+        _score, first, second, combined = best
+        theme, first_levels, _first_used = groups[first]
+        _second_theme, second_levels, _second_used = groups[second]
+        merged_levels = sorted(
+            [*first_levels, *second_levels],
+            key=lambda pair: pair[0],
+        )
+        groups[first] = (theme, merged_levels, combined)
+        groups.pop(second)
+
+    groups.sort(key=lambda group: group[1][0][0])
+    theme_totals: dict[str, int] = {}
+    for theme, _levels, _used in groups:
+        theme_totals[theme] = theme_totals.get(theme, 0) + 1
+    theme_ordinals: dict[str, int] = {}
+    tile_sets: dict[str, list[dict[str, Any]]] = {}
+    level_tile_sets: dict[str, str] = {}
+    for theme, level_pairs, _used in groups:
+        ordinal = theme_ordinals.get(theme, 0)
+        theme_ordinals[theme] = ordinal + 1
+        tile_set_key = (
+            theme
+            if theme_totals[theme] == 1
+            else f"{theme}_{ordinal}"
+        )
+        levels = [level for _index, level in level_pairs]
+        tile_sets[tile_set_key] = levels
+        for level in levels:
+            level_id = str(level.get("id", "")).strip()
+            if not level_id:
+                raise ValueError("Campaign level is missing its id.")
+            level_tile_sets[level_id] = tile_set_key
+    return tile_sets, level_tile_sets
 
 
 def generate_materials(
@@ -506,6 +754,8 @@ def generate_materials(
     dict[str, int],
     dict[str, int],
     dict[str, int],
+    dict[str, dict[str, int]],
+    dict[str, str],
     dict[str, int],
 ]:
     materials.mkdir(parents=True, exist_ok=True)
@@ -513,16 +763,31 @@ def generate_materials(
         if stale.is_file():
             stale.unlink()
 
-    background = load_asset(source, manifest["background"])
     hud = manifest["hud"]
-    background.alpha_composite(load_asset(source, hud["static"]))
-    world_digit = load_asset(source, hud["digits"]["1"])
-    background.alpha_composite(world_digit, (152, 16))
-    background.alpha_composite(world_digit, (168, 16))
+    background_sources = manifest.get("backgrounds") or {
+        "overworld": manifest["background"]
+    }
+    background_frames: list[Image.Image] = []
+    background_sequences: dict[str, int] = {}
+    background_theme_names = {
+        "overworld": "Overworld",
+        "underground": "Underground",
+        "water": "Water",
+        "castle": "Castle",
+    }
+    for theme, runtime_theme in background_theme_names.items():
+        relative = background_sources.get(
+            theme,
+            background_sources.get("overworld", manifest["background"]),
+        )
+        background = load_asset(source, relative)
+        background.alpha_composite(load_asset(source, hud["static"]))
+        background_sequences[runtime_theme] = len(background_frames)
+        background_frames.append(pixel_scaled_frame(canvas_frame(background)))
     emit_texture(
         materials,
         "smb_private_background",
-        [pixel_scaled_frame(canvas_frame(background))],
+        background_frames,
     )
 
     transparent = Image.new(
@@ -554,21 +819,35 @@ def generate_materials(
                 f"Metatile {key}",
             ),
         )
-    edge_used_sequences = collect_edge_used_tile_sequences(
+    tile_sets, level_tile_sets = partition_tile_sets(
         campaign,
+        tile_frames,
+        tile_sequences["Empty"],
         tile_sequences,
         tile_frame_sequences,
     )
-    tile_atlas_frames, tile_edge_clip = build_tile_edge_clip_atlas(
-        tile_frames,
-        tile_sequences["Empty"],
-        edge_used_sequences,
-    )
-    emit_texture(
-        materials,
-        "smb_private_tiles",
-        [pixel_scaled_frame(frame) for frame in tile_atlas_frames],
-    )
+    tile_edge_clips: dict[str, dict[str, int]] = {}
+    for tile_set_key, levels in tile_sets.items():
+        edge_used_sequences = collect_edge_used_tile_sequences(
+            {"levels": levels},
+            tile_sequences,
+            tile_frame_sequences,
+        )
+        tile_atlas_frames, tile_edge_clip = build_tile_edge_clip_atlas(
+            tile_frames,
+            tile_sequences["Empty"],
+            edge_used_sequences,
+            MAX_TILE_ATLAS_SEQUENCES,
+        )
+        emit_texture(
+            materials,
+            f"smb_private_tiles_{tile_set_key}",
+            [
+                pixel_scaled_frame(frame, TILE_TEXTURE_PIXEL_SCALE)
+                for frame in tile_atlas_frames
+            ],
+        )
+        tile_edge_clips[tile_set_key] = tile_edge_clip
 
     actor_frames = [
         Image.new(
@@ -605,14 +884,20 @@ def generate_materials(
     ]
     emit_texture(materials, "smb_private_hud_digits", digit_frames)
 
-    course_clear = load_asset(source, hud["courseClear"])
+    settlement_frames = [
+        pixel_scaled_frame(transparent),
+        pixel_scaled_frame(canvas_frame(load_asset(source, hud["courseClear"]))),
+    ]
+    for optional_key in ("worldClear", "gameComplete"):
+        relative = hud.get(optional_key)
+        if relative:
+            settlement_frames.append(
+                pixel_scaled_frame(canvas_frame(load_asset(source, relative)))
+            )
     emit_texture(
         materials,
         "smb_private_settlement",
-        [
-            pixel_scaled_frame(transparent),
-            pixel_scaled_frame(canvas_frame(course_clear)),
-        ],
+        settlement_frames,
     )
     settlement_digit_frames = [
         pixel_scaled_frame(
@@ -634,13 +919,16 @@ def generate_materials(
         tile_sequences,
         tile_frame_sequences,
         sprite_sequences,
-        tile_edge_clip,
+        tile_edge_clips,
+        level_tile_sets,
+        background_sequences,
     )
 
 
 def generate_particles(
     particles: pathlib.Path,
     template_path: pathlib.Path,
+    tile_set_keys: list[str],
 ) -> None:
     particles.mkdir(parents=True, exist_ok=True)
     for stale in particles.glob("smb_*.vpcf"):
@@ -651,7 +939,6 @@ def generate_particles(
     background_resource = (
         "materials/swift_particle_menu/smb_private_background.vtex"
     )
-    tile_resource = "materials/swift_particle_menu/smb_private_tiles.vtex"
     actor_resource = (
         "materials/swift_particle_menu/smb_private_actors.vtex"
     )
@@ -671,77 +958,91 @@ def generate_particles(
         canvas_particle(
             template_path,
             texture_resource=background_resource,
+            sequence_cp=1,
+            sequence_component=0,
             depth_bias=0.0,
             depth_sort_bias=BACKGROUND_DEPTH_SORT_BIAS,
         ),
     )
 
-    tile_group_children: dict[tuple[int, int], list[str]] = {
-        (row, group): []
-        for row in range(FIRST_TILE_ROW, TILE_ROWS)
-        for group in range(TILE_GROUPS_PER_ROW)
-    }
-    for row in range(FIRST_TILE_ROW, TILE_ROWS):
-        for column in range(TILE_COLUMNS):
-            tile_group = column // TILES_PER_GROUP
-            local_column = column % TILES_PER_GROUP
-            control_point = 1 + local_column // 3
-            component = local_column % 3
-            name = f"smb_tile_r{row:02d}_c{column:02d}.vpcf"
-            tile_group_children[(row, tile_group)].append(name)
-            x1 = (
-                column * TILE_SIZE_PIXELS
-                + TILE_SIZE_PIXELS / 2
-                - CANVAS_WIDTH / 2
-            ) / (TILE_SIZE_PIXELS / 2)
-            x0 = x1 - (
-                TILE_SIZE_PIXELS / (TILE_SIZE_PIXELS / 2)
-            )
-            tile_center_y = (
-                CANVAS_Y_OFFSET
-                + row * TILE_SIZE_PIXELS
-                + TILE_SIZE_PIXELS / 2
-            )
-            y = (
-                CANVAS_HEIGHT / 2 - tile_center_y
-            ) / (TILE_SIZE_PIXELS / 2)
-            write_text(
-                particles / name,
+    for tile_set_key in tile_set_keys:
+        tile_resource = (
+            "materials/swift_particle_menu/"
+            f"smb_private_tiles_{tile_set_key}.vtex"
+        )
+        tile_group_children: dict[tuple[int, int], list[str]] = {
+            (row, group): []
+            for row in range(FIRST_TILE_ROW, TILE_ROWS)
+            for group in range(TILE_GROUPS_PER_ROW)
+        }
+        for row in range(FIRST_TILE_ROW, TILE_ROWS):
+            for column in range(TILE_COLUMNS):
+                tile_group = column // TILES_PER_GROUP
+                local_column = column % TILES_PER_GROUP
+                control_point = 1 + local_column // 3
+                component = local_column % 3
+                name = (
+                    f"smb_{tile_set_key}_tile_"
+                    f"r{row:02d}_c{column:02d}.vpcf"
+                )
+                tile_group_children[(row, tile_group)].append(name)
+                x1 = (
+                    column * TILE_SIZE_PIXELS
+                    + TILE_SIZE_PIXELS / 2
+                    - CANVAS_WIDTH / 2
+                ) / (TILE_SIZE_PIXELS / 2)
+                x0 = x1 - (
+                    TILE_SIZE_PIXELS / (TILE_SIZE_PIXELS / 2)
+                )
+                tile_center_y = (
+                    CANVAS_Y_OFFSET
+                    + row * TILE_SIZE_PIXELS
+                    + TILE_SIZE_PIXELS / 2
+                )
+                y = (
+                    CANVAS_HEIGHT / 2 - tile_center_y
+                ) / (TILE_SIZE_PIXELS / 2)
+                write_text(
+                    particles / name,
+                    canvas_particle(
+                        template_path,
+                        texture_resource=tile_resource,
+                        sequence_cp=control_point,
+                        sequence_component=component,
+                        x_cp=33,
+                        x_component=0,
+                        x_input0=-16,
+                        x_input1=0,
+                        x_output0=x0,
+                        x_output1=x1,
+                        y_cp=33,
+                        y_component=1,
+                        y_input0=0,
+                        y_input1=14,
+                        y_output0=y,
+                        y_output1=y,
+                        depth_bias=0.5,
+                        overlay_size=TILE_OVERLAY_SIZE,
+                    ),
+                )
+        for (row, group), children in tile_group_children.items():
+            root = add_children(
                 canvas_particle(
                     template_path,
-                    texture_resource=tile_resource,
-                    sequence_cp=control_point,
-                    sequence_component=component,
-                    x_cp=33,
-                    x_component=0,
-                    x_input0=-16,
-                    x_input1=0,
-                    x_output0=x0,
-                    x_output1=x1,
-                    y_cp=33,
-                    y_component=1,
-                    y_input0=0,
-                    y_input1=14,
-                    y_output0=y,
-                    y_output1=y,
-                    depth_bias=0.5,
-                    overlay_size=TILE_OVERLAY_SIZE,
+                    texture_resource=transparent_resource,
+                    depth_bias=0.0,
+                    depth_sort_bias=TILE_DEPTH_SORT_BIAS,
                 ),
+                children,
             )
-    for (row, group), children in tile_group_children.items():
-        root = add_children(
-            canvas_particle(
-                template_path,
-                texture_resource=transparent_resource,
-                depth_bias=0.0,
-                depth_sort_bias=TILE_DEPTH_SORT_BIAS,
-            ),
-            children,
-        )
-        write_text(
-            particles / f"smb_tile_r{row:02d}_g{group:02d}_root.vpcf",
-            root,
-        )
+            write_text(
+                particles
+                / (
+                    f"smb_{tile_set_key}_tile_"
+                    f"r{row:02d}_g{group:02d}_root.vpcf"
+                ),
+                root,
+            )
 
     actor_group_children: list[list[str]] = [
         [] for _ in range(ACTOR_GROUPS)
@@ -851,6 +1152,56 @@ def generate_particles(
     )
     write_text(particles / "smb_hud_dynamic_root.vpcf", hud_root)
 
+    world_hud_children: list[str] = []
+    for index, (x, y) in enumerate(((152, 16), (168, 16))):
+        name = f"smb_world_hud_digit_{index:02d}.vpcf"
+        world_hud_children.append(name)
+        x_offset = (
+            x + HUD_DIGIT_SIZE_PIXELS / 2 - CANVAS_WIDTH / 2
+        ) / (HUD_DIGIT_SIZE_PIXELS / 2)
+        digit_center_y = (
+            CANVAS_Y_OFFSET + y + HUD_DIGIT_SIZE_PIXELS / 2
+        )
+        y_offset = (
+            CANVAS_HEIGHT / 2 - digit_center_y
+        ) / (HUD_DIGIT_SIZE_PIXELS / 2)
+        write_text(
+            particles / name,
+            canvas_particle(
+                template_path,
+                texture_resource=digit_resource,
+                sequence_cp=1,
+                sequence_component=index,
+                x_cp=33,
+                x_component=0,
+                x_input0=0,
+                x_input1=1,
+                x_output0=x_offset,
+                x_output1=x_offset,
+                y_cp=33,
+                y_component=1,
+                y_input0=0,
+                y_input1=1,
+                y_output0=y_offset,
+                y_output1=y_offset,
+                depth_bias=2.0,
+                overlay_size=HUD_DIGIT_OVERLAY_SIZE,
+            ),
+        )
+    world_hud_root = add_children(
+        canvas_particle(
+            template_path,
+            texture_resource=transparent_resource,
+            depth_bias=2.0,
+            depth_sort_bias=HUD_DEPTH_SORT_BIAS,
+        ),
+        world_hud_children,
+    )
+    write_text(
+        particles / "smb_world_hud_dynamic_root.vpcf",
+        world_hud_root,
+    )
+
     settlement_slots = (
         *((104 + index * 8, 128) for index in range(5)),
         *((96 + index * 8, 168) for index in range(6)),
@@ -916,6 +1267,7 @@ def main() -> int:
     materials = args.materials.resolve()
     particles = args.particles.resolve()
     sounds = args.sounds.resolve()
+    soundevents = args.soundevents.resolve()
     output_manifest = args.manifest.resolve()
     campaign_path = args.campaign.resolve()
     source_manifest_path = source / "source_manifest.json"
@@ -940,15 +1292,29 @@ def main() -> int:
         tile_sequences,
         tile_frame_sequences,
         sprite_sequences,
-        tile_edge_clip,
+        tile_edge_clips,
+        level_tile_sets,
+        background_sequences,
     ) = generate_materials(
         source,
         materials,
         source_manifest,
         campaign,
     )
-    generate_particles(particles, template_path)
-    event_sounds = generate_sounds(source, sounds, source_manifest)
+    generate_particles(
+        particles,
+        template_path,
+        list(tile_edge_clips),
+    )
+    event_sounds, music_tracks = generate_sounds(
+        source,
+        sounds,
+        source_manifest,
+    )
+    music_soundevent_path = generate_music_soundevents(
+        soundevents,
+        music_tracks,
+    )
 
     local_manifest = {
         "schemaVersion": 1,
@@ -970,6 +1336,7 @@ def main() -> int:
             "actorSlots": ACTOR_SLOTS,
             "actorGroups": ACTOR_GROUPS,
             "hudGroups": 1,
+            "worldHudGroups": 1,
             "settlementGroups": 1,
             "fixedSimulationHz": 60,
             "canvasPixels": [CANVAS_WIDTH, CANVAS_HEIGHT],
@@ -980,8 +1347,8 @@ def main() -> int:
                 CANVAS_HEIGHT * PIXEL_SCALE,
             ],
             "tileFramePixels": [
-                TILE_SIZE_PIXELS * PIXEL_SCALE,
-                TILE_SIZE_PIXELS * PIXEL_SCALE,
+                TILE_SIZE_PIXELS * TILE_TEXTURE_PIXEL_SCALE,
+                TILE_SIZE_PIXELS * TILE_TEXTURE_PIXEL_SCALE,
             ],
             "actorFramePixels": [
                 ACTOR_SIZE_PIXELS * PIXEL_SCALE,
@@ -1001,14 +1368,16 @@ def main() -> int:
             ],
             "overlaySize1080p": PIXEL_PERFECT_1080P_SIZE,
         },
-        "tileEdgeClip": tile_edge_clip,
+        "tileEdgeClips": tile_edge_clips,
+        "levelTileSets": level_tile_sets,
+        "backgroundSequences": background_sequences,
         "resources": {
             "background": (
                 "particles/swift_particle_menu/smb_background_root.vpcf"
             ),
             "tileGroups": (
                 "particles/swift_particle_menu/"
-                "smb_tile_r{0:D2}_g{1:D2}_root.vpcf"
+                "smb_{0}_tile_r{1:D2}_g{2:D2}_root.vpcf"
             ),
             "actorGroups": (
                 "particles/swift_particle_menu/"
@@ -1017,6 +1386,10 @@ def main() -> int:
             "hud": (
                 "particles/swift_particle_menu/"
                 "smb_hud_dynamic_root.vpcf"
+            ),
+            "worldHud": (
+                "particles/swift_particle_menu/"
+                "smb_world_hud_dynamic_root.vpcf"
             ),
             "settlement": (
                 "particles/swift_particle_menu/"
@@ -1027,6 +1400,7 @@ def main() -> int:
         "tileFrameSequences": tile_frame_sequences,
         "spriteSequences": sprite_sequences,
         "eventSounds": event_sounds,
+        "musicTracks": music_tracks,
     }
     write_text(
         output_manifest,
@@ -1036,11 +1410,15 @@ def main() -> int:
         f"Generated private Source 2 pack {local_manifest['assetPackId']}: "
         f"{len(tile_sequences)} semantic tile sequences, "
         f"{len(tile_frame_sequences)} themed metatile sequences, "
-        f"{tile_edge_clip['atlasSequenceCount']} edge-clipped tile atlas sequences, "
+        f"{len(tile_edge_clips)} tile sets "
+        f"({sum(contract['atlasSequenceCount'] for contract in tile_edge_clips.values())} "
+        "edge-clipped atlas sequences), "
         f"{len(sprite_sequences)} actor sequences, "
-        f"{len(event_sounds)} event sounds."
+        f"{len(event_sounds)} event sounds, "
+        f"{len(music_tracks)} music tracks."
     )
     print(f"Local runtime manifest: {output_manifest}")
+    print(f"Local music sound events: {music_soundevent_path}")
     return 0
 
 

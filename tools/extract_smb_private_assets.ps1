@@ -3,9 +3,8 @@ param(
     [string]$ReferencePath = (Join-Path $PSScriptRoot "..\.external\super-mario-bros-in-godot"),
     [string]$OutputPath = (Join-Path $PSScriptRoot "..\smb_asset_source"),
     [string]$CampaignPath = (Join-Path $PSScriptRoot "..\smb_campaign.local.json"),
-    [string]$SoundZipPath = (
-        Join-Path $PSScriptRoot (
-            "..\..\res_sound\NES - Super Mario Bros. - Miscellaneous - Sound Effects.zip"))
+    [string]$SoundDirectory = (
+        Join-Path $PSScriptRoot "..\..\res_sound\super-mario-bros")
 )
 
 $ErrorActionPreference = "Stop"
@@ -26,13 +25,13 @@ if ($LASTEXITCODE -ne 0) {
     throw "Private SMB extraction failed with exit code $LASTEXITCODE."
 }
 
-if (Test-Path -LiteralPath $SoundZipPath -PathType Leaf) {
+if (Test-Path -LiteralPath $SoundDirectory -PathType Container) {
     & (Join-Path $PSScriptRoot "import_smb_private_sounds.ps1") `
-        -ZipPath ([System.IO.Path]::GetFullPath($SoundZipPath)) `
+        -SoundDirectory ([System.IO.Path]::GetFullPath($SoundDirectory)) `
         -SourceDir ([System.IO.Path]::GetFullPath($OutputPath))
 }
 else {
-    Write-Warning "Optional private SMB sound ZIP was not found: $SoundZipPath"
+    Write-Warning "Optional private SMB sound directory was not found: $SoundDirectory"
 }
 
 & (Join-Path $PSScriptRoot "validate_smb_asset_source.ps1") `

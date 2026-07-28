@@ -84,6 +84,16 @@ try {
                     ) -or (
                         $_.FullName -like "*\sounds\dagou\smb_private\*"
                     ) -or (
+                        $_.FullName -like (
+                            "*\soundevents\swift_particle_menu\smb_private_*")
+                    ) -or (
+                        $_.FullName -like (
+                            "*\soundevents\soundevents_addon.vsndevts_c")
+                    ) -or (
+                        $_.FullName -like (
+                            "*\soundevents\" +
+                            "soundevents_swift_particle_menu_smb.vsndevts_c")
+                    ) -or (
                         # Exclude obsolete pre-SMB names if an old compiled
                         # addon has not been cleaned yet.
                         $_.FullName -like "*\materials\swift_particle_menu\platformer_private_*"

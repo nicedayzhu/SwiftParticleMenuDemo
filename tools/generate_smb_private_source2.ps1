@@ -4,6 +4,8 @@ param(
     [string]$ParticleDir = (Join-Path $PSScriptRoot "..\resources_src\particles\swift_particle_menu"),
     [string]$SoundDir = (
         Join-Path $PSScriptRoot "..\resources_src\sounds\dagou\smb_private"),
+    [string]$SoundEventDir = (
+        Join-Path $PSScriptRoot "..\resources_src\soundevents"),
     [string]$ManifestPath = (Join-Path $PSScriptRoot "..\smb_asset_manifest.local.json"),
     [string]$CampaignPath = (Join-Path $PSScriptRoot "..\smb_campaign.local.json")
 )
@@ -24,6 +26,7 @@ $python = Get-Command python -ErrorAction Stop
     --materials ([System.IO.Path]::GetFullPath($MaterialDir)) `
     --particles ([System.IO.Path]::GetFullPath($ParticleDir)) `
     --sounds ([System.IO.Path]::GetFullPath($SoundDir)) `
+    --soundevents ([System.IO.Path]::GetFullPath($SoundEventDir)) `
     --manifest ([System.IO.Path]::GetFullPath($ManifestPath)) `
     --campaign ([System.IO.Path]::GetFullPath($CampaignPath))
 if ($LASTEXITCODE -ne 0) {

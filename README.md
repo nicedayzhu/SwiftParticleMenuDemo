@@ -36,7 +36,7 @@ The player must be alive. After the menu opens, move the mouse to control the cu
 ## Current Features
 
 - `!bj` or `!blackjack` opens the in-game-accepted single-player blackjack demo with animated dealing/results and event-timed sound.
-- `!smb` opens the 60 Hz Super Mario Bros. WORLD 1-1 demo with 19 locally imported original event sounds. The course-clear flow now covers the flagpole slide, castle walk, time bonus, castle flag, fireworks, and a replayable single-level settlement card. Its 4x local pixel-carrier rendering and repeated-close cleanup passed single-client in-game acceptance on 2026-07-28; the new settlement flow is deployed and awaits the next in-game acceptance pass.
+- `!smb` opens the 60 Hz private Super Mario Bros. campaign with all 32 main courses, four themes, 20 event-sound mappings, and 16 per-player SoundEvent music tracks. It includes flagpole/castle/final settlement flows, expanded enemies and platforms, water movement, dynamic WORLD-stage HUD digits, and `F` as the reliable close key that also stops the active music GUID. Seam-free rendering, audible recipient-local music, and `F`-driven music cleanup passed single-client acceptance on 2026-07-28; exhaustive 32-course and two-client isolation testing remain separate acceptance work.
 - `!box`, `.box`, or `box` opens a private four-tile sound menu with bundled images and MP3-derived VSND resources.
 - The Box Sound HUD uses one ScreenLocked root particle; CP33/CP34 carry its cursor and hover state, and only changed control points are synchronized.
 - The retained Breakout-case drop, trace, and use-key implementation is disabled in the current direct-open mode.
@@ -317,7 +317,7 @@ Restart the dedicated server/client after changing a local override VPK or its `
 
 - This is not real Panorama UI. There is no DOM or client-side layout engine; a server-side virtual cursor drives a particle.
 - Blackjack's current single-player visual and interaction flow passed an in-game acceptance test on 2026-07-27. Multiplayer matches, systematic edge-case rule tests, two-client isolation, and performance benchmarks remain outside that result.
-- The private SMB runtime currently enables the extracted original WORLD 1-1. Seam-free tile rendering and repeated-close cleanup passed single-client in-game acceptance; a full playthrough, two-client isolation, and the remaining extracted levels still require implementation or acceptance testing.
+- The private SMB runtime enables the 32 extracted main courses from WORLD 1-1 through 8-4. Its eight compact tile atlases use per-level-set global-to-local sequence maps and stay below the ResourceCompiler-safe 920-sequence ceiling. The expanded campaign, music state machine, special enemies, settlement flows, and two-client isolation still require in-game acceptance before any Git commit.
 - The Particle Text runtime supports up to eight developer rows, 21 Unicode glyphs
   per row, and a build-time project-specific atlas. Arbitrary unbounded strings,
   runtime-generated textures, paragraphs, and automatic wrapping remain outside

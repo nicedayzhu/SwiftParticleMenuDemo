@@ -12,16 +12,17 @@
     "tilesPerRow": 17,
     "scrollBufferColumns": 1,
     "tileGroupsPerRow": 2,
-    "actorSlots": 12,
-    "actorGroups": 3,
+    "actorSlots": 32,
+    "actorGroups": 8,
     "hudGroups": 1,
+    "worldHudGroups": 1,
     "settlementGroups": 1,
     "fixedSimulationHz": 60,
     "canvasPixels": [256, 256],
     "gamePixels": [256, 240],
     "pixelScale": 4,
     "backgroundFramePixels": [1024, 1024],
-    "tileFramePixels": [64, 64],
+    "tileFramePixels": [32, 32],
     "actorFramePixels": [128, 128],
     "hudDigitFramePixels": [32, 32],
     "settlementFramePixels": [1024, 1024],
@@ -30,9 +31,10 @@
   },
   "resources": {
     "background": "particles/swift_particle_menu/smb_background_root.vpcf",
-    "tileGroups": "particles/swift_particle_menu/smb_tile_r{0:D2}_g{1:D2}_root.vpcf",
+    "tileGroups": "particles/swift_particle_menu/smb_{0}_tile_r{1:D2}_g{2:D2}_root.vpcf",
     "actorGroups": "particles/swift_particle_menu/smb_actor_group_{0:D2}_root.vpcf",
     "hud": "particles/swift_particle_menu/smb_hud_dynamic_root.vpcf",
+    "worldHud": "particles/swift_particle_menu/smb_world_hud_dynamic_root.vpcf",
     "settlement": "particles/swift_particle_menu/smb_settlement_root.vpcf"
   },
   "tileSequences": {
@@ -49,5 +51,16 @@
     "FlagPole": 7,
     "Castle": 8
   },
-  "spriteSequences": {}
+  "tileFrameSequences": {},
+  "spriteSequences": {},
+  "eventSounds": {},
+  "musicTracks": {},
+  "tileEdgeClips": {},
+  "levelTileSets": {},
+  "backgroundSequences": {
+    "Overworld": 0,
+    "Underground": 1,
+    "Water": 2,
+    "Castle": 3
+  }
 }
