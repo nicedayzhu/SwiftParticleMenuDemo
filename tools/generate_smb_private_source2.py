@@ -755,6 +755,7 @@ def generate_materials(
     dict[str, int],
     dict[str, int],
     dict[str, dict[str, int]],
+    dict[str, dict[str, int]],
     dict[str, str],
     dict[str, int],
 ]:
@@ -857,15 +858,25 @@ def generate_materials(
         )
     ]
     sprite_sequences: dict[str, int] = {}
+    sprite_visible_bounds: dict[str, dict[str, int]] = {}
     for key, relative in manifest["sprites"].items():
-        sprite_sequences[key] = len(actor_frames)
-        actor_frames.append(
-            exact_frame(
-                load_asset(source, relative),
-                ACTOR_SIZE_PIXELS,
-                f"Actor {key}",
-            )
+        frame = exact_frame(
+            load_asset(source, relative),
+            ACTOR_SIZE_PIXELS,
+            f"Actor {key}",
         )
+        alpha_bounds = frame.getchannel("A").getbbox()
+        if alpha_bounds is None:
+            raise ValueError(f"Actor {key} has no visible pixels.")
+        left, top, right, bottom = alpha_bounds
+        sprite_sequences[key] = len(actor_frames)
+        sprite_visible_bounds[key] = {
+            "left": left,
+            "top": top,
+            "right": right,
+            "bottom": bottom,
+        }
+        actor_frames.append(frame)
     emit_texture(
         materials,
         "smb_private_actors",
@@ -919,6 +930,7 @@ def generate_materials(
         tile_sequences,
         tile_frame_sequences,
         sprite_sequences,
+        sprite_visible_bounds,
         tile_edge_clips,
         level_tile_sets,
         background_sequences,
@@ -1292,6 +1304,7 @@ def main() -> int:
         tile_sequences,
         tile_frame_sequences,
         sprite_sequences,
+        sprite_visible_bounds,
         tile_edge_clips,
         level_tile_sets,
         background_sequences,
@@ -1399,6 +1412,7 @@ def main() -> int:
         "tileSequences": tile_sequences,
         "tileFrameSequences": tile_frame_sequences,
         "spriteSequences": sprite_sequences,
+        "spriteVisibleBounds": sprite_visible_bounds,
         "eventSounds": event_sounds,
         "musicTracks": music_tracks,
     }
@@ -1413,7 +1427,7 @@ def main() -> int:
         f"{len(tile_edge_clips)} tile sets "
         f"({sum(contract['atlasSequenceCount'] for contract in tile_edge_clips.values())} "
         "edge-clipped atlas sequences), "
-        f"{len(sprite_sequences)} actor sequences, "
+        f"{len(sprite_sequences)} actor sequences with visible bounds, "
         f"{len(event_sounds)} event sounds, "
         f"{len(music_tracks)} music tracks."
     )

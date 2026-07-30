@@ -333,7 +333,66 @@ public sealed record SmbRenderActor(
     SmbSpriteKey Sprite,
     float X,
     float Y,
-    bool Visible = true);
+    bool Visible = true,
+    bool KeepVisibleHorizontally = false)
+{
+    public SmbRenderActor ClampVisiblePixelsHorizontally(
+        float viewportWidth,
+        int carrierSize,
+        SmbSpriteVisibleBounds visibleBounds)
+    {
+        if (!KeepVisibleHorizontally ||
+            viewportWidth <= 0f ||
+            !visibleBounds.IsValidForCarrier(carrierSize))
+        {
+            return this;
+        }
+
+        return this with
+        {
+            X = Math.Clamp(
+                X,
+                -visibleBounds.Left,
+                viewportWidth - visibleBounds.Right),
+        };
+    }
+
+    public bool HasVisiblePixelsInsideViewport(
+        float viewportWidth,
+        float viewportHeight,
+        int carrierSize,
+        SmbSpriteVisibleBounds visibleBounds)
+    {
+        if (!Visible ||
+            viewportWidth <= 0f ||
+            viewportHeight <= 0f ||
+            !visibleBounds.IsValidForCarrier(carrierSize))
+        {
+            return false;
+        }
+
+        return X + visibleBounds.Left >= 0f &&
+            Y + visibleBounds.Top >= 0f &&
+            X + visibleBounds.Right <= viewportWidth &&
+            Y + visibleBounds.Bottom <= viewportHeight;
+    }
+}
+
+public readonly record struct SmbSpriteVisibleBounds(
+    int Left,
+    int Top,
+    int Right,
+    int Bottom)
+{
+    public bool IsValidForCarrier(int carrierSize) =>
+        carrierSize > 0 &&
+        Left >= 0 &&
+        Top >= 0 &&
+        Right > Left &&
+        Bottom > Top &&
+        Right <= carrierSize &&
+        Bottom <= carrierSize;
+}
 
 public sealed record SmbCourseClearSnapshot(
     SmbCourseClearPhase Phase,
@@ -1048,7 +1107,8 @@ public sealed class SmbGame
                 actorWindow.Add(new SmbRenderActor(
                     ResolvePlayerSprite(),
                     playerCarrier.X,
-                    playerCarrier.Y));
+                    playerCarrier.Y,
+                    KeepVisibleHorizontally: true));
             }
 
             foreach (var enemy in enemies)
@@ -1470,7 +1530,12 @@ public sealed class SmbGame
                 break;
             }
         }
-        PlayerX = Math.Max(PlayerX, cameraX);
+        if (PlayerX < cameraX)
+        {
+            PlayerX = cameraX;
+            if (PlayerVelocityX < 0)
+                PlayerVelocityX = 0;
+        }
     }
 
     private void MovePlayerVertical()

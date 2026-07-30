@@ -198,6 +198,22 @@ try {
             Assert-Condition (
                 @($assetManifest.tileFrameSequences.PSObject.Properties).Count -ge 132) (
                 "private SMB manifest is missing exact metatile sequences")
+            $spriteBoundsProperties = @(
+                $assetManifest.spriteVisibleBounds.PSObject.Properties)
+            Assert-Condition ($spriteBoundsProperties.Count -eq 144) (
+                "private SMB manifest must contain 144 actor visible bounds")
+            foreach ($spriteBoundsProperty in $spriteBoundsProperties) {
+                $bounds = $spriteBoundsProperty.Value
+                Assert-Condition (
+                    $bounds.left -ge 0 -and
+                    $bounds.top -ge 0 -and
+                    $bounds.right -gt $bounds.left -and
+                    $bounds.bottom -gt $bounds.top -and
+                    $bounds.right -le 32 -and
+                    $bounds.bottom -le 32) (
+                    "private SMB actor '$($spriteBoundsProperty.Name)' " +
+                    "has invalid visible bounds")
+            }
             $tileEdgeClipProperties = @(
                 $assetManifest.tileEdgeClips.PSObject.Properties)
             Assert-Condition ($tileEdgeClipProperties.Count -gt 0) (

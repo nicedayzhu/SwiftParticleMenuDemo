@@ -392,6 +392,92 @@ if (File.Exists(localCampaignPath))
             SmbGame.ActorCarrierPixels -
             13 * SmbGame.TilePixels) < 0.01f,
         "player sprite carrier bottom must align with the WORLD 1-1 ground");
+    var smallMarioVisibleBounds = new SmbSpriteVisibleBounds(
+        Left: 10,
+        Top: 16,
+        Right: 22,
+        Bottom: 32);
+    var leftEdgeActor = new SmbRenderActor(
+        SmbSpriteKey.GoombaWalk1,
+        X: -smallMarioVisibleBounds.Left,
+        Y: -smallMarioVisibleBounds.Top);
+    Assert(
+        leftEdgeActor.HasVisiblePixelsInsideViewport(
+            SmbGame.ViewportWidthPixels,
+            SmbGame.ViewportHeightPixels,
+            SmbGame.ActorCarrierPixels,
+            smallMarioVisibleBounds),
+        "transparent carrier padding may cross the viewport edge");
+    Assert(
+        !(leftEdgeActor with
+        {
+            X = leftEdgeActor.X - 0.01f,
+        }).HasVisiblePixelsInsideViewport(
+            SmbGame.ViewportWidthPixels,
+            SmbGame.ViewportHeightPixels,
+            SmbGame.ActorCarrierPixels,
+            smallMarioVisibleBounds),
+        "an actor with visible pixels crossing the left edge must be culled");
+    var rightEdgeActor = leftEdgeActor with
+    {
+        X = SmbGame.ViewportWidthPixels -
+            smallMarioVisibleBounds.Right,
+        Y = SmbGame.ViewportHeightPixels -
+            smallMarioVisibleBounds.Bottom,
+    };
+    Assert(
+        rightEdgeActor.HasVisiblePixelsInsideViewport(
+            SmbGame.ViewportWidthPixels,
+            SmbGame.ViewportHeightPixels,
+            SmbGame.ActorCarrierPixels,
+            smallMarioVisibleBounds),
+        "visible pixels touching the right/bottom edge must remain visible");
+    Assert(
+        !(rightEdgeActor with
+        {
+            X = rightEdgeActor.X + 0.01f,
+        }).HasVisiblePixelsInsideViewport(
+            SmbGame.ViewportWidthPixels,
+            SmbGame.ViewportHeightPixels,
+            SmbGame.ActorCarrierPixels,
+            smallMarioVisibleBounds),
+        "an actor with visible pixels crossing the right edge must be culled");
+    var playerEdgeActor = new SmbRenderActor(
+        SmbSpriteKey.PlayerSmallRun2Left,
+        X: -10f,
+        Y: 0f,
+        KeepVisibleHorizontally: true);
+    var clampedPlayerEdgeActor =
+        playerEdgeActor.ClampVisiblePixelsHorizontally(
+            SmbGame.ViewportWidthPixels,
+            SmbGame.ActorCarrierPixels,
+            smallMarioVisibleBounds);
+    Assert(
+        Math.Abs(
+            clampedPlayerEdgeActor.X +
+            smallMarioVisibleBounds.Left) < 0.001f &&
+        clampedPlayerEdgeActor.HasVisiblePixelsInsideViewport(
+            SmbGame.ViewportWidthPixels,
+            SmbGame.ViewportHeightPixels,
+            SmbGame.ActorCarrierPixels,
+            smallMarioVisibleBounds),
+        "player animation frames must remain visible at the left viewport edge");
+
+    var leftBoundaryGame =
+        new SmbGame(SmbCampaign.CreateDevelopmentCampaign());
+    for (var frame = 0; frame < 240; frame++)
+        leftBoundaryGame.Step(new SmbInput(Left: true));
+    var leftBoundarySnapshot =
+        leftBoundaryGame.BuildRenderSnapshot();
+    Assert(
+        leftBoundaryGame.PlayerX == leftBoundaryGame.CameraX &&
+        leftBoundaryGame.PlayerVelocityX == 0 &&
+        !leftBoundaryGame.PlayerFacesRight &&
+        leftBoundarySnapshot.Actors[0].Sprite ==
+            SmbSpriteKey.PlayerSmallIdleLeft &&
+        leftBoundarySnapshot.Actors[0].KeepVisibleHorizontally,
+        "repeated left input at the camera wall must clamp position, " +
+        "clear speed, and render the left-facing idle player");
 
     var localManifestPath = Path.GetFullPath(
         Path.Combine(
@@ -410,6 +496,11 @@ if (File.Exists(localCampaignPath))
     Assert(
         manifestRoot.GetProperty("spriteSequences").EnumerateObject().Count() == 144,
         "runtime manifest actor atlas coverage changed");
+    Assert(
+        manifestRoot.GetProperty("spriteVisibleBounds")
+            .EnumerateObject()
+            .Count() == 144,
+        "runtime manifest must contain visible bounds for every actor sprite");
     Assert(
         manifestRoot.GetProperty("musicTracks").EnumerateObject().Count() == 16,
         "runtime manifest must contain all 16 music tracks");

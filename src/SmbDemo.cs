@@ -922,17 +922,31 @@ public sealed partial class SwiftParticleMenuDemoPlugin
         }
 
         var actors = snapshot.Actors
-            .Where(actor =>
-                actor.Visible &&
-                actor.X > -32f &&
-                actor.X < SmbGame.ViewportWidthPixels + 32f &&
-                actor.Y > -32f &&
-                actor.Y < SmbGame.ViewportHeightPixels + 32f)
+            .Select(actor =>
+            {
+                var visibleBounds =
+                    smbAssets.ResolveSpriteVisibleBounds(actor.Sprite);
+                var viewportActor =
+                    actor.ClampVisiblePixelsHorizontally(
+                        SmbGame.ViewportWidthPixels,
+                        SmbGame.ActorCarrierPixels,
+                        visibleBounds);
+                return (
+                    Actor: viewportActor,
+                    VisibleBounds: visibleBounds);
+            })
+            .Where(candidate =>
+                candidate.Actor.HasVisiblePixelsInsideViewport(
+                    SmbGame.ViewportWidthPixels,
+                    SmbGame.ViewportHeightPixels,
+                    SmbGame.ActorCarrierPixels,
+                    candidate.VisibleBounds))
             .Take(SmbActorSlots)
-            .Select(actor => new SmbActorFrame(
-                MathF.Floor(actor.X),
-                MathF.Floor(actor.Y),
-                smbAssets.ResolveSpriteSequence(actor.Sprite)))
+            .Select(candidate => new SmbActorFrame(
+                MathF.Floor(candidate.Actor.X),
+                MathF.Floor(candidate.Actor.Y),
+                smbAssets.ResolveSpriteSequence(
+                    candidate.Actor.Sprite)))
             .ToArray();
         for (var group = 0; group < SmbActorGroups; group++)
         {
@@ -1483,6 +1497,9 @@ public sealed partial class SwiftParticleMenuDemoPlugin
             new(StringComparer.OrdinalIgnoreCase);
         public Dictionary<string, int> SpriteSequences { get; set; } =
             new(StringComparer.OrdinalIgnoreCase);
+        public Dictionary<string, SmbSpriteVisibleBounds> SpriteVisibleBounds
+            { get; set; } =
+            new(StringComparer.OrdinalIgnoreCase);
         public Dictionary<string, string> EventSounds { get; set; } =
             new(StringComparer.OrdinalIgnoreCase);
         public Dictionary<string, SmbMusicTrackManifest> MusicTracks { get; set; } =
@@ -1576,6 +1593,16 @@ public sealed partial class SwiftParticleMenuDemoPlugin
                         false,
                         $"sprite sequence missing: {sprite}");
                 }
+                if (!source.SpriteVisibleBounds.TryGetValue(
+                        sprite.ToString(),
+                        out var visibleBounds) ||
+                    !visibleBounds.IsValidForCarrier(
+                        SmbGame.ActorCarrierPixels))
+                {
+                    return source.WithReadiness(
+                        false,
+                        $"sprite visible bounds missing or invalid: {sprite}");
+                }
             }
             foreach (var eventSound in source.EventSounds)
             {
@@ -1635,6 +1662,7 @@ public sealed partial class SwiftParticleMenuDemoPlugin
             TileSequences = CaseInsensitiveCopy(TileSequences);
             TileFrameSequences = CaseInsensitiveCopy(TileFrameSequences);
             SpriteSequences = CaseInsensitiveCopy(SpriteSequences);
+            SpriteVisibleBounds = CaseInsensitiveCopy(SpriteVisibleBounds);
             EventSounds = CaseInsensitiveCopy(EventSounds);
             MusicTracks = CaseInsensitiveCopy(MusicTracks);
             TileEdgeClips = CaseInsensitiveCopy(TileEdgeClips);
@@ -1760,6 +1788,14 @@ public sealed partial class SwiftParticleMenuDemoPlugin
             SpriteSequences.TryGetValue(sprite.ToString(), out var sequence)
                 ? sequence
                 : 0;
+
+        public SmbSpriteVisibleBounds ResolveSpriteVisibleBounds(
+            SmbSpriteKey sprite) =>
+            SpriteVisibleBounds.TryGetValue(
+                sprite.ToString(),
+                out var visibleBounds)
+                ? visibleBounds
+                : default;
 
         private SmbAssetManifest WithReadiness(bool ready, string reason)
         {
