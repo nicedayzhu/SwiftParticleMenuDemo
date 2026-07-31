@@ -118,10 +118,19 @@ try {
                 Get-ChildItem -LiteralPath $soundRoot -File -Filter "blackjack_*.mp3")
             Assert-Condition ($blackjackMaterials.Count -eq 7) (
                 "Blackjack must generate exactly 7 VTEX sources; found $($blackjackMaterials.Count)")
-            Assert-Condition ($blackjackParticles.Count -eq 29) (
-                "Blackjack must generate exactly 29 VPCF sources; found $($blackjackParticles.Count)")
+            Assert-Condition ($blackjackParticles.Count -eq 31) (
+                "Blackjack must generate exactly 31 VPCF sources; found $($blackjackParticles.Count)")
             Assert-Condition ($blackjackSounds.Count -eq 9) (
                 "Blackjack must include exactly 9 MP3 sources; found $($blackjackSounds.Count)")
+
+            $dealCardRoot = Join-Path $particleRoot "blackjack_deal_card_root.vpcf"
+            $dealCardRootContent = Get-Content -Raw -LiteralPath $dealCardRoot
+            Assert-Condition (
+                $dealCardRootContent -match 'm_flDepthSortBias\s*=\s*2\.000000') (
+                "Blackjack deal-card root must render in front of hand and outcome roots")
+            Assert-Condition (
+                $dealCardRootContent.Contains('blackjack_deal_card.vpcf')) (
+                "Blackjack deal-card root is missing its single-card child")
 
             foreach ($previewName in @(
                     "blackjack_demo.png",
@@ -132,6 +141,19 @@ try {
                     "Blackjack preview was not generated: $previewName")
             }
         }
+    }
+
+    Invoke-VerificationStep "Run deterministic Blackjack core smoke tests" {
+        $blackjackTestProject = Join-Path $projectRoot (
+            "tests\BlackjackCoreSmoke\BlackjackCoreSmoke.csproj")
+        dotnet run --project $blackjackTestProject --nologo
+        Assert-Condition ($LASTEXITCODE -eq 0) "Blackjack core smoke tests failed"
+        $testExecutables = @(
+            Get-ChildItem -LiteralPath (
+                Join-Path $projectRoot "tests\BlackjackCoreSmoke") `
+                -Recurse -File -Filter "*.exe" -ErrorAction SilentlyContinue)
+        Assert-Condition ($testExecutables.Count -eq 0) (
+            "Blackjack smoke tests must not emit a Windows EXE apphost")
     }
 
     Invoke-VerificationStep "Run deterministic smb core smoke tests" {

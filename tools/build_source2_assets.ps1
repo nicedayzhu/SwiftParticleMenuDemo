@@ -371,12 +371,12 @@ function Assert-BlackjackAssetContract {
     $soundSources = @(
         Get-ChildItem -LiteralPath $blackjackSourceSoundDir -File -Filter "blackjack_*.mp3")
     if ($materialSources.Count -ne 7 -or
-        $particleSources.Count -ne 29 -or
+        $particleSources.Count -ne 31 -or
         $soundSources.Count -ne 9) {
         throw (
             "Blackjack source contract is incomplete: " +
             "$($materialSources.Count)/7 VTEX, " +
-            "$($particleSources.Count)/29 VPCF, " +
+            "$($particleSources.Count)/31 VPCF, " +
             "$($soundSources.Count)/9 MP3.")
     }
 

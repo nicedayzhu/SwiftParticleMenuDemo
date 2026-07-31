@@ -223,7 +223,7 @@ function New-BlackjackPanelBitmap {
 
             $graphics.DrawString("BLACKJACK", $titleFont, $whiteBrush, 174, 58)
             $graphics.DrawString(
-                "THE HOUSE TABLE  •  DEALER STANDS ON 17",
+                "PRIVATE TABLE  •  1 DECK  •  DEALER STANDS ON 17",
                 $smallFont,
                 $mutedBrush,
                 177,
@@ -1430,6 +1430,22 @@ foreach ($owner in @("dealer", "player")) {
             -Path (Join-Path $ParticleDir ("blackjack_{0}_cards_{1}_root.vpcf" -f $owner, ($group + 1)))
     }
 }
+
+# A dedicated foreground card lets HIT animate one new card independently.
+# CP16.x selects its face while CP33.xy moves the carrier from the shoe to
+# the exact player-hand slot. The persistent hand roots stay still and reveal
+# the card only after this transition finishes.
+New-BlackjackSequenceSlotParticle `
+    -TextureName "blackjack_cards" `
+    -SlotIndex 0 `
+    -CenterX 512 `
+    -CenterY 512 `
+    -Path (Join-Path $ParticleDir "blackjack_deal_card.vpcf")
+New-BlackjackRootParticle `
+    -TextureName "blackjack_transparent" `
+    -DepthSortBias 2 `
+    -ChildNames @("blackjack_deal_card.vpcf") `
+    -Path (Join-Path $ParticleDir "blackjack_deal_card_root.vpcf")
 
 $scoreSlots = @(
     @{ Name = "dealer"; X = 164; Y = 316 },

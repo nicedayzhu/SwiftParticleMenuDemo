@@ -22,6 +22,8 @@ public sealed partial class SwiftParticleMenuDemoPlugin
         "particles/swift_particle_menu/blackjack_player_cards_1_root.vpcf";
     private const string BlackjackPlayerCards2RootParticle =
         "particles/swift_particle_menu/blackjack_player_cards_2_root.vpcf";
+    private const string BlackjackDealCardRootParticle =
+        "particles/swift_particle_menu/blackjack_deal_card_root.vpcf";
     private const string BlackjackScoreRootParticle =
         "particles/swift_particle_menu/blackjack_score_root.vpcf";
     private const string BlackjackOutcomeRootParticle =
@@ -50,7 +52,14 @@ public sealed partial class SwiftParticleMenuDemoPlugin
     private const long BlackjackInputDebounceMs = 200;
     private const long BlackjackPanelOpenAnimationMs = 320;
     private const long BlackjackCardDealAnimationMs = 260;
+    private const long BlackjackHitDealAnimationMs = 420;
     private const long BlackjackScoreAnimationMs = 220;
+    private const float BlackjackDealOriginX = 1.28f;
+    private const float BlackjackDealOriginY = 0.30f;
+    private const float BlackjackDealArcHeight = 0.18f;
+    private const float BlackjackFirstCardCenterX = -0.7578125f;
+    private const float BlackjackCardCenterStepX = 0.3125f;
+    private const float BlackjackPlayerCardCenterY = -0.40625f;
     private const string BlackjackShuffleSound =
         "sounds/dagou/blackjack/blackjack_shuffle.vsnd";
     private const string BlackjackCardSound =
@@ -92,7 +101,7 @@ public sealed partial class SwiftParticleMenuDemoPlugin
     [Command(
         "blackjack",
         registerRaw: true,
-        helpText: "Open the single-player particle blackjack demo.")]
+        helpText: "Open a private player-versus-dealer particle blackjack table.")]
     public void BlackjackCommand(ICommandContext context)
     {
         ToggleBlackjackFromCommand(context);
@@ -101,7 +110,7 @@ public sealed partial class SwiftParticleMenuDemoPlugin
     [Command(
         "bj",
         registerRaw: true,
-        helpText: "Alias for the single-player particle blackjack demo.")]
+        helpText: "Alias for the private player-versus-dealer blackjack table.")]
     public void BlackjackAliasCommand(ICommandContext context)
     {
         ToggleBlackjackFromCommand(context);
@@ -116,10 +125,12 @@ public sealed partial class SwiftParticleMenuDemoPlugin
             BlackjackDealerCards2RootParticle,
             BlackjackPlayerCards1RootParticle,
             BlackjackPlayerCards2RootParticle,
+            BlackjackDealCardRootParticle,
             BlackjackScoreRootParticle,
             BlackjackOutcomeRootParticle,
             "particles/swift_particle_menu/blackjack_highlight_hit.vpcf",
             "particles/swift_particle_menu/blackjack_highlight_stand.vpcf",
+            "particles/swift_particle_menu/blackjack_deal_card.vpcf",
             "particles/swift_particle_menu/blackjack_score_dealer.vpcf",
             "particles/swift_particle_menu/blackjack_score_player.vpcf",
             "particles/swift_particle_menu/blackjack_score_status.vpcf",
@@ -281,6 +292,18 @@ public sealed partial class SwiftParticleMenuDemoPlugin
                     BlackjackPlayerCards2RootParticle,
                     eye,
                     ResolveCardGroupSequences(session.Game, dealer: false, groupIndex: 1))));
+            session.DealCardRoot = session.Track(
+                Core.EntitySystem.GetRefEHandle(SpawnBlackjackSequenceRoot(
+                    player.Slot,
+                    BlackjackDealCardRootParticle,
+                    eye,
+                    [BlackjackBlankSequence])));
+            ApplyBlackjackAnimationFrame(
+                session.DealCardRoot.Particle!,
+                BlackjackPanelScale,
+                0f,
+                BlackjackDealOriginX,
+                BlackjackDealOriginY);
             session.ScoreRoot = session.Track(
                 Core.EntitySystem.GetRefEHandle(SpawnBlackjackSequenceRoot(
                     player.Slot,
@@ -518,7 +541,8 @@ public sealed partial class SwiftParticleMenuDemoPlugin
     private void ActivateBlackjackSelection(BlackjackSession session, string source)
     {
         var now = Environment.TickCount64;
-        if (session.HoverIndex < 0 ||
+        if (session.ActionLocked ||
+            session.HoverIndex < 0 ||
             now - session.LastActivatedAtMs < BlackjackInputDebounceMs)
         {
             return;
@@ -534,6 +558,7 @@ public sealed partial class SwiftParticleMenuDemoPlugin
             if (session.HoverIndex == 0)
             {
                 session.Game.StartNewRound();
+                ResetBlackjackDealCard(session);
                 ApplyBlackjackGameState(
                     session,
                     BlackjackVisualTransition.NewRound);
@@ -558,29 +583,106 @@ public sealed partial class SwiftParticleMenuDemoPlugin
             : BlackjackVisualTransition.Stand;
         if (transition == BlackjackVisualTransition.Hit)
         {
-            session.Game.Hit();
-            ApplyBlackjackGameState(
-                session,
-                transition);
+            var cardIndex = session.Game.PlayerHand.Count;
+            var dealtCard = session.Game.Hit();
+            if (dealtCard is not null &&
+                QueueBlackjackHitDealAnimation(
+                    session,
+                    cardIndex,
+                    dealtCard.Value,
+                    () => FinishBlackjackAction(session, transition, source)))
+            {
+                QueueBlackjackAudio(session, transition);
+                return;
+            }
         }
         else
         {
             session.Game.Stand();
-            ApplyBlackjackGameState(
-                session,
-                transition);
         }
 
+        FinishBlackjackAction(session, transition, source);
         QueueBlackjackAudio(session, transition);
+    }
+
+    private void FinishBlackjackAction(
+        BlackjackSession session,
+        BlackjackVisualTransition transition,
+        string source)
+    {
+        if (session.Closing)
+            return;
+
+        ApplyBlackjackGameState(session, transition);
+        session.ActionLocked = false;
+        var player = Core.PlayerManager.GetPlayer(session.Slot);
+        if (player?.IsValid != true)
+            return;
+
         SendBlackjackRoundSummary(player, session.Game, includeControls: false);
         Logger.LogInformation(
             "BLACKJACK_ACTION slot={Slot} action={Action} source={Source} playerScore={PlayerScore} dealerScore={DealerScore} outcome={Outcome}.",
             session.Slot,
-            session.HoverIndex == 0 ? "hit" : "stand",
+            transition == BlackjackVisualTransition.Hit ? "hit" : "stand",
             source,
             session.Game.PlayerScore.Total,
             session.Game.DealerScore.Total,
             session.Game.Outcome);
+    }
+
+    private static bool QueueBlackjackHitDealAnimation(
+        BlackjackSession session,
+        int cardIndex,
+        BlackjackCard dealtCard,
+        Action onCompleted)
+    {
+        if (cardIndex < 0 ||
+            cardIndex >= BlackjackGame.MaximumVisibleCardsPerHand ||
+            session.DealCardRoot?.Particle?.IsValidEntity != true)
+        {
+            return false;
+        }
+
+        ApplyBlackjackSequenceState(
+            session.DealCardRoot.Particle,
+            [dealtCard.Sequence]);
+        session.ActionLocked = true;
+        QueueBlackjackAnimation(
+            session,
+            session.DealCardRoot,
+            Environment.TickCount64,
+            BlackjackHitDealAnimationMs,
+            BlackjackPanelScale * 0.82f,
+            BlackjackPanelScale,
+            0.10f,
+            1f,
+            BlackjackDealOriginX,
+            BlackjackDealOriginY,
+            BlackjackFirstCardCenterX + (cardIndex * BlackjackCardCenterStepX),
+            BlackjackPlayerCardCenterY,
+            overshoot: true,
+            arcHeight: BlackjackDealArcHeight,
+            onCompleted: () =>
+            {
+                ResetBlackjackDealCard(session);
+                onCompleted();
+            });
+        return true;
+    }
+
+    private static void ResetBlackjackDealCard(BlackjackSession session)
+    {
+        var particle = session.DealCardRoot?.Particle;
+        if (particle?.IsValidEntity != true)
+            return;
+
+        ApplyBlackjackSequenceState(particle, [BlackjackBlankSequence]);
+        ApplyBlackjackAnimationFrame(
+            particle,
+            BlackjackPanelScale,
+            0f,
+            BlackjackDealOriginX,
+            BlackjackDealOriginY);
     }
 
     private void ApplyBlackjackGameState(
@@ -679,25 +781,6 @@ public sealed partial class SwiftParticleMenuDemoPlugin
 
             case BlackjackVisualTransition.Hit:
             {
-                var groupIndex = Math.Clamp(
-                    (session.Game.PlayerHand.Count - 1) / 4,
-                    0,
-                    session.PlayerCardGroups.Length - 1);
-                QueueBlackjackAnimation(
-                    session,
-                    session.PlayerCardGroups[groupIndex],
-                    now,
-                    BlackjackCardDealAnimationMs,
-                    BlackjackPanelScale * 0.76f,
-                    BlackjackPanelScale,
-                    0.15f,
-                    1f,
-                    0.24f,
-                    0.05f,
-                    0f,
-                    0f,
-                    overshoot: true);
-
                 if (!session.Game.IsPlaying)
                 {
                     QueueBlackjackHandAnimations(
@@ -946,7 +1029,9 @@ public sealed partial class SwiftParticleMenuDemoPlugin
         float toX,
         float toY,
         bool overshoot,
-        bool replaceExisting = true)
+        bool replaceExisting = true,
+        float arcHeight = 0f,
+        Action? onCompleted = null)
     {
         if (particleRef?.Particle?.IsValidEntity != true)
             return;
@@ -968,7 +1053,9 @@ public sealed partial class SwiftParticleMenuDemoPlugin
             fromY,
             toX,
             toY,
-            overshoot);
+            overshoot,
+            arcHeight,
+            onCompleted);
         session.Animations.Add(animation);
         ApplyBlackjackAnimationFrame(
             particleRef.Particle,
@@ -989,6 +1076,7 @@ public sealed partial class SwiftParticleMenuDemoPlugin
             if (particle?.IsValidEntity != true)
             {
                 session.Animations.RemoveAt(index);
+                animation.OnCompleted?.Invoke();
                 continue;
             }
             if (now < animation.StartAtMs)
@@ -1005,16 +1093,18 @@ public sealed partial class SwiftParticleMenuDemoPlugin
             var scaleProgress = animation.Overshoot
                 ? EaseOutBack(progress)
                 : eased;
+            var arcOffset = MathF.Sin(MathF.PI * progress) * animation.ArcHeight;
             ApplyBlackjackAnimationFrame(
                 particle,
                 Lerp(animation.FromScale, animation.ToScale, scaleProgress),
                 Lerp(animation.FromAlpha, animation.ToAlpha, eased),
                 Lerp(animation.FromX, animation.ToX, eased),
-                Lerp(animation.FromY, animation.ToY, eased));
+                Lerp(animation.FromY, animation.ToY, eased) + arcOffset);
 
             if (progress >= 1f)
             {
                 session.Animations.RemoveAt(index);
+                animation.OnCompleted?.Invoke();
                 continue;
             }
 
@@ -1041,15 +1131,19 @@ public sealed partial class SwiftParticleMenuDemoPlugin
                 break;
 
             case BlackjackVisualTransition.Hit:
-                QueueBlackjackSound(session, BlackjackCardSound, now);
+                QueueBlackjackSound(session, BlackjackCardSound, now + 70);
                 if (!session.Game.IsPlaying &&
                     session.Game.Outcome != BlackjackOutcome.PlayerBust)
                 {
-                    QueueBlackjackDealerAudio(session, now + 120);
+                    QueueBlackjackDealerAudio(
+                        session,
+                        now + BlackjackHitDealAnimationMs + 100);
                 }
                 else
                 {
-                    QueueBlackjackOutcomeSound(session, now + 360);
+                    QueueBlackjackOutcomeSound(
+                        session,
+                        now + BlackjackHitDealAnimationMs + 120);
                 }
                 break;
 
@@ -1453,6 +1547,7 @@ public sealed partial class SwiftParticleMenuDemoPlugin
         public BlackjackParticleRef? Panel { get; set; }
         public BlackjackParticleRef?[] DealerCardGroups { get; } = new BlackjackParticleRef?[2];
         public BlackjackParticleRef?[] PlayerCardGroups { get; } = new BlackjackParticleRef?[2];
+        public BlackjackParticleRef? DealCardRoot { get; set; }
         public BlackjackParticleRef? ScoreRoot { get; set; }
         public BlackjackParticleRef? OutcomeRoot { get; set; }
         public List<BlackjackOverlayAnimation> Animations { get; } = [];
@@ -1466,6 +1561,7 @@ public sealed partial class SwiftParticleMenuDemoPlugin
         public int SentHoverIndex { get; set; } = -1;
         public long LastActivatedAtMs { get; set; }
         public long LastTransmitRefreshAtMs { get; set; }
+        public bool ActionLocked { get; set; }
         public bool Closing { get; set; }
 
         public BlackjackParticleRef Track(CHandle<CParticleSystem> handle)
@@ -1494,7 +1590,9 @@ public sealed partial class SwiftParticleMenuDemoPlugin
         float FromY,
         float ToX,
         float ToY,
-        bool Overshoot);
+        bool Overshoot,
+        float ArcHeight,
+        Action? OnCompleted);
 
     private sealed record BlackjackSoundCue(
         string SoundPath,
@@ -1507,203 +1605,4 @@ public sealed partial class SwiftParticleMenuDemoPlugin
         Stand
     }
 
-    private sealed class BlackjackGame(Random random)
-    {
-        public const int MaximumVisibleCardsPerHand = 8;
-
-        private readonly Random random = random;
-        private readonly List<BlackjackCard> deck = [];
-        private int drawIndex;
-
-        public List<BlackjackCard> PlayerHand { get; } = [];
-        public List<BlackjackCard> DealerHand { get; } = [];
-        public BlackjackOutcome Outcome { get; private set; } = BlackjackOutcome.Playing;
-        public bool IsPlaying => Outcome == BlackjackOutcome.Playing;
-        public bool IsDealerHoleRevealed => !IsPlaying;
-        public BlackjackScore PlayerScore => Evaluate(PlayerHand);
-        public BlackjackScore DealerScore => Evaluate(DealerHand);
-        public BlackjackScore VisibleDealerScore =>
-            DealerHand.Count == 0
-                ? default
-                : Evaluate([DealerHand[0]]);
-
-        public void StartNewRound()
-        {
-            BuildAndShuffleDeck();
-            PlayerHand.Clear();
-            DealerHand.Clear();
-            Outcome = BlackjackOutcome.Playing;
-
-            PlayerHand.Add(Draw());
-            DealerHand.Add(Draw());
-            PlayerHand.Add(Draw());
-            DealerHand.Add(Draw());
-
-            var playerBlackjack = PlayerScore.Total == 21;
-            var dealerBlackjack = DealerScore.Total == 21;
-            if (playerBlackjack && dealerBlackjack)
-            {
-                Outcome = BlackjackOutcome.BlackjackPush;
-            }
-            else if (playerBlackjack)
-            {
-                Outcome = BlackjackOutcome.PlayerBlackjack;
-            }
-            else if (dealerBlackjack)
-            {
-                Outcome = BlackjackOutcome.DealerBlackjack;
-            }
-        }
-
-        public void Hit()
-        {
-            if (!IsPlaying)
-                return;
-
-            PlayerHand.Add(Draw());
-            var score = PlayerScore.Total;
-            if (score > 21)
-            {
-                Outcome = BlackjackOutcome.PlayerBust;
-            }
-            else if (score == 21)
-            {
-                ResolveDealer();
-            }
-        }
-
-        public void Stand()
-        {
-            if (IsPlaying)
-            {
-                ResolveDealer();
-            }
-        }
-
-        private void ResolveDealer()
-        {
-            while (DealerScore.Total < 17)
-            {
-                DealerHand.Add(Draw());
-            }
-
-            var dealerTotal = DealerScore.Total;
-            var playerTotal = PlayerScore.Total;
-            Outcome = dealerTotal > 21
-                ? BlackjackOutcome.DealerBust
-                : playerTotal > dealerTotal
-                    ? BlackjackOutcome.PlayerWin
-                    : playerTotal < dealerTotal
-                        ? BlackjackOutcome.DealerWin
-                        : BlackjackOutcome.Push;
-        }
-
-        private void BuildAndShuffleDeck()
-        {
-            deck.Clear();
-            drawIndex = 0;
-            foreach (var suit in Enum.GetValues<BlackjackSuit>())
-            {
-                for (var rank = 1; rank <= 13; rank++)
-                {
-                    deck.Add(new BlackjackCard(rank, suit));
-                }
-            }
-
-            for (var index = deck.Count - 1; index > 0; index--)
-            {
-                var swapIndex = random.Next(index + 1);
-                (deck[index], deck[swapIndex]) = (deck[swapIndex], deck[index]);
-            }
-        }
-
-        private BlackjackCard Draw()
-        {
-            if (drawIndex >= deck.Count)
-            {
-                throw new InvalidOperationException("The blackjack deck is empty.");
-            }
-
-            return deck[drawIndex++];
-        }
-
-        private static BlackjackScore Evaluate(IReadOnlyList<BlackjackCard> hand)
-        {
-            var total = 0;
-            var aces = 0;
-            foreach (var card in hand)
-            {
-                if (card.Rank == 1)
-                {
-                    aces++;
-                    total += 11;
-                }
-                else
-                {
-                    total += Math.Min(card.Rank, 10);
-                }
-            }
-
-            var isSoft = aces > 0;
-            while (total > 21 && aces > 0)
-            {
-                total -= 10;
-                aces--;
-            }
-
-            return new BlackjackScore(total, isSoft && aces > 0);
-        }
-    }
-
-    private readonly record struct BlackjackCard(int Rank, BlackjackSuit Suit)
-    {
-        public int Sequence => ((int)Suit * 13) + (Rank - 1);
-
-        public string ShortName
-        {
-            get
-            {
-                var rank = Rank switch
-                {
-                    1 => "A",
-                    11 => "J",
-                    12 => "Q",
-                    13 => "K",
-                    _ => Rank.ToString()
-                };
-                var suit = Suit switch
-                {
-                    BlackjackSuit.Clubs => "♣",
-                    BlackjackSuit.Diamonds => "♦",
-                    BlackjackSuit.Hearts => "♥",
-                    BlackjackSuit.Spades => "♠",
-                    _ => "?"
-                };
-                return rank + suit;
-            }
-        }
-    }
-
-    private readonly record struct BlackjackScore(int Total, bool IsSoft);
-
-    private enum BlackjackSuit
-    {
-        Clubs,
-        Diamonds,
-        Hearts,
-        Spades
-    }
-
-    private enum BlackjackOutcome
-    {
-        Playing,
-        PlayerBlackjack,
-        DealerBlackjack,
-        BlackjackPush,
-        PlayerBust,
-        DealerBust,
-        PlayerWin,
-        DealerWin,
-        Push
-    }
 }
