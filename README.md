@@ -6,10 +6,6 @@ SwiftParticleMenuDemo is a SwiftlyS2 example that implements a CS2 particle menu
 
 The same plugin also includes a private four-tile entertainment sound menu. Enter `!box`, move the mouse to select a tile, and press `E` or `Mouse1` to play its bundled sound. See the [Box Sound feature guide](docs/box-sound-feature_CN.md).
 
-It also contains a server-authoritative single-player blackjack demo. On
-2026-07-27 its current visual, input, animation, sound, and result flow passed
-an in-game acceptance test. See the [Chinese blackjack guide](docs/blackjack-demo_CN.md).
-
 ![Box Sound menu running in CS2](docs/images/box-sound-menu-in-game.png)
 
 The recommended player entry point is the chat command:
@@ -22,11 +18,6 @@ The player must be alive. After the menu opens, move the mouse to control the cu
 
 > This repository is a menu framework and resource-pipeline example. Most developers only edit `menu_definition.json` and register leaf callbacks in `RegisterMenuHandlers()` in `src/MenuActions.cs`; pagination, submenu navigation, and Source 2 resources are generated automatically. Start with the [Menu Customization Guide](docs/menu-customization-guide.md).
 
-> The project distinguishes implementation, automated verification,
-> ResourceCompiler verification, and in-game acceptance. See the
-> [technical whitepaper](docs/technical-whitepaper_CN.md) for the current
-> evidence boundaries.
-
 ## In-Game Preview
 
 | Page 1: item hover | Page 2: footer hover |
@@ -35,8 +26,6 @@ The player must be alive. After the menu opens, move the mouse to control the cu
 
 ## Current Features
 
-- `!bj` or `!blackjack` opens the in-game-accepted single-player blackjack demo with animated dealing/results and event-timed sound.
-- `!smb` opens the 60 Hz private Super Mario Bros. campaign with all 32 formal courses plus 13 pipe/bonus/cloud/water/transition areas, four themes, 20 event-sound mappings, and 16 per-player SoundEvent music tracks. Area routes and warp-zone worlds come from the 6502 disassembly; `S` enters pipes. It includes flagpole/castle/final settlement flows, expanded enemies and platforms, water movement, dynamic WORLD-stage HUD digits, and `F` as the reliable close key that also stops the active music GUID. Seam-free rendering, audible recipient-local music, and `F`-driven music cleanup passed single-client acceptance on 2026-07-28; exhaustive campaign and two-client isolation testing remain separate acceptance work.
 - `!box`, `.box`, or `box` opens a private four-tile sound menu with bundled images and MP3-derived VSND resources.
 - The Box Sound HUD uses one ScreenLocked root particle; CP33/CP34 carry its cursor and hover state, and only changed control points are synchronized.
 - The retained Breakout-case drop, trace, and use-key implementation is disabled in the current direct-open mode.
@@ -63,15 +52,10 @@ The chat hook also accepts `!pmenu`, `.pmenu`, `pmenu`, `!swift_particle_menu`, 
 
 For the sound menu, enter `!box`, select one of the four image tiles, press `E` or `Mouse1` to play it, and press `R` or `Esc` to close.
 
-For blackjack, enter `!bj`, aim at `HIT` or `STAND`, and press `E` or
-`Mouse1`. After settlement, the left target starts a new round and the right
-target closes the table.
-
 ## Commands
 
 | Command | Purpose |
 | --- | --- |
-| `!bj` / `!blackjack` / `bj` / `blackjack` | Open the server-authoritative single-player blackjack demo |
 | `!box` / `.box` / `box` | Open the private four-tile entertainment sound menu |
 | `!pmenu` | Recommended player chat command; opens the custom ScreenLocked menu |
 | `pmenu` / `swift_particle_menu` / `swift_particle_menu_hud` | Console/raw-command entry points for the same custom ScreenLocked menu |
@@ -304,20 +288,13 @@ Other local-build options:
 pwsh -NoProfile -ExecutionPolicy Bypass -File .\build_and_deploy.ps1 -ServerRoot F:\csgoserver_win\cs2 -Cs2Root "F:\Program Files (x86)\Steam\steamapps\common\Counter-Strike Global Offensive"
 pwsh -NoProfile -ExecutionPolicy Bypass -File .\build_and_deploy.ps1 -ForceAssetRebuild -VerboseAssetCompiler
 pwsh -NoProfile -ExecutionPolicy Bypass -File .\build_and_deploy.ps1 -IncludeLegacyAssets
-pwsh -NoProfile -ExecutionPolicy Bypass -File .\build_and_deploy.ps1 -IncludePrivateSmb
 ```
-
-User-supplied private SMB graphics, level, and sound resources are excluded
-from VPKs by default. `-IncludePrivateSmb` is only for the asset owner's local development
-client/server and must not be used for Workshop or public deployment.
 
 Restart the dedicated server/client after changing a local override VPK or its `gameinfo.gi` mount. Workshop deployment instead relies on AddonsManager to download and mount the same Workshop resource for the server and connecting clients.
 
 ## Current Boundaries
 
 - This is not real Panorama UI. There is no DOM or client-side layout engine; a server-side virtual cursor drives a particle.
-- Blackjack's current single-player visual and interaction flow passed an in-game acceptance test on 2026-07-27. Multiplayer matches, systematic edge-case rule tests, two-client isolation, and performance benchmarks remain outside that result.
-- The private SMB runtime enables the 32 extracted formal courses from WORLD 1-1 through 8-4 and 13 attached auxiliary areas. Compact tile atlases use per-area-set global-to-local sequence maps and stay below the ResourceCompiler-safe 920-sequence ceiling. The expanded campaign, music state machine, special enemies, settlement flows, and two-client isolation still require in-game acceptance before any Git commit.
 - The Particle Text runtime supports up to eight developer rows, 21 Unicode glyphs
   per row, and a build-time project-specific atlas. Arbitrary unbounded strings,
   runtime-generated textures, paragraphs, and automatic wrapping remain outside

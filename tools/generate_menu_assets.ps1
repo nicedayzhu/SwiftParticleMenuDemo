@@ -1435,12 +1435,6 @@ New-MenuParticleDefinition `
 New-MenuRootParticleDefinition `
     -Path (Join-Path $particleDir "menu_hud_root.vpcf")
 
-& (Join-Path $PSScriptRoot "generate_blackjack_assets.ps1") `
-    -SourceDeckPath (Join-Path $PSScriptRoot "..\deck_cc0_source.png") `
-    -OutputDir $OutputDir `
-    -ParticleDir $particleDir `
-    -PreviewDir $PreviewDir
-
 Write-Host "Generated menu PNG assets in $OutputDir"
 Write-Host "Generated menu VPCF assets in $particleDir"
 Write-Host "Menu config: $ConfigPath"

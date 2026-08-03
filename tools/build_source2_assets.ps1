@@ -36,17 +36,14 @@ $sourceRoot = Join-Path $projectRoot "resources_src"
 $sourceMaterialDir = Join-Path $sourceRoot "materials\swift_particle_menu"
 $sourceParticleDir = Join-Path $sourceRoot "particles\swift_particle_menu"
 $sourceSoundDir = Join-Path $sourceRoot "sounds\dagou"
-$sourceSoundEventDir = Join-Path $sourceRoot "soundevents"
 $contentAddonRoot = Join-Path $Cs2Root "content\csgo_addons\$AddonName"
 $contentMaterialDir = Join-Path $contentAddonRoot "materials\swift_particle_menu"
 $contentParticleDir = Join-Path $contentAddonRoot "particles\swift_particle_menu"
 $contentSoundDir = Join-Path $contentAddonRoot "sounds\dagou"
-$contentSoundEventDir = Join-Path $contentAddonRoot "soundevents"
 $gameAddonRoot = Join-Path $Cs2Root "game\csgo_addons\$AddonName"
 $gameMaterialDir = Join-Path $gameAddonRoot "materials\swift_particle_menu"
 $gameParticleDir = Join-Path $gameAddonRoot "particles\swift_particle_menu"
 $gameSoundDir = Join-Path $gameAddonRoot "sounds\dagou"
-$gameSoundEventDir = Join-Path $gameAddonRoot "soundevents"
 $gameDir = Join-Path $Cs2Root "game\csgo"
 $resourceCompiler = Join-Path $Cs2Root "game\bin\win64\resourcecompiler.exe"
 
@@ -166,9 +163,7 @@ function Get-CompiledOutputPath {
         [Parameter(Mandatory = $true)][string]$ParticleInputRoot,
         [Parameter(Mandatory = $true)][string]$ParticleOutputRoot,
         [Parameter(Mandatory = $true)][string]$SoundInputRoot,
-        [Parameter(Mandatory = $true)][string]$SoundOutputRoot,
-        [Parameter(Mandatory = $true)][string]$SoundEventInputRoot,
-        [Parameter(Mandatory = $true)][string]$SoundEventOutputRoot
+        [Parameter(Mandatory = $true)][string]$SoundOutputRoot
     )
 
     $sourcePath = [System.IO.Path]::GetFullPath($SourceFile.FullName)
@@ -177,9 +172,6 @@ function Get-CompiledOutputPath {
     $particleRoot = [System.IO.Path]::GetFullPath($ParticleInputRoot).TrimEnd(
         [System.IO.Path]::DirectorySeparatorChar)
     $soundRoot = [System.IO.Path]::GetFullPath($SoundInputRoot).TrimEnd(
-        [System.IO.Path]::DirectorySeparatorChar)
-    $soundEventRoot = [System.IO.Path]::GetFullPath(
-        $SoundEventInputRoot).TrimEnd(
         [System.IO.Path]::DirectorySeparatorChar)
 
     $roots = @(
@@ -197,11 +189,6 @@ function Get-CompiledOutputPath {
             Input = $soundRoot
             Output = $SoundOutputRoot
             Extension = ".vsnd_c"
-        },
-        @{
-            Input = $soundEventRoot
-            Output = $SoundEventOutputRoot
-            Extension = $null
         }
     )
 
@@ -286,7 +273,7 @@ function Assert-BoxSoundAssetContract {
     $particleSources = @(
         Get-ChildItem -LiteralPath $SourceParticleDir -File -Filter "box_sound_*.vpcf")
     $soundSources = @(
-        Get-ChildItem -LiteralPath $SourceSoundDir -File -Filter "*.mp3")
+        Get-ChildItem -LiteralPath $SourceSoundDir -File -Recurse -Filter "*.mp3")
 
     if ($materialSources.Count -ne 9 -or
         $particleSources.Count -ne 10 -or
@@ -348,204 +335,6 @@ function Assert-BoxSoundAssetContract {
         $soundSources.Count)
 }
 
-function Assert-BlackjackAssetContract {
-    param(
-        [Parameter(Mandatory = $true)][string]$SourceMaterialDir,
-        [Parameter(Mandatory = $true)][string]$ContentMaterialDir,
-        [Parameter(Mandatory = $true)][string]$GameMaterialDir,
-        [Parameter(Mandatory = $true)][string]$SourceParticleDir,
-        [Parameter(Mandatory = $true)][string]$ContentParticleDir,
-        [Parameter(Mandatory = $true)][string]$GameParticleDir,
-        [Parameter(Mandatory = $true)][string]$SourceSoundDir,
-        [Parameter(Mandatory = $true)][string]$ContentSoundDir,
-        [Parameter(Mandatory = $true)][string]$GameSoundDir
-    )
-
-    $materialSources = @(
-        Get-ChildItem -LiteralPath $SourceMaterialDir -File -Filter "blackjack_*.vtex")
-    $particleSources = @(
-        Get-ChildItem -LiteralPath $SourceParticleDir -File -Filter "blackjack_*.vpcf")
-    $blackjackSourceSoundDir = Join-Path $SourceSoundDir "blackjack"
-    $blackjackContentSoundDir = Join-Path $ContentSoundDir "blackjack"
-    $blackjackGameSoundDir = Join-Path $GameSoundDir "blackjack"
-    $soundSources = @(
-        Get-ChildItem -LiteralPath $blackjackSourceSoundDir -File -Filter "blackjack_*.mp3")
-    if ($materialSources.Count -ne 7 -or
-        $particleSources.Count -ne 31 -or
-        $soundSources.Count -ne 9) {
-        throw (
-            "Blackjack source contract is incomplete: " +
-            "$($materialSources.Count)/7 VTEX, " +
-            "$($particleSources.Count)/31 VPCF, " +
-            "$($soundSources.Count)/9 MP3.")
-    }
-
-    foreach ($sourceFile in $materialSources) {
-        $contentPath = Join-Path $ContentMaterialDir $sourceFile.Name
-        if (!(Test-FileContentEqual -Source $sourceFile -Destination $contentPath)) {
-            throw "Blackjack material source is stale or missing: $contentPath"
-        }
-
-        $compiledPath = Join-Path $GameMaterialDir ($sourceFile.Name + "_c")
-        if (!(Test-Path -LiteralPath $compiledPath)) {
-            throw "Blackjack compiled material is missing: $compiledPath"
-        }
-    }
-
-    foreach ($sourceFile in $particleSources) {
-        $contentPath = Join-Path $ContentParticleDir $sourceFile.Name
-        if (!(Test-FileContentEqual -Source $sourceFile -Destination $contentPath)) {
-            throw "Blackjack particle source is stale or missing: $contentPath"
-        }
-
-        $compiledPath = Join-Path $GameParticleDir ($sourceFile.Name + "_c")
-        if (!(Test-Path -LiteralPath $compiledPath)) {
-            throw "Blackjack compiled particle is missing: $compiledPath"
-        }
-    }
-
-    foreach ($sourceFile in $soundSources) {
-        $contentPath = Join-Path $blackjackContentSoundDir $sourceFile.Name
-        if (!(Test-FileContentEqual -Source $sourceFile -Destination $contentPath)) {
-            throw "Blackjack MP3 source is stale or missing: $contentPath"
-        }
-
-        $compiledPath = Join-Path $blackjackGameSoundDir (
-            [System.IO.Path]::ChangeExtension($sourceFile.Name, ".vsnd_c"))
-        if (!(Test-Path -LiteralPath $compiledPath)) {
-            throw "Blackjack compiled audio is missing: $compiledPath"
-        }
-
-        $compiledFile = Get-Item -LiteralPath $compiledPath
-        if ($compiledFile.LastWriteTimeUtc -lt $sourceFile.LastWriteTimeUtc) {
-            throw "Blackjack compiled audio is older than its source: $compiledPath"
-        }
-    }
-
-    Write-Host (
-        "Blackjack asset contract verified: {0} VTEX, {1} VPCF, and {2} VSND outputs." -f
-        $materialSources.Count,
-        $particleSources.Count,
-        $soundSources.Count)
-}
-
-function Assert-SmbSoundAssetContract {
-    param(
-        [Parameter(Mandatory = $true)][string]$SourceSoundDir,
-        [Parameter(Mandatory = $true)][string]$ContentSoundDir,
-        [Parameter(Mandatory = $true)][string]$GameSoundDir,
-        [Parameter(Mandatory = $true)][string]$SourceSoundEventDir,
-        [Parameter(Mandatory = $true)][string]$ContentSoundEventDir,
-        [Parameter(Mandatory = $true)][string]$GameSoundEventDir
-    )
-
-    $sourceDir = Join-Path $SourceSoundDir "smb_private"
-    if (!(Test-Path -LiteralPath $sourceDir -PathType Container)) {
-        Write-Host "Private SMB sound pack is not installed; skipping its asset contract."
-        return
-    }
-
-    $contentDir = Join-Path $ContentSoundDir "smb_private"
-    $gameDir = Join-Path $GameSoundDir "smb_private"
-    $wavSources = @(
-        Get-ChildItem -LiteralPath $sourceDir -File -Filter "*.wav")
-    $mp3Sources = @(
-        Get-ChildItem -LiteralPath $sourceDir -File -Filter "*.mp3")
-    $soundSources = @($wavSources + $mp3Sources)
-    if ($soundSources.Count -eq 0) {
-        Write-Host "Private SMB sound pack is empty; skipping its asset contract."
-        return
-    }
-    if ($wavSources.Count -ne 19 -or $mp3Sources.Count -ne 16) {
-        throw (
-            "Private SMB sound source contract is incomplete: " +
-            "$($wavSources.Count)/19 event WAV and " +
-            "$($mp3Sources.Count)/16 music MP3.")
-    }
-
-    foreach ($sourceFile in $soundSources) {
-        $contentPath = Join-Path $contentDir $sourceFile.Name
-        if (!(Test-FileContentEqual -Source $sourceFile -Destination $contentPath)) {
-            throw "Private SMB sound source is stale or missing: $contentPath"
-        }
-
-        $compiledPath = Join-Path $gameDir (
-            [System.IO.Path]::ChangeExtension($sourceFile.Name, ".vsnd_c"))
-        if (!(Test-Path -LiteralPath $compiledPath)) {
-            throw "Private SMB compiled audio is missing: $compiledPath"
-        }
-    }
-
-    $soundEventName = "soundevents_swift_particle_menu_smb.vsndevts"
-    $sourceSoundEvent = Join-Path $SourceSoundEventDir $soundEventName
-    $contentSoundEvent = Join-Path $ContentSoundEventDir $soundEventName
-    $compiledSoundEvent = Join-Path $GameSoundEventDir (
-        $soundEventName + "_c")
-    if (!(Test-Path -LiteralPath $sourceSoundEvent -PathType Leaf)) {
-        throw "Private SMB music sound-event source is missing: $sourceSoundEvent"
-    }
-    if (!(Test-FileContentEqual `
-            -Source (Get-Item -LiteralPath $sourceSoundEvent) `
-            -Destination $contentSoundEvent)) {
-        throw "Private SMB music sound-event content is stale: $contentSoundEvent"
-    }
-    if (!(Test-Path -LiteralPath $compiledSoundEvent -PathType Leaf)) {
-        throw "Private SMB compiled music sound event is missing: $compiledSoundEvent"
-    }
-    $legacyCompiledSoundEvent = Join-Path $GameSoundEventDir (
-        "swift_particle_menu\smb_private_music.vsndevts_c")
-    if (Test-Path -LiteralPath $legacyCompiledSoundEvent) {
-        throw "Legacy undiscoverable SMB sound event remains: $legacyCompiledSoundEvent"
-    }
-    $legacyAddonSoundEvent = Join-Path $GameSoundEventDir (
-        "soundevents_addon.vsndevts_c")
-    if (Test-Path -LiteralPath $legacyAddonSoundEvent) {
-        throw "Legacy collision-prone SMB sound event remains: $legacyAddonSoundEvent"
-    }
-
-    Write-Host (
-        "Private SMB sound asset contract verified: " +
-        "{0} event WAV, {1} music MP3/VSND, and 1 VSNDEVTS output." -f
-        $wavSources.Count,
-        $mp3Sources.Count)
-}
-
-function Remove-StaleSmbCompiledSounds {
-    param(
-        [Parameter(Mandatory = $true)][string]$SourceSoundDir,
-        [Parameter(Mandatory = $true)][string]$GameSoundDir
-    )
-
-    $sourceDir = Join-Path $SourceSoundDir "smb_private"
-    if (!(Test-Path -LiteralPath $sourceDir -PathType Container)) {
-        return
-    }
-
-    $gameDir = Join-Path $GameSoundDir "smb_private"
-    Assert-GeneratedDirectory `
-        -Path $gameDir `
-        -ExpectedParent $GameSoundDir `
-        -ExpectedLeaf "smb_private"
-    if (!(Test-Path -LiteralPath $gameDir -PathType Container)) {
-        return
-    }
-
-    $expected = [System.Collections.Generic.HashSet[string]]::new(
-        [System.StringComparer]::OrdinalIgnoreCase)
-    foreach ($sourceFile in Get-ChildItem -LiteralPath $sourceDir -File |
-        Where-Object { $_.Extension -in @(".mp3", ".wav") }) {
-        [void]$expected.Add(
-            [System.IO.Path]::ChangeExtension($sourceFile.Name, ".vsnd_c"))
-    }
-
-    foreach ($compiledFile in Get-ChildItem -LiteralPath $gameDir -File -Filter "*.vsnd_c") {
-        if (!$expected.Contains($compiledFile.Name)) {
-            Remove-Item -LiteralPath $compiledFile.FullName -Force
-            Write-Host "Removed stale SMB compiled sound: $($compiledFile.Name)"
-        }
-    }
-}
-
 if (!(Test-Path $resourceCompiler)) {
     throw "resourcecompiler.exe not found: $resourceCompiler"
 }
@@ -563,7 +352,6 @@ if ($previousBuildWasInterrupted) {
 
 & (Join-Path $PSScriptRoot "generate_menu_assets.ps1") -OutputDir $sourceMaterialDir -ConfigPath $MenuConfigPath
 & (Join-Path $PSScriptRoot "generate_box_sound_resources.ps1") -ProjectRoot $projectRoot
-New-Item -ItemType Directory -Force -Path $sourceSoundEventDir | Out-Null
 
 # Preserve unchanged content files and compiled outputs. Resourcecompiler can
 # then use its dependency timestamps instead of rebuilding every asset.
@@ -582,73 +370,12 @@ $soundSync = Sync-GeneratedDirectory `
     -Destination $contentSoundDir `
     -ExpectedParent (Join-Path $contentAddonRoot "sounds") `
     -ExpectedLeaf "dagou"
-$soundEventSync = Sync-GeneratedDirectory `
-    -Source $sourceSoundEventDir `
-    -Destination $contentSoundEventDir `
-    -ExpectedParent $contentAddonRoot `
-    -ExpectedLeaf "soundevents"
 
 Write-Host (
     "Content sync: {0} copied, {1} removed, {2} unchanged." -f
-    ($materialSync.Copied + $particleSync.Copied + $soundSync.Copied +
-        $soundEventSync.Copied),
-    ($materialSync.Removed + $particleSync.Removed + $soundSync.Removed +
-        $soundEventSync.Removed),
-    ($materialSync.Unchanged + $particleSync.Unchanged + $soundSync.Unchanged +
-        $soundEventSync.Unchanged))
-
-Remove-StaleSmbCompiledSounds `
-    -SourceSoundDir $sourceSoundDir `
-    -GameSoundDir $gameSoundDir
-
-$sourceSmbMusicSoundEvent = Join-Path $sourceSoundEventDir (
-    "soundevents_swift_particle_menu_smb.vsndevts")
-$compiledSmbMusicSoundEvent = Join-Path $gameSoundEventDir (
-    "soundevents_swift_particle_menu_smb.vsndevts_c")
-if (!(Test-Path -LiteralPath $sourceSmbMusicSoundEvent -PathType Leaf) -and
-    (Test-Path -LiteralPath $compiledSmbMusicSoundEvent -PathType Leaf)) {
-    Remove-Item -LiteralPath $compiledSmbMusicSoundEvent -Force
-    Write-Host "Removed stale SMB compiled music sound event."
-}
-$legacyCompiledSmbMusicSoundEvent = Join-Path $gameSoundEventDir (
-    "swift_particle_menu\smb_private_music.vsndevts_c")
-if (Test-Path -LiteralPath $legacyCompiledSmbMusicSoundEvent -PathType Leaf) {
-    Remove-Item -LiteralPath $legacyCompiledSmbMusicSoundEvent -Force
-    Write-Host "Removed legacy undiscoverable SMB compiled music sound event."
-}
-$legacyAddonSmbMusicSoundEvent = Join-Path $gameSoundEventDir (
-    "soundevents_addon.vsndevts_c")
-if (Test-Path -LiteralPath $legacyAddonSmbMusicSoundEvent -PathType Leaf) {
-    Remove-Item -LiteralPath $legacyAddonSmbMusicSoundEvent -Force
-    Write-Host "Removed legacy collision-prone SMB compiled music sound event."
-}
-
-# Generated SMB atlases use revisioned logical names so a client cannot keep a
-# stale texture/sequence table after a VPK update. Reconcile only SMB-owned
-# compiled outputs whose matching source no longer exists; otherwise retired
-# revisions would stay in the packed VPK indefinitely.
-if (Test-Path -LiteralPath $gameMaterialDir) {
-    foreach ($compiledMaterial in Get-ChildItem -LiteralPath $gameMaterialDir `
-        -File -Filter "smb_private_*.vtex_c") {
-        $sourceName = $compiledMaterial.Name -replace '_c$', ''
-        if (Test-Path -LiteralPath (Join-Path $contentMaterialDir $sourceName)) {
-            continue
-        }
-        Remove-Item -LiteralPath $compiledMaterial.FullName -Force
-        Write-Host "Removed stale SMB compiled material: $($compiledMaterial.Name)"
-    }
-}
-if (Test-Path -LiteralPath $gameParticleDir) {
-    foreach ($compiledParticle in Get-ChildItem -LiteralPath $gameParticleDir `
-        -File -Filter "smb_*.vpcf_c") {
-        $sourceName = $compiledParticle.Name -replace '_c$', ''
-        if (Test-Path -LiteralPath (Join-Path $contentParticleDir $sourceName)) {
-            continue
-        }
-        Remove-Item -LiteralPath $compiledParticle.FullName -Force
-        Write-Host "Removed stale SMB compiled particle: $($compiledParticle.Name)"
-    }
-}
+    ($materialSync.Copied + $particleSync.Copied + $soundSync.Copied),
+    ($materialSync.Removed + $particleSync.Removed + $soundSync.Removed),
+    ($materialSync.Unchanged + $particleSync.Unchanged + $soundSync.Unchanged))
 
 # These exact files belong to retired pagination, diagnostic, or legacy
 # particle sources. They are not compiler sidecars and no active resource
@@ -669,36 +396,8 @@ $obsoleteCompiledOutputs = @(
     (Join-Path $gameMaterialDir "box_sound_highlight.vtex_c"),
     (Join-Path $gameParticleDir "box_sound_highlight.vpcf_c"),
     (Join-Path $gameMaterialDir "box_sound_cursor.vtex_c"),
-    (Join-Path $gameParticleDir "box_sound_cursor.vpcf_c"),
-    (Join-Path $gameParticleDir "smb_actors_root.vpcf_c"),
-    (Join-Path $gameParticleDir "smb_hud_root.vpcf_c"),
-    (Join-Path $gameParticleDir "smb_hud_group_00_root.vpcf_c"),
-    (Join-Path $gameParticleDir "smb_hud_group_01_root.vpcf_c"),
-    (Join-Path $gameParticleDir "smb_hud_digit_11.vpcf_c"),
-    (Join-Path $gameParticleDir "smb_hud_digit_12.vpcf_c"),
-    (Join-Path $gameMaterialDir "smb_private_hud.vtex_c")
+    (Join-Path $gameParticleDir "box_sound_cursor.vpcf_c")
 )
-for ($legacySmbRow = 0; $legacySmbRow -lt 15; $legacySmbRow++) {
-    $obsoleteCompiledOutputs += Join-Path $gameParticleDir (
-        "smb_tile_row_{0:D2}_root.vpcf_c" -f $legacySmbRow)
-}
-for ($retiredSmbRow = 0; $retiredSmbRow -lt 15; $retiredSmbRow++) {
-    foreach ($retiredSmbColumn in @(
-            if ($retiredSmbRow -lt 2) { 0..17 } else { @(17) })) {
-        $obsoleteCompiledOutputs += Join-Path $gameParticleDir (
-            "smb_tile_r{0:D2}_c{1:D2}.vpcf_c" -f
-            $retiredSmbRow,
-            $retiredSmbColumn)
-    }
-    if ($retiredSmbRow -lt 2) {
-        for ($retiredSmbGroup = 0; $retiredSmbGroup -lt 2; $retiredSmbGroup++) {
-            $obsoleteCompiledOutputs += Join-Path $gameParticleDir (
-                "smb_tile_r{0:D2}_g{1:D2}_root.vpcf_c" -f
-                $retiredSmbRow,
-                $retiredSmbGroup)
-        }
-    }
-}
 for ($legacyParticleTextSlot = 1; $legacyParticleTextSlot -le 7; $legacyParticleTextSlot++) {
     $obsoleteCompiledOutputs += Join-Path $gameParticleDir (
         "particle_text_runtime_slot_{0}.vpcf_c" -f $legacyParticleTextSlot)
@@ -749,17 +448,12 @@ $compilerInputs += @(
 $compilerInputs += @(Get-ChildItem -LiteralPath $contentParticleDir -File -Filter "*.vpcf")
 $sourceSoundRoot = [System.IO.Path]::GetFullPath($sourceSoundDir)
 $compilerInputs += @(
-    foreach ($sourceSoundFile in @(
-            Get-ChildItem -LiteralPath $sourceSoundDir -File -Recurse |
-                Where-Object { $_.Extension -in @(".mp3", ".wav") })) {
+    foreach ($sourceSoundFile in Get-ChildItem -LiteralPath $sourceSoundDir -File -Recurse -Filter "*.mp3") {
         $relativePath = [System.IO.Path]::GetRelativePath(
             $sourceSoundRoot,
             $sourceSoundFile.FullName)
         Get-Item -LiteralPath (Join-Path $contentSoundDir $relativePath)
     })
-$compilerInputs += @(
-    Get-ChildItem -LiteralPath $contentSoundEventDir -File -Recurse `
-        -Filter "*.vsndevts")
 $compilerInputs = @($compilerInputs | Where-Object {
     $IncludeLegacyAssets.IsPresent -or !(Test-IsLegacyResource -File $_)
 } | Sort-Object FullName)
@@ -777,20 +471,14 @@ $missingOutputs = @(
             -ParticleInputRoot $contentParticleDir `
             -ParticleOutputRoot $gameParticleDir `
             -SoundInputRoot $contentSoundDir `
-            -SoundOutputRoot $gameSoundDir `
-            -SoundEventInputRoot $contentSoundEventDir `
-            -SoundEventOutputRoot $gameSoundEventDir
+            -SoundOutputRoot $gameSoundDir
         if (!(Test-Path -LiteralPath $outputPath)) {
             $outputPath
         }
     }
 )
 
-$contentChanges =
-    $materialSync.Changed +
-    $particleSync.Changed +
-    $soundSync.Changed +
-    $soundEventSync.Changed
+$contentChanges = $materialSync.Changed + $particleSync.Changed + $soundSync.Changed
 $needsCompiler = $ForceAssetRebuild.IsPresent -or
     $previousBuildWasInterrupted -or
     $contentChanges -gt 0 -or
@@ -840,26 +528,7 @@ Assert-BoxSoundAssetContract `
     -ContentSoundDir $contentSoundDir `
     -GameSoundDir $gameSoundDir
 
-Assert-BlackjackAssetContract `
-    -SourceMaterialDir $sourceMaterialDir `
-    -ContentMaterialDir $contentMaterialDir `
-    -GameMaterialDir $gameMaterialDir `
-    -SourceParticleDir $sourceParticleDir `
-    -ContentParticleDir $contentParticleDir `
-    -GameParticleDir $gameParticleDir `
-    -SourceSoundDir $sourceSoundDir `
-    -ContentSoundDir $contentSoundDir `
-    -GameSoundDir $gameSoundDir
-
-Assert-SmbSoundAssetContract `
-    -SourceSoundDir $sourceSoundDir `
-    -ContentSoundDir $contentSoundDir `
-    -GameSoundDir $gameSoundDir `
-    -SourceSoundEventDir $sourceSoundEventDir `
-    -ContentSoundEventDir $contentSoundEventDir `
-    -GameSoundEventDir $gameSoundEventDir
-
-Remove-Item -LiteralPath $compilePendingMarker -Force -ErrorAction SilentlyContinue
+Remove-Item -LiteralPath $compilePendingMarker -Force
 
 Write-Host "Compiled Source 2 assets for addon '$AddonName'."
 Write-Host "Content source: $contentAddonRoot"

@@ -10,7 +10,6 @@ param(
     [switch]$NoClean,
     [switch]$ForceAssetRebuild,
     [switch]$IncludeLegacyAssets,
-    [switch]$IncludePrivateSmb,
     [switch]$VerboseAssetCompiler,
     [string]$MenuConfigPath = (Join-Path $PSScriptRoot "menu_config.json")
 )
@@ -42,7 +41,6 @@ if ($PSVersionTable.PSEdition -ne "Core" -or $PSVersionTable.PSVersion.Major -lt
     if ($NoClean.IsPresent) { $pwshArgs += "-NoClean" }
     if ($ForceAssetRebuild.IsPresent) { $pwshArgs += "-ForceAssetRebuild" }
     if ($IncludeLegacyAssets.IsPresent) { $pwshArgs += "-IncludeLegacyAssets" }
-    if ($IncludePrivateSmb.IsPresent) { $pwshArgs += "-IncludePrivateSmb" }
     if ($VerboseAssetCompiler.IsPresent) { $pwshArgs += "-VerboseAssetCompiler" }
 
     & $pwsh.Source @pwshArgs
@@ -107,12 +105,7 @@ try {
 
     if (!$SkipLocalVpk) {
         Write-Host "Packing local override VPK..."
-        $packageArguments = @{
-            Cs2Root = $Cs2Root
-            AddonName = $AddonName
-            IncludePrivateSmb = $IncludePrivateSmb
-        }
-        & (Join-Path $ProjectRoot "tools\package_override_vpk.ps1") @packageArguments
+        & (Join-Path $ProjectRoot "tools\package_override_vpk.ps1") -Cs2Root $Cs2Root -AddonName $AddonName
     }
 
     if (!$SkipGameInfo) {
@@ -164,21 +157,6 @@ try {
 
     New-Item -ItemType Directory -Force -Path $ServerPluginDir | Out-Null
     Copy-Item -Path (Join-Path $PublishDir "*") -Destination $ServerPluginDir -Recurse -Force
-    if ($IncludePrivateSmb) {
-        Write-Warning (
-            "Installing private user-supplied SMB manifests for local development only.")
-        foreach ($privateManifestName in @(
-                "smb_asset_manifest.local.json",
-                "smb_campaign.local.json")) {
-            $privateManifest = Join-Path $ProjectRoot $privateManifestName
-            Assert-PathExists -Path $privateManifest -Description "Private SMB manifest"
-            Copy-Item -LiteralPath $privateManifest -Destination $ServerPluginDir -Force
-            Assert-FileHashEqual `
-                -ExpectedPath $privateManifest `
-                -ActualPath (Join-Path $ServerPluginDir $privateManifestName) `
-                -Description "Private SMB manifest"
-        }
-    }
     Assert-FileHashEqual `
         -ExpectedPath (Join-Path $PublishDir "SwiftParticleMenuDemo.dll") `
         -ActualPath (Join-Path $ServerPluginDir "SwiftParticleMenuDemo.dll") `
