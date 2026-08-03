@@ -1,4 +1,4 @@
-using SwiftParticleMenuDemo;
+using SwiftParticleBlackjackDemo;
 
 static void Assert(bool condition, string message)
 {

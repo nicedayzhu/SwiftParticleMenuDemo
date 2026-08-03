@@ -1,4 +1,4 @@
-namespace SwiftParticleMenuDemo;
+namespace SwiftParticleBlackjackDemo;
 
 internal sealed class BlackjackGame
 {

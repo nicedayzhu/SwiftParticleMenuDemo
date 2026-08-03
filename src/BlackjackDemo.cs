@@ -8,9 +8,9 @@ using SwiftlyS2.Shared.Natives;
 using SwiftlyS2.Shared.Players;
 using SwiftlyS2.Shared.SchemaDefinitions;
 
-namespace SwiftParticleMenuDemo;
+namespace SwiftParticleBlackjackDemo;
 
-public sealed partial class SwiftParticleMenuDemoPlugin
+public sealed partial class SwiftParticleBlackjackDemoPlugin
 {
     private const string BlackjackHudRootParticle =
         "particles/swift_particle_menu/blackjack_hud_root.vpcf";
@@ -234,8 +234,6 @@ public sealed partial class SwiftParticleMenuDemoPlugin
             return;
         }
 
-        CloseSession(player.Slot, notify: false, reason: "open-blackjack");
-        CloseBoxSoundMenu(player.Slot, notify: false, reason: "open-blackjack");
         CloseBlackjack(player.Slot, notify: false, reason: "replace");
 
         var session = new BlackjackSession(
@@ -1358,7 +1356,7 @@ public sealed partial class SwiftParticleMenuDemoPlugin
         UpdateBlackjackCursor(session, player);
 
         if (now - session.LastTransmitRefreshAtMs >=
-            RuntimeConfig.Network.TransmitRefreshIntervalMs)
+            ParticleTransmitRefreshIntervalMs)
         {
             ApplyBlackjackTransmit(session);
         }

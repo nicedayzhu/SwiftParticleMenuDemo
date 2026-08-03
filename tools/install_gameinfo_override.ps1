@@ -1,6 +1,6 @@
 param(
     [string]$Cs2Root = "F:\Program Files (x86)\Steam\steamapps\common\Counter-Strike Global Offensive",
-    [string]$AddonName = "swift_particle_menu_demo"
+    [string]$AddonName = "swift_particle_blackjack_demo"
 )
 
 $ErrorActionPreference = "Stop"

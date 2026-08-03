@@ -1,11 +1,10 @@
-# _common.ps1 — Shared PowerShell helpers for Swift Particle Menu toolchain.
+# _common.ps1 — Shared PowerShell helpers for Blackjack asset generation.
 #
-# This module eliminates duplicated code across generate_menu_assets.ps1,
-# generate_particle_text_assets.ps1, and other PS1 scripts.  All functions
+# This retained helper provides the template and rendering functions used by
+# generate_blackjack_assets.ps1. All functions
 # are designed to work in scripts that use 'Set-StrictMode -Off' (default).
 #
-# Dot-sourced by generate_menu_assets.ps1, generate_particle_text_assets.ps1,
-# and other toolchain scripts.  Usage:
+# Dot-sourced by generate_blackjack_assets.ps1.
 
 # ---------------------------------------------------------------------------
 # Get-JsonValue  —  safely read a property from a parsed JSON object
