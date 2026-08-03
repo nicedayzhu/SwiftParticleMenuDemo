@@ -194,8 +194,8 @@ try {
                 $assetManifest.renderContract.particleTileRows -eq 13 -and
                 $assetManifest.renderContract.tilesPerRow -eq 17 -and
                 $assetManifest.renderContract.scrollBufferColumns -eq 1 -and
-                $assetManifest.renderContract.actorSlots -eq 32 -and
-                $assetManifest.renderContract.actorGroups -eq 8 -and
+                $assetManifest.renderContract.actorSlots -eq 48 -and
+                $assetManifest.renderContract.actorGroups -eq 12 -and
                 $assetManifest.renderContract.hudGroups -eq 1 -and
                 $assetManifest.renderContract.worldHudGroups -eq 1 -and
                 $assetManifest.renderContract.settlementGroups -eq 1 -and
@@ -222,8 +222,8 @@ try {
                 "private SMB manifest is missing exact metatile sequences")
             $spriteBoundsProperties = @(
                 $assetManifest.spriteVisibleBounds.PSObject.Properties)
-            Assert-Condition ($spriteBoundsProperties.Count -eq 144) (
-                "private SMB manifest must contain 144 actor visible bounds")
+            Assert-Condition ($spriteBoundsProperties.Count -eq 147) (
+                "private SMB manifest must contain 147 actor visible bounds")
             foreach ($spriteBoundsProperty in $spriteBoundsProperties) {
                 $bounds = $spriteBoundsProperty.Value
                 Assert-Condition (
@@ -375,6 +375,8 @@ try {
                 ConvertFrom-Json -Depth 100
             Assert-Condition ($campaign.levels.Count -eq 32) (
                 "private campaign must contain all 32 main courses")
+            Assert-Condition ($campaign.areas.Count -eq 13) (
+                "private campaign must contain all 13 auxiliary areas")
             for ($world = 1; $world -le 8; $world++) {
                 for ($stage = 1; $stage -le 4; $stage++) {
                     $index = (($world - 1) * 4) + $stage - 1
@@ -384,8 +386,8 @@ try {
                 }
             }
             Assert-Condition (
-                @($assetManifest.levelTileSets.PSObject.Properties).Count -eq 32) (
-                "private manifest must map all 32 main courses to tile sets")
+                @($assetManifest.levelTileSets.PSObject.Properties).Count -eq 45) (
+                "private manifest must map all 32 courses and 13 auxiliary areas")
             $world11 = $campaign.levels[0]
             Assert-Condition ($world11.id -eq "1-1") (
                 "private campaign must begin with WORLD 1-1")
@@ -399,7 +401,7 @@ try {
                 "private WORLD 1-1 timer must remain 400 seconds")
             Assert-Condition ($world11.enemies.Count -eq 17) (
                 "private WORLD 1-1 must contain 17 expanded enemy instances")
-            Assert-Condition ($world11.enemies[0].x -eq 22) (
+            Assert-Condition ($world11.enemies[0].xPixels -eq 352) (
                 "private WORLD 1-1 first Goomba must include the initial NES screen offset")
             $world23 = $campaign.levels[6]
             Assert-Condition (
@@ -470,8 +472,8 @@ try {
             Assert-Condition (
                 $tileGroupRoots.Count -eq (26 * $tileSetCount) -and
                 $tileLeaves.Count -eq (221 * $tileSetCount) -and
-                $actorGroupRoots.Count -eq 8 -and
-                $actorLeaves.Count -eq 32 -and
+                $actorGroupRoots.Count -eq 12 -and
+                $actorLeaves.Count -eq 48 -and
                 $hudRoots.Count -eq 1 -and
                 $hudLeaves.Count -eq 11 -and
                 $worldHudRoots.Count -eq 1 -and
@@ -608,11 +610,11 @@ try {
                 $groundSequence * 16 + 1]
             $leftClipPath = Join-Path $projectRoot (
                 "resources_src\materials\swift_particle_menu\" +
-                "smb_private_tiles_$world11TileSet" +
+                "smb_private_tiles_r2_$world11TileSet" +
                 "_$($leftClipSequence.ToString('D3')).png")
             $rightClipPath = Join-Path $projectRoot (
                 "resources_src\materials\swift_particle_menu\" +
-                "smb_private_tiles_$world11TileSet" +
+                "smb_private_tiles_r2_$world11TileSet" +
                 "_$($rightClipSequence.ToString('D3')).png")
             $leftClipBitmap = [System.Drawing.Bitmap]::new($leftClipPath)
             $rightClipBitmap = [System.Drawing.Bitmap]::new($rightClipPath)

@@ -297,6 +297,9 @@ if (File.Exists(localCampaignPath))
     Assert(
         localCampaign.Levels.Count == 32,
         "private campaign must contain all 32 main courses");
+    Assert(
+        localCampaign.Areas.Count == 45,
+        "private campaign must include all 13 auxiliary areas");
     for (var world = 1; world <= 8; world++)
     {
         for (var stage = 1; stage <= 4; stage++)
@@ -336,7 +339,11 @@ if (File.Exists(localCampaignPath))
     Assert(world11.EnemySpawns.Count == 17, "WORLD 1-1 enemy expansion changed");
     Assert(
         world11.EnemySpawns[0].X / SmbGame.TileSubpixels == 22,
-        "WORLD 1-1 first Goomba lost the initial NES screen offset");
+        "WORLD 1-1 first Goomba lost the original enemy-stream page bias");
+    Assert(
+        world11.EnemySpawns[3].X - world11.EnemySpawns[2].X ==
+            24 * SmbGame.SubpixelsPerPixel,
+        "WORLD 1-1 grouped enemies must keep the original $18 pixel spacing");
     Assert(
         world11.Tiles[0, 13].Kind == SmbTileKind.Ground &&
         world11.Tiles[0, 13].FrameKey == "overworld:84",
@@ -491,15 +498,15 @@ if (File.Exists(localCampaignPath))
         File.ReadAllText(localManifestPath));
     var manifestRoot = localManifest.RootElement;
     Assert(
-        manifestRoot.GetProperty("levelTileSets").EnumerateObject().Count() == 32,
-        "runtime manifest must map all 32 main courses to tile sets");
+        manifestRoot.GetProperty("levelTileSets").EnumerateObject().Count() == 45,
+        "runtime manifest must map all 32 courses and 13 auxiliary areas");
     Assert(
-        manifestRoot.GetProperty("spriteSequences").EnumerateObject().Count() == 144,
+        manifestRoot.GetProperty("spriteSequences").EnumerateObject().Count() == 147,
         "runtime manifest actor atlas coverage changed");
     Assert(
         manifestRoot.GetProperty("spriteVisibleBounds")
             .EnumerateObject()
-            .Count() == 144,
+            .Count() == 147,
         "runtime manifest must contain visible bounds for every actor sprite");
     Assert(
         manifestRoot.GetProperty("musicTracks").EnumerateObject().Count() == 16,

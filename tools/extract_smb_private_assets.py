@@ -78,6 +78,10 @@ SEMANTIC_TILE_SPECS = {
     "Empty": None,
     "Ground": (0, 0, 16, 16, 4),
     "Brick": (32, 0, 16, 16, 4),
+    # Standalone course coins are metatiles $c2/$c3 in the original stream.
+    # Keep a semantic fallback frame even though exact expanded levels normally
+    # resolve their themed $c2/$c3 frame through tileFrameSequences.
+    "Coin": (240, 80, 16, 16, 8),
     "QuestionCoin": (192, 80, 16, 16, 8),
     "QuestionPower": (192, 80, 16, 16, 8),
     "HiddenCoin": None,
@@ -222,6 +226,9 @@ SPRITE_KEYS = (
     "Coin1",
     "Coin2",
     "Coin3",
+    "BrickPiece",
+    "Vine",
+    "Hammer",
     "Fireball1",
     "Fireball2",
     "GoalFlag",
@@ -769,6 +776,10 @@ def export_sprites(
     images["Coin1"] = atlas_sprite(240, 80, 16, 16, 8)
     images["Coin2"] = atlas_sprite(256, 80, 16, 16, 8)
     images["Coin3"] = images["Coin1"].copy()
+    # Godot's brick_piece_atlas.tres references this exact 8x8 CHR region.
+    images["BrickPiece"] = atlas_sprite(160, 48, 8, 8, 0)
+    images["Vine"] = atlas_sprite(160, 112, 8, 8, 24)
+    images["Hammer"] = atlas_sprite(160, 64, 8, 16, 0)
     images["Fireball1"] = atlas_sprite(336, 112, 8, 8, 27)
     images["Fireball2"] = atlas_sprite(352, 112, 8, 8, 27)
     images["GoalFlag"] = atlas_sprite(16, 128, 16, 16, 24)
@@ -994,40 +1005,74 @@ def expand_runtime_entities(level: dict[str, Any]) -> list[dict[str, Any]]:
         "bullet_cheep_swarm": "cheep_fly",
     }
     group_types = {
-        "goomba_duo_lo": ("goomba", 2),
-        "goomba_trio_lo": ("goomba", 3),
-        "goomba_duo_hi": ("goomba", 2),
-        "goomba_trio_hi": ("goomba", 3),
-        "koopa_duo_lo": ("koopa_green", 2),
-        "koopa_trio_lo": ("koopa_green", 3),
-        "koopa_duo_hi": ("koopa_green", 2),
-        "koopa_trio_hi": ("koopa_green", 3),
+        "goomba_duo_lo": ("goomba", 2, False),
+        "goomba_trio_lo": ("goomba", 3, False),
+        "goomba_duo_hi": ("goomba", 2, True),
+        "goomba_trio_hi": ("goomba", 3, True),
+        "koopa_duo_lo": ("koopa_green", 2, False),
+        "koopa_trio_lo": ("koopa_green", 3, False),
+        "koopa_duo_hi": ("koopa_green", 2, True),
+        "koopa_trio_hi": ("koopa_green", 3, True),
+    }
+    actor_heights = {
+        "koopa_green": 24,
+        "koopa_red": 24,
+        "paratroopa_jump_green": 24,
+        "paratroopa_jump_red": 24,
+        "paratroopa_fly_green": 24,
+        "paratroopa_fly_red": 24,
+        "blooper": 24,
+        "hammer_bro": 24,
+        "lakitu": 24,
+        "piranha_plant": 24,
+        "bowser": 32,
+        "spring": 24,
+        "toad": 24,
+        "princess": 24,
     }
 
     actors: list[dict[str, Any]] = []
     for entity in level.get("entities", []):
         entity_type = str(entity.get("type", "")).strip().lower()
         if entity_type in group_types:
-            kind, count = group_types[entity_type]
+            kind, count, group_is_high = group_types[entity_type]
         elif entity_type in simple_types:
             kind, count = simple_types[entity_type], 1
+            group_is_high = None
         else:
             # Warp markers are exported separately by the reference level
             # scenes and are not hostile/rendered actors.
             continue
         if kind == "toad" and str(level.get("_id", "")) == "8-4":
             kind = "princess"
+        actor_height = actor_heights.get(kind, 16)
 
         for offset in range(count):
+            if group_is_high is not None:
+                # HandleGroupEnemies advances each actor by $18 (24 px),
+                # and selects the $70/$b0 vertical band from the group id.
+                actors.append(
+                    {
+                        "type": kind,
+                        "xPixels": (int(entity["col"]) + 16) * 16
+                        + offset * 24,
+                        "yPixels": 13 * 16
+                        - actor_height
+                        - (64 if group_is_high else 0),
+                    }
+                )
+                continue
             actors.append(
                 {
                     "type": kind,
-                    # SMB's enemy stream starts one 256 px page after the
-                    # area-object coordinate origin.
-                    "x": int(entity["col"]) + 16 + offset,
-                    # Two HUD rows shift the reference top-left row by +2;
-                    # the reference actor origin itself is one row above.
-                    "y": int(entity["row"]) + 1,
+                    # Enemy data is decoded relative to the off-screen page
+                    # following the initial viewport. The Godot scene builder
+                    # omits this page bias; the original stream parser does not.
+                    "xPixels": (int(entity["col"]) + 16 + offset) * 16,
+                    # The stream row is an actor baseline. Runtime rows add the
+                    # two NES HUD rows, then subtract the real actor height.
+                    "yPixels": (int(entity["row"]) + 2) * 16
+                    - actor_height,
                 }
             )
     for row, metatile_row in enumerate(level.get("grid", [])):
@@ -1061,10 +1106,160 @@ def runtime_goal(level: dict[str, Any]) -> tuple[int, str]:
                 if int(metatile) == target:
                     return column, goal_kind
 
-    # Underground and underwater main areas hand off to a short exterior
-    # segment in the original. Until that visual segment is represented as a
-    # separate campaign area, finish near the end of the imported layout.
+    # Underground and underwater main areas hand off to the attached exterior
+    # segment through a route. Keep an area-exit sentinel behind that route so
+    # the runtime never treats the interior as a flagpole course.
     return max(1, width - 16), "area_exit"
+
+
+# These routes are decoded from ProcessEnemyData's three-byte area-pointer
+# commands in the original 6502 program.  The Godot checkout supplies only the
+# already-expanded tile grids; it is deliberately not the authority for route
+# destinations, return pages, or warp-zone world numbers.
+COURSE_START_AREAS = {
+    "1-2": "misc-underground-transition",
+    "2-2": "misc-underground-transition",
+    "4-2": "misc-underground-transition",
+    "7-2": "misc-underground-transition",
+}
+
+
+COURSE_WARPS: dict[str, list[dict[str, Any]]] = {
+    "1-1": [{"kind": "down_pipe", "x": 57, "destination": "bonus-a", "returnX": 2}],
+    "1-2": [
+        {"kind": "down_pipe", "x": 103, "destination": "bonus-b", "returnX": 34},
+        {"kind": "side_pipe", "x": 166, "destination": "misc-underground-end"},
+        {"kind": "world", "x": 178, "world": 4},
+        {"kind": "world", "x": 182, "world": 3},
+        {"kind": "world", "x": 186, "world": 2},
+    ],
+    "2-1": [
+        {"kind": "vine", "x": 83, "destination": "bonus-h", "returnX": 2},
+        {"kind": "down_pipe", "x": 103, "destination": "bonus-a", "returnX": 2},
+    ],
+    "2-2": [{"kind": "side_pipe", "x": 189, "destination": "misc-underground-end"}],
+    "3-1": [
+        {"kind": "down_pipe", "x": 38, "destination": "bonus-c", "returnX": 66},
+        {"kind": "vine", "x": 131, "destination": "bonus-i", "returnX": 2},
+    ],
+    "4-1": [{"kind": "down_pipe", "x": 132, "destination": "bonus-d", "returnX": 98}],
+    "4-2": [
+        {"kind": "vine", "x": 64, "destination": "bonus-j"},
+        {"kind": "down_pipe", "x": 84, "destination": "bonus-e", "returnX": 130},
+        {"kind": "side_pipe", "x": 187, "destination": "misc-underground-end"},
+        {"kind": "world", "x": 214, "world": 5},
+    ],
+    "5-1": [{"kind": "down_pipe", "x": 156, "destination": "bonus-e", "returnX": 130}],
+    "5-2": [
+        {"kind": "down_pipe", "x": 55, "destination": "bonus-f", "returnX": 2},
+        {"kind": "vine", "x": 85, "destination": "bonus-h", "returnX": 2},
+    ],
+    "6-2": [
+        {"kind": "down_pipe", "x": 19, "destination": "bonus-e", "returnX": 130},
+        {"kind": "down_pipe", "x": 56, "destination": "bonus-f", "returnX": 2},
+        {"kind": "vine", "x": 81, "destination": "bonus-k", "returnX": 2},
+        {"kind": "down_pipe", "x": 153, "destination": "bonus-d", "returnX": 98},
+    ],
+    "7-1": [{"kind": "down_pipe", "x": 93, "destination": "bonus-a", "returnX": 2}],
+    "7-2": [{"kind": "side_pipe", "x": 189, "destination": "misc-underground-end"}],
+    "8-1": [{"kind": "down_pipe", "x": 104, "destination": "bonus-b", "returnX": 34}],
+    "8-2": [{"kind": "down_pipe", "x": 156, "destination": "bonus-e", "returnX": 130}],
+    "8-4": [
+        {"kind": "down_pipe", "x": 51, "destination": "8-4", "destinationX": 18},
+        {"kind": "down_pipe", "x": 81, "destination": "8-4", "destinationX": 114},
+        {"kind": "down_pipe", "x": 132, "destination": "8-4", "destinationX": 18},
+        {"kind": "down_pipe", "x": 152, "destination": "8-4", "destinationX": 194},
+        {"kind": "down_pipe", "x": 212, "destination": "8-4", "destinationX": 18},
+        {"kind": "down_pipe", "x": 228, "destination": "bonus-g", "returnX": 258},
+        {"kind": "down_pipe", "x": 266, "destination": "8-4", "destinationX": 18},
+    ],
+}
+
+
+AREA_WARPS: dict[str, list[dict[str, Any]]] = {
+    "misc-underground-transition": [
+        {"kind": "down_pipe", "x": 12, "destination": "$course"}
+    ],
+    "bonus-a": [{"kind": "side_pipe", "x": 13, "destination": "$return"}],
+    "bonus-b": [{"kind": "side_pipe", "x": 13, "destination": "$return"}],
+    "bonus-c": [{"kind": "side_pipe", "x": 13, "destination": "$return"}],
+    "bonus-d": [{"kind": "side_pipe", "x": 13, "destination": "$return"}],
+    "bonus-e": [{"kind": "side_pipe", "x": 13, "destination": "$return"}],
+    "bonus-f": [{"kind": "auto", "x": 75, "destination": "$return"}],
+    "bonus-g": [{"kind": "auto", "x": 81, "destination": "$return"}],
+    "bonus-h": [{"kind": "auto", "x": 84, "destination": "$return"}],
+    "bonus-i": [{"kind": "auto", "x": 100, "destination": "$return"}],
+    "bonus-j": [
+        {"kind": "world", "x": 50, "world": 8},
+        {"kind": "world", "x": 54, "world": 7},
+        {"kind": "world", "x": 58, "world": 6},
+    ],
+    "bonus-k": [{"kind": "auto", "x": 100, "destination": "$return"}],
+}
+
+
+def runtime_pipe_top(level: dict[str, Any], x: int) -> int:
+    """Return the runtime row of an enterable 16/17 vertical pipe cap."""
+
+    grid = level["grid"]
+    for row_index, row in enumerate(grid):
+        if x + 1 < len(row) and int(row[x]) == 16 and int(row[x + 1]) == 17:
+            return row_index + 2
+    # Warp-zone pipes can use scenery variants after the first column.  The
+    # runtime still validates X/grounding, and -1 intentionally skips Y gating.
+    return -1
+
+
+def runtime_side_pipe_row(level: dict[str, Any], x: int) -> int:
+    """Return the runtime row of a right-facing pipe opening."""
+
+    grid = level["grid"]
+    for row_index, row in enumerate(grid):
+        if x < len(row) and int(row[x]) in {28, 107}:
+            return row_index + 2
+    return -1
+
+
+def runtime_warps(level: dict[str, Any], routes: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    result: list[dict[str, Any]] = []
+    for source in routes:
+        route = dict(source)
+        if route["kind"] in {"down_pipe", "world"}:
+            route["y"] = runtime_pipe_top(level, int(route["x"]))
+        elif route["kind"] == "side_pipe":
+            route["y"] = runtime_side_pipe_row(level, int(route["x"]))
+        route.setdefault("destinationX", 2)
+        route.setdefault("destinationY", 12)
+        route.setdefault("returnY", 12)
+        result.append(route)
+    return result
+
+
+def runtime_level(level: dict[str, Any], *, formal_course: bool) -> dict[str, Any]:
+    width = int(level["cols"])
+    empty_hud_row = [0] * width
+    metatile_rows = [
+        empty_hud_row.copy(),
+        empty_hud_row.copy(),
+        *[[int(value) for value in row] for row in level["grid"]],
+    ]
+    goal_x, goal_kind = runtime_goal(level)
+    level_id = str(level["_id"])
+    routes = COURSE_WARPS.get(level_id, []) if formal_course else AREA_WARPS.get(level_id, [])
+    return {
+        "id": level_id,
+        "name": f"WORLD {level_id}" if formal_course else level_id.replace("-", " ").upper(),
+        "theme": str(level["area_type_name"]).lower(),
+        "spawnX": 2,
+        "spawnY": 12,
+        "goalX": goal_x,
+        "goalKind": goal_kind,
+        "timeLimitSeconds": 400,
+        "startArea": COURSE_START_AREAS.get(level_id) if formal_course else None,
+        "metatileRows": metatile_rows,
+        "enemies": expand_runtime_entities(level),
+        "warps": runtime_warps(level, routes),
+    }
 
 
 def export_runtime_campaign(
@@ -1085,32 +1280,25 @@ def export_runtime_campaign(
         )
     )
     for level in main_levels:
-        width = int(level["cols"])
-        empty_hud_row = [0] * width
-        metatile_rows = [
-            empty_hud_row.copy(),
-            empty_hud_row.copy(),
-            *[[int(value) for value in row] for row in level["grid"]],
-        ]
-        goal_x, goal_kind = runtime_goal(level)
-        runtime_levels.append(
-            {
-                "id": str(level["_id"]),
-                "name": f"WORLD {level['_id']}",
-                "theme": str(level["area_type_name"]).lower(),
-                "spawnX": 2,
-                "spawnY": 12,
-                "goalX": goal_x,
-                "goalKind": goal_kind,
-                "timeLimitSeconds": 400,
-                "metatileRows": metatile_rows,
-                "enemies": expand_runtime_entities(level),
-            }
-        )
+        runtime_levels.append(runtime_level(level, formal_course=True))
 
     if len(runtime_levels) != 32:
         raise RuntimeError(
             f"Expected 32 main courses, exported {len(runtime_levels)}."
+        )
+
+    auxiliary_levels = [
+        level
+        for level in levels
+        if not re.fullmatch(r"[1-8]-[1-4]", str(level["_id"]))
+    ]
+    runtime_areas = [
+        runtime_level(level, formal_course=False)
+        for level in auxiliary_levels
+    ]
+    if len(runtime_areas) != 13:
+        raise RuntimeError(
+            f"Expected 13 auxiliary areas, exported {len(runtime_areas)}."
         )
 
     campaign = {
@@ -1121,6 +1309,7 @@ def export_runtime_campaign(
             "Do not commit, publish, package, or redistribute."
         ),
         "levels": runtime_levels,
+        "areas": runtime_areas,
     }
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_text(

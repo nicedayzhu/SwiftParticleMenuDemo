@@ -30,6 +30,7 @@ TILE_SIZE_PIXELS = 16
 # Its 128 KiB ceiling is reached before MKS's absolute 1024-sequence limit, so
 # leave enough headroom for the texture header and future compiler variation.
 MAX_TILE_ATLAS_SEQUENCES = 920
+TILE_RESOURCE_REVISION = "r2"
 ACTOR_SIZE_PIXELS = 32
 HUD_DIGIT_SIZE_PIXELS = 8
 VIEWPORT_TILE_COLUMNS = 16
@@ -37,7 +38,7 @@ VIEWPORT_TILE_COLUMNS = 16
 TILE_COLUMNS = VIEWPORT_TILE_COLUMNS + 1
 TILE_ROWS = 15
 FIRST_TILE_ROW = 2
-ACTOR_SLOTS = 32
+ACTOR_SLOTS = 48
 TILE_GROUPS_PER_ROW = 2
 TILES_PER_GROUP = (
     TILE_COLUMNS + TILE_GROUPS_PER_ROW - 1
@@ -558,7 +559,17 @@ def collect_edge_used_tile_sequences(
     tile_sequences: dict[str, int],
     tile_frame_sequences: dict[str, int],
 ) -> set[int]:
-    used = set(tile_sequences.values())
+    # Standalone coins always arrive from expanded metatiles $c2/$c3 with an
+    # exact themed frame key, and collecting them replaces the cell with
+    # Empty.  The runtime never synthesizes a frame-key-less Coin cell, so its
+    # semantic fallback does not need 31 edge-clipped variants in every atlas.
+    # Keeping the source frame and manifest key still preserves the complete
+    # runtime enum contract while avoiding needless sequence-budget pressure.
+    used = {
+        sequence
+        for key, sequence in tile_sequences.items()
+        if key != "Coin"
+    }
     for level in campaign.get("levels", []):
         theme = str(level.get("theme", "")).strip()
         for row in level.get("metatileRows", []):
@@ -665,7 +676,15 @@ def partition_tile_sets(
 ) -> tuple[dict[str, list[dict[str, Any]]], dict[str, str]]:
     """Greedily group levels into ResourceCompiler-safe per-theme atlases."""
 
-    indexed_levels = list(enumerate(campaign.get("levels", [])))
+    # Auxiliary pipe, bonus, cloud, water and transition areas render through
+    # the same runtime as formal courses and therefore need their own atlas
+    # mapping as well.
+    indexed_levels = list(
+        enumerate([
+            *campaign.get("levels", []),
+            *campaign.get("areas", []),
+        ])
+    )
     groups: list[tuple[str, list[tuple[int, dict[str, Any]]], set[int]]] = []
     for campaign_index, level in indexed_levels:
         theme = str(level.get("theme", "overworld")).strip().lower()
@@ -842,7 +861,7 @@ def generate_materials(
         )
         emit_texture(
             materials,
-            f"smb_private_tiles_{tile_set_key}",
+            f"smb_private_tiles_{TILE_RESOURCE_REVISION}_{tile_set_key}",
             [
                 pixel_scaled_frame(frame, TILE_TEXTURE_PIXEL_SCALE)
                 for frame in tile_atlas_frames
@@ -980,7 +999,7 @@ def generate_particles(
     for tile_set_key in tile_set_keys:
         tile_resource = (
             "materials/swift_particle_menu/"
-            f"smb_private_tiles_{tile_set_key}.vtex"
+            f"smb_private_tiles_{TILE_RESOURCE_REVISION}_{tile_set_key}.vtex"
         )
         tile_group_children: dict[tuple[int, int], list[str]] = {
             (row, group): []
@@ -994,7 +1013,7 @@ def generate_particles(
                 control_point = 1 + local_column // 3
                 component = local_column % 3
                 name = (
-                    f"smb_{tile_set_key}_tile_"
+                    f"smb_{TILE_RESOURCE_REVISION}_{tile_set_key}_tile_"
                     f"r{row:02d}_c{column:02d}.vpcf"
                 )
                 tile_group_children[(row, tile_group)].append(name)
@@ -1050,7 +1069,7 @@ def generate_particles(
             write_text(
                 particles
                 / (
-                    f"smb_{tile_set_key}_tile_"
+                    f"smb_{TILE_RESOURCE_REVISION}_{tile_set_key}_tile_"
                     f"r{row:02d}_g{group:02d}_root.vpcf"
                 ),
                 root,
@@ -1390,7 +1409,8 @@ def main() -> int:
             ),
             "tileGroups": (
                 "particles/swift_particle_menu/"
-                "smb_{0}_tile_r{1:D2}_g{2:D2}_root.vpcf"
+                f"smb_{TILE_RESOURCE_REVISION}_{{0}}_tile_"
+                "r{1:D2}_g{2:D2}_root.vpcf"
             ),
             "actorGroups": (
                 "particles/swift_particle_menu/"

@@ -31,7 +31,7 @@
   },
   "resources": {
     "background": "particles/swift_particle_menu/smb_background_root.vpcf",
-    "tileGroups": "particles/swift_particle_menu/smb_{0}_tile_r{1:D2}_g{2:D2}_root.vpcf",
+    "tileGroups": "particles/swift_particle_menu/smb_r2_{0}_tile_r{1:D2}_g{2:D2}_root.vpcf",
     "actorGroups": "particles/swift_particle_menu/smb_actor_group_{0:D2}_root.vpcf",
     "hud": "particles/swift_particle_menu/smb_hud_dynamic_root.vpcf",
     "worldHud": "particles/swift_particle_menu/smb_world_hud_dynamic_root.vpcf",
@@ -41,6 +41,7 @@
     "Empty": 0,
     "Ground": 1,
     "Brick": 2,
+    "Coin": 3,
     "QuestionCoin": 3,
     "QuestionPower": 3,
     "HiddenCoin": 0,

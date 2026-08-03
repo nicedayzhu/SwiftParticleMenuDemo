@@ -53,16 +53,16 @@ pwsh -NoProfile -File .\tools\build_source2_assets.ps1
 流程结果：
 
 1. 验证 iNES/NROM 与 ROM 哈希；
-2. 导出 45 份关卡源、137 个主题元块和 144 个角色帧；
+2. 导出 45 份关卡源、137 个主题元块和 147 个角色帧；
 3. 从 ROM 元块表补全参考工程遗漏的桥、弹簧底座和水下横管；
-4. 生成按 1-1 至 8-4 排列的 32 关主战役；
+4. 生成按 1-1 至 8-4 排列的 32 个正式关卡，并按反汇编区域指针接入 13 个附属区域；
 5. 导入 20 类事件音效映射和 16 首音乐；
 6. 为每组关卡生成“全局地块编号 → 局部 atlas 编号”映射，只保留实际引用帧；
 7. 自动聚类关卡元块，将每个边缘裁切 atlas 控制在
    ResourceCompiler 安全阈值 920 sequence 以内；
 8. 生成 VTEX/MKS/VPCF、VSND、逐玩家音乐 VSNDEVTS 和本地运行时清单。
 
-当前一次完整生成得到 8 个图块集、5927 个边缘裁切序列，最大单集为 905。
+当前一次完整生成得到 9 个图块集、6849 个边缘裁切序列，最大单集为 905。
 该数字由素材内容自动决定，代码不能假定固定图块集数量。920 不是 MKS 的理论
 1024 上限，而是为 ResourceCompiler 的 128 KiB 非流式序列元数据限制预留余量。
 
@@ -75,6 +75,7 @@ HUD 字形不使用关卡背景调色板。抽取器将所有可见字形像素�
 
 - `id`、`theme`、`goalKind`；
 - `spawnX`、`spawnY`、`goalX`、400 秒限制；
+- `startArea` 与管道、侧管、藤蔓、返回页、世界传送路线；
 - 15 行 metatile（原版 13 行加 2 行 HUD）；
 - 展开后的敌人、平台、弹簧、炮弹、火棒、Bowser 和结尾角色。
 
@@ -82,7 +83,7 @@ HUD 字形不使用关卡背景调色板。抽取器将所有可见字形像素�
 
 - `tileEdgeClips` 与 `levelTileSets`；
 - `backgroundSequences`；
-- 144 个 `spriteSequences`；
+- 147 个 `spriteSequences`；
 - 20 类 `eventSounds` 与 16 个带路径、SoundEvent 名称、时长和循环标记的
   `musicTracks`；
 - background、tile、actor、HUD、WORLD HUD 和 settlement 粒子路径。
@@ -142,16 +143,35 @@ Emit”链路一致，也与 SwiftlyS2 AdminSounds 的 `SoundEvent(eventName, vo
 
 死亡状态维持 240 帧，确保约 3.85 秒的 Lost A Life 音乐不会被关卡主题提前截断。
 
+## 渲染同步与性能
+
+游戏逻辑仍以固定 60 Hz 模拟。`SmbRenderSyncIntervalMs = 15` 允许粒子网络呈现在
+64 tick 服务器上基本每个 tick 同步一次，观感比此前约 30 Hz 的限频更连贯；这个值
+控制的是服务端向粒子控制点提交画面状态的频率，不会直接改变 CS2 引擎自身的渲染
+FPS。空白图块根和角色根按需创建，控制点编号只在根创建时分配，角色状态仅在实际
+变化时发送，因此 15 ms 同步频率下仍能控制实体和网络更新开销。
+
+2026-08-03，在私有素材已经安装的本机环境中，用户执行以下默认部署命令后进服
+验证，确认当前画面效果良好、帧率观感舒适：
+
+```powershell
+pwsh -NoProfile -ExecutionPolicy Bypass -File .\build_and_deploy.ps1
+```
+
 ## 验证与部署
 
 ```powershell
-dotnet run --project .\tests\SmbCoreSmoke\SmbCoreSmoke.csproj --no-restore
-dotnet build .\SwiftParticleMenuDemo.csproj --no-restore
-pwsh -NoProfile -File .\build_and_deploy.ps1 -IncludePrivateSmb
+pwsh -NoProfile -File .\tools\extract_smb_private_assets.ps1
+pwsh -NoProfile -File .\tools\generate_smb_private_source2.ps1
+pwsh -NoProfile -File .\tools\validate_smb_asset_source.ps1
 ```
+
+上述 SMB 数据验证不启动 `.NET`、Godot 或游戏 EXE。插件的服务器部署属于独立流程，
+不作为关卡数据生成的前置条件。
 
 本地部署开关只用于素材所有者的客户端/专用服务器，不能用于 Workshop、公开服务器
 或对外发布。
 
-操作键为 `A/D`、`W/Space`、`Shift`、`E/Mouse1`、`Tab`、`R` 和 `F`。
+操作键为 `A/D`、`S`（进入管道）、`W/Space`、`Shift`、`E`、`Tab`、`R` 和 `F`。
+SMB 不再绑定 `Mouse1`，避免与 CS2 主武器攻击、后坐力和粒子画面更新互相干扰。
 `Esc` 在 CS2 实测中无法作为可靠退出键，因此 SMB 不注册也不提示 `Esc`。

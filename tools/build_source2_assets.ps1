@@ -623,6 +623,33 @@ if (Test-Path -LiteralPath $legacyAddonSmbMusicSoundEvent -PathType Leaf) {
     Write-Host "Removed legacy collision-prone SMB compiled music sound event."
 }
 
+# Generated SMB atlases use revisioned logical names so a client cannot keep a
+# stale texture/sequence table after a VPK update. Reconcile only SMB-owned
+# compiled outputs whose matching source no longer exists; otherwise retired
+# revisions would stay in the packed VPK indefinitely.
+if (Test-Path -LiteralPath $gameMaterialDir) {
+    foreach ($compiledMaterial in Get-ChildItem -LiteralPath $gameMaterialDir `
+        -File -Filter "smb_private_*.vtex_c") {
+        $sourceName = $compiledMaterial.Name -replace '_c$', ''
+        if (Test-Path -LiteralPath (Join-Path $contentMaterialDir $sourceName)) {
+            continue
+        }
+        Remove-Item -LiteralPath $compiledMaterial.FullName -Force
+        Write-Host "Removed stale SMB compiled material: $($compiledMaterial.Name)"
+    }
+}
+if (Test-Path -LiteralPath $gameParticleDir) {
+    foreach ($compiledParticle in Get-ChildItem -LiteralPath $gameParticleDir `
+        -File -Filter "smb_*.vpcf_c") {
+        $sourceName = $compiledParticle.Name -replace '_c$', ''
+        if (Test-Path -LiteralPath (Join-Path $contentParticleDir $sourceName)) {
+            continue
+        }
+        Remove-Item -LiteralPath $compiledParticle.FullName -Force
+        Write-Host "Removed stale SMB compiled particle: $($compiledParticle.Name)"
+    }
+}
+
 # These exact files belong to retired pagination, diagnostic, or legacy
 # particle sources. They are not compiler sidecars and no active resource
 # references them. Remove only these known outputs so a freshly packed VPK

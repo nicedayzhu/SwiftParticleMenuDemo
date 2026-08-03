@@ -16,6 +16,7 @@ $requiredTiles = @(
     "Empty",
     "Ground",
     "Brick",
+    "Coin",
     "QuestionCoin",
     "QuestionPower",
     "HiddenCoin",
@@ -245,6 +246,32 @@ if ([string]::IsNullOrWhiteSpace([string]$manifest.packId)) {
     throw "packId must be a non-empty identifier."
 }
 
+# Keep the private source contract synchronized with the runtime enum without
+# launching dotnet.  This catches a newly added SmbTileKind before an invalid
+# manifest can be compiled and deployed.
+$gameCorePath = Join-Path $PSScriptRoot "..\src\SmbGameCore.cs"
+$gameCoreSource = Get-Content -Raw -LiteralPath $gameCorePath
+$tileEnumMatch = [regex]::Match(
+    $gameCoreSource,
+    'public\s+enum\s+SmbTileKind\s*\{(?<Body>.*?)\}',
+    [System.Text.RegularExpressions.RegexOptions]::Singleline)
+if (!$tileEnumMatch.Success) {
+    throw "Unable to locate SmbTileKind in $gameCorePath"
+}
+$runtimeTiles = @(
+    $tileEnumMatch.Groups["Body"].Value -split ',' |
+        ForEach-Object { ($_ -replace '=.*$', '').Trim() } |
+        Where-Object { ![string]::IsNullOrWhiteSpace($_) }
+)
+$missingTileContracts = @($runtimeTiles | Where-Object { $_ -notin $requiredTiles })
+$extraTileContracts = @($requiredTiles | Where-Object { $_ -notin $runtimeTiles })
+if ($missingTileContracts.Count -gt 0 -or $extraTileContracts.Count -gt 0) {
+    throw (
+        "SMB semantic tile contract disagrees with SmbTileKind: " +
+        "missing=$($missingTileContracts -join ','); " +
+        "extra=$($extraTileContracts -join ',')")
+}
+
 $backgroundPath = Resolve-SourceAssetPath -RelativePath ([string]$manifest.background)
 Assert-PngDimensions `
     -Path $backgroundPath `
@@ -344,8 +371,8 @@ foreach ($sprite in $requiredSprites) {
     Assert-PngDimensions -Path $path -Width 32 -Height 32 -Role "sprite '$sprite'"
 }
 $spriteProperties = @($manifest.sprites.PSObject.Properties)
-if ($spriteProperties.Count -ne 144) {
-    throw "SMB sprite pack must contain 144 frames; found $($spriteProperties.Count)."
+if ($spriteProperties.Count -ne 147) {
+    throw "SMB sprite pack must contain 147 frames; found $($spriteProperties.Count)."
 }
 foreach ($property in $spriteProperties) {
     $path = Resolve-SourceAssetPath -RelativePath ([string]$property.Value)

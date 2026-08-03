@@ -32,14 +32,15 @@ public sealed partial class SwiftParticleMenuDemoPlugin
     private const int SmbTilesPerGroup =
         (SmbTileColumns + SmbTileGroupsPerRow - 1) /
         SmbTileGroupsPerRow;
-    private const int SmbActorSlots = 32;
+    private const int SmbActorSlots = 48;
     private const int SmbActorsPerGroup = 4;
     private const int SmbActorGroups =
         SmbActorSlots / SmbActorsPerGroup;
     private const double SmbFixedFrameMilliseconds =
         1000.0 / SmbGame.FramesPerSecond;
-    // A 15 ms threshold updates on every 64-tick CS2 server frame instead of
-    // accidentally falling to roughly 21 Hz through integer tick scheduling.
+    // The simulation remains 60 Hz. A 15 ms threshold lets the networked
+    // particle presentation follow each frame of a 64-tick server; lazy roots
+    // and value-change caching keep the per-tick control-point work bounded.
     private const long SmbRenderSyncIntervalMs = 15;
     private const int SmbMaximumCatchUpFrames = 6;
 
@@ -342,19 +343,9 @@ public sealed partial class SwiftParticleMenuDemoPlugin
                 session,
                 smbAssets.ResolveTileSet(session.Game.LevelId));
 
-            for (var group = 0; group < SmbActorGroups; group++)
-            {
-                var groupIndex = group;
-                session.ActorGroups[group] = session.Track(
-                    Core.EntitySystem.GetRefEHandle(SpawnSmbParticle(
-                        player.Slot,
-                        smbAssets.FormatActorGroupResource(group),
-                        eye,
-                        particle => ApplySmbActorGroupState(
-                            particle,
-                            groupIndex,
-                            []))));
-            }
+            // Actor roots are created lazily by SyncSmbRenderState.  Most
+            // scenes use only one to four groups; pre-spawning all twelve
+            // keeps 48 child particle collections alive for no benefit.
             session.Hud = session.Track(
                 Core.EntitySystem.GetRefEHandle(SpawnSmbParticle(
                     player.Slot,
@@ -387,8 +378,8 @@ public sealed partial class SwiftParticleMenuDemoPlugin
             PlayMenuSound(player, OpenSound);
             SyncSmbMusic(player, session, force: true);
             reply(
-                "[SMB] Opened. A/D move, W/Space jump, Shift run, " +
-                "E/Mouse1 fire, Tab pause, R restart, F close.");
+                "[SMB] Opened. A/D move, S enter pipe, W/Space jump, Shift run, " +
+                "E fire, Tab pause, R restart, F close.");
 
             Logger.LogInformation(
                 "SMB_OPEN slot={Slot} source={Source} level={Level} particles={ParticleCount}.",
@@ -461,31 +452,62 @@ public sealed partial class SwiftParticleMenuDemoPlugin
         SmbSession session,
         string tileSet)
     {
-        for (var row = SmbFirstParticleTileRow;
-            row < SmbTileRows;
-            row++)
-        {
-            var rowIndex = row;
-            for (var group = 0; group < SmbTileGroupsPerRow; group++)
-            {
-                var groupIndex = group;
-                session.TileGroups[row, group] = session.Track(
-                    Core.EntitySystem.GetRefEHandle(SpawnSmbParticle(
-                        session.Slot,
-                        smbAssets.FormatTileGroupResource(
-                            tileSet,
-                            row,
-                            group),
-                        session.AnchorPosition,
-                        particle => ApplySmbTileGroupState(
-                            particle,
-                            rowIndex,
-                            groupIndex,
-                            new int[SmbTileColumns],
-                            0f))));
-            }
-        }
+        // Tile roots are also lazy. Entirely transparent row groups are common
+        // in the sky and should not create nine child collections apiece.
         session.ActiveTileSet = tileSet;
+    }
+
+    private CParticleSystem? EnsureSmbTileGroup(
+        SmbSession session,
+        string tileSet,
+        int row,
+        int group,
+        IReadOnlyList<int> sequences,
+        float cameraSubTileOffset)
+    {
+        var existing = session.TileGroups[row, group]?.Particle;
+        if (existing?.IsValidEntity == true)
+            return existing;
+
+        var rowIndex = row;
+        var groupIndex = group;
+        var reference = session.Track(
+            Core.EntitySystem.GetRefEHandle(SpawnSmbParticle(
+                session.Slot,
+                smbAssets.FormatTileGroupResource(tileSet, row, group),
+                session.AnchorPosition,
+                particle => ApplySmbTileGroupState(
+                    particle,
+                    rowIndex,
+                    groupIndex,
+                    sequences,
+                    cameraSubTileOffset,
+                    assignControlPoints: true))));
+        session.TileGroups[row, group] = reference;
+        return reference.Particle;
+    }
+
+    private CParticleSystem? EnsureSmbActorGroup(
+        SmbSession session,
+        int group)
+    {
+        var existing = session.ActorGroups[group]?.Particle;
+        if (existing?.IsValidEntity == true)
+            return existing;
+
+        var groupIndex = group;
+        var reference = session.Track(
+            Core.EntitySystem.GetRefEHandle(SpawnSmbParticle(
+                session.Slot,
+                smbAssets.FormatActorGroupResource(group),
+                session.AnchorPosition,
+                particle => ApplySmbActorGroupState(
+                    particle,
+                    groupIndex,
+                    [],
+                    assignControlPoints: true))));
+        session.ActorGroups[group] = reference;
+        return reference.Particle;
     }
 
     private void ReplaceSmbTileParticles(
@@ -544,7 +566,8 @@ public sealed partial class SwiftParticleMenuDemoPlugin
         int row,
         int tileGroup,
         IReadOnlyList<int> sequences,
-        float cameraSubTileOffset)
+        float cameraSubTileOffset,
+        bool assignControlPoints = false)
     {
         if (particle?.IsValidEntity != true)
             return;
@@ -553,24 +576,30 @@ public sealed partial class SwiftParticleMenuDemoPlugin
         for (var sequenceGroup = 0; sequenceGroup < 3; sequenceGroup++)
         {
             var source = firstColumn + sequenceGroup * 3;
-            particle.ServerControlPointAssignments[sequenceGroup] =
-                (byte)(sequenceGroup + 1);
+            if (assignControlPoints)
+            {
+                particle.ServerControlPointAssignments[sequenceGroup] =
+                    (byte)(sequenceGroup + 1);
+            }
             particle.ServerControlPoints[sequenceGroup] = new Vector(
                 GetSmbSequence(sequences, source),
                 GetSmbSequence(sequences, source + 1),
                 GetSmbSequence(sequences, source + 2));
         }
-        particle.ServerControlPointAssignments[3] = 33;
+        if (assignControlPoints)
+            particle.ServerControlPointAssignments[3] = 33;
         particle.ServerControlPoints[3] =
             new Vector(-cameraSubTileOffset, row, 0f);
-        particle.ServerControlPointAssignmentsUpdated();
+        if (assignControlPoints)
+            particle.ServerControlPointAssignmentsUpdated();
         particle.ServerControlPointsUpdated();
     }
 
     private static void ApplySmbActorGroupState(
         CParticleSystem? particle,
         int actorGroup,
-        IReadOnlyList<SmbActorFrame> actors)
+        IReadOnlyList<SmbActorFrame> actors,
+        bool assignControlPoints = false)
     {
         if (particle?.IsValidEntity != true)
             return;
@@ -581,14 +610,18 @@ public sealed partial class SwiftParticleMenuDemoPlugin
             var frame = actorIndex < actors.Count
                 ? actors[actorIndex]
                 : SmbActorFrame.Hidden;
-            particle.ServerControlPointAssignments[localIndex] =
-                (byte)(localIndex + 1);
+            if (assignControlPoints)
+            {
+                particle.ServerControlPointAssignments[localIndex] =
+                    (byte)(localIndex + 1);
+            }
             particle.ServerControlPoints[localIndex] = new Vector(
                 frame.X,
                 frame.Y,
                 frame.Sequence);
         }
-        particle.ServerControlPointAssignmentsUpdated();
+        if (assignControlPoints)
+            particle.ServerControlPointAssignmentsUpdated();
         particle.ServerControlPointsUpdated();
     }
 
@@ -724,6 +757,9 @@ public sealed partial class SwiftParticleMenuDemoPlugin
             case KeyKind.D:
                 session.Right = @event.Pressed;
                 break;
+            case KeyKind.S:
+                session.Down = @event.Pressed;
+                break;
             case KeyKind.W:
             case KeyKind.Space:
                 session.Jump = @event.Pressed;
@@ -732,7 +768,6 @@ public sealed partial class SwiftParticleMenuDemoPlugin
                 session.Run = @event.Pressed;
                 break;
             case KeyKind.E:
-            case KeyKind.Mouse1:
                 session.Fire = @event.Pressed;
                 break;
             case KeyKind.Tab when @event.Pressed:
@@ -751,7 +786,7 @@ public sealed partial class SwiftParticleMenuDemoPlugin
                 return false;
         }
 
-        Logger.LogInformation(
+        Logger.LogDebug(
             "SMB_INPUT slot={Slot} key={Key} pressed={Pressed} frame={Frame}.",
             @event.PlayerId,
             @event.Key,
@@ -820,6 +855,7 @@ public sealed partial class SwiftParticleMenuDemoPlugin
             var input = new SmbInput(
                 Left: session.Left,
                 Right: session.Right,
+                Down: session.Down,
                 Jump: session.Jump,
                 Run: session.Run,
                 Fire: session.Fire,
@@ -867,7 +903,7 @@ public sealed partial class SwiftParticleMenuDemoPlugin
         // keeps the image crisp while avoiding the former 16-pixel camera jumps.
         var rendererSubTileOffset = MathF.Floor(
             snapshot.CameraSubTileOffset);
-        var tileSet = smbAssets.ResolveTileSet(snapshot.LevelId);
+        var tileSet = smbAssets.ResolveTileSet(snapshot.AreaId);
         if (!string.Equals(
                 session.ActiveTileSet,
                 tileSet,
@@ -883,6 +919,9 @@ public sealed partial class SwiftParticleMenuDemoPlugin
                 session.Game.LevelTheme);
             session.SentTheme = session.Game.LevelTheme;
         }
+
+        var transparentTileSequence =
+            smbAssets.ResolveTransparentTileSequence(tileSet);
 
         for (var row = SmbFirstParticleTileRow;
             row < SmbTileRows;
@@ -909,16 +948,45 @@ public sealed partial class SwiftParticleMenuDemoPlugin
                 continue;
             }
 
-            session.SentTileRows[row] = sequences;
             for (var group = 0; group < SmbTileGroupsPerRow; group++)
             {
+                var firstColumn = group * SmbTilesPerGroup;
+                var lastColumn = Math.Min(
+                    firstColumn + SmbTilesPerGroup,
+                    SmbTileColumns);
+                var hasVisibleTile = false;
+                for (var column = firstColumn;
+                    column < lastColumn;
+                    column++)
+                {
+                    if (sequences[column] == transparentTileSequence)
+                        continue;
+                    hasVisibleTile = true;
+                    break;
+                }
+
+                var particle = session.TileGroups[row, group]?.Particle;
+                if (particle?.IsValidEntity != true)
+                {
+                    if (!hasVisibleTile)
+                        continue;
+                    particle = EnsureSmbTileGroup(
+                        session,
+                        tileSet,
+                        row,
+                        group,
+                        sequences,
+                        rendererSubTileOffset);
+                    continue;
+                }
                 ApplySmbTileGroupState(
-                    session.TileGroups[row, group]?.Particle,
+                    particle,
                     row,
                     group,
                     sequences,
                     rendererSubTileOffset);
             }
+            session.SentTileRows[row] = sequences;
         }
 
         var actors = snapshot.Actors
@@ -948,10 +1016,39 @@ public sealed partial class SwiftParticleMenuDemoPlugin
                 smbAssets.ResolveSpriteSequence(
                     candidate.Actor.Sprite)))
             .ToArray();
+        var requiredActorGroups = Math.Min(
+            SmbActorGroups,
+            (actors.Length + SmbActorsPerGroup - 1) /
+            SmbActorsPerGroup);
         for (var group = 0; group < SmbActorGroups; group++)
         {
+            var particle = session.ActorGroups[group]?.Particle;
+            if (group < requiredActorGroups &&
+                particle?.IsValidEntity != true)
+            {
+                particle = EnsureSmbActorGroup(session, group);
+            }
+
+            var sentFrames = session.SentActorGroups[group];
+            var changed = force;
+            for (var localIndex = 0;
+                localIndex < SmbActorsPerGroup;
+                localIndex++)
+            {
+                var actorIndex = group * SmbActorsPerGroup + localIndex;
+                var frame = actorIndex < actors.Length
+                    ? actors[actorIndex]
+                    : SmbActorFrame.Hidden;
+                if (sentFrames[localIndex] == frame)
+                    continue;
+                sentFrames[localIndex] = frame;
+                changed = true;
+            }
+
+            if (!changed || particle?.IsValidEntity != true)
+                continue;
             ApplySmbActorGroupState(
-                session.ActorGroups[group]?.Particle,
+                particle,
                 group,
                 actors);
         }
@@ -1415,6 +1512,12 @@ public sealed partial class SwiftParticleMenuDemoPlugin
             new SmbParticleRef?[SmbTileRows, SmbTileGroupsPerRow];
         public SmbParticleRef?[] ActorGroups { get; } =
             new SmbParticleRef?[SmbActorGroups];
+        public SmbActorFrame[][] SentActorGroups { get; } =
+            Enumerable.Range(0, SmbActorGroups)
+                .Select(_ => Enumerable.Repeat(
+                    SmbActorFrame.Hidden,
+                    SmbActorsPerGroup).ToArray())
+                .ToArray();
         public SmbParticleRef? Hud { get; set; }
         public SmbParticleRef? WorldHud { get; set; }
         public SmbParticleRef? Settlement { get; set; }
@@ -1431,6 +1534,7 @@ public sealed partial class SwiftParticleMenuDemoPlugin
         public float SentCameraSubTileOffset { get; set; } = float.NaN;
         public bool Left { get; set; }
         public bool Right { get; set; }
+        public bool Down { get; set; }
         public bool Jump { get; set; }
         public bool Run { get; set; }
         public bool Fire { get; set; }
@@ -1770,6 +1874,11 @@ public sealed partial class SwiftParticleMenuDemoPlugin
                 tileEdgeClip.LeftSequences,
                 tileEdgeClip.RightSequences);
         }
+
+        public int ResolveTransparentTileSequence(string tileSet) =>
+            TileEdgeClips.TryGetValue(tileSet, out var tileEdgeClip)
+                ? tileEdgeClip.TransparentSequence
+                : 0;
 
         public string ResolveTileSet(string levelId) =>
             LevelTileSets.TryGetValue(levelId, out var tileSet)
