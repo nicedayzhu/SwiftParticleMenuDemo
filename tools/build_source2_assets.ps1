@@ -218,6 +218,96 @@ function Get-CompiledOutputPath {
     throw "Cannot determine compiled output location for $sourcePath"
 }
 
+function Remove-ExtraneousCompiledOutputs {
+    param(
+        [Parameter(Mandatory = $true)][string[]]$ExpectedPaths,
+        [Parameter(Mandatory = $true)][string]$MaterialOutputRoot,
+        [Parameter(Mandatory = $true)][string]$ParticleOutputRoot,
+        [Parameter(Mandatory = $true)][string]$SoundOutputRoot
+    )
+
+    $expected = [System.Collections.Generic.HashSet[string]]::new(
+        [System.StringComparer]::OrdinalIgnoreCase)
+    foreach ($expectedPath in $ExpectedPaths) {
+        [void]$expected.Add([System.IO.Path]::GetFullPath($expectedPath))
+    }
+
+    $managedOutputs = @(
+        @{ Root = $MaterialOutputRoot; Filter = "*.vtex_c" },
+        @{ Root = $ParticleOutputRoot; Filter = "*.vpcf_c" },
+        @{ Root = $SoundOutputRoot; Filter = "*.vsnd_c" }
+    )
+
+    $removed = 0
+    foreach ($managedOutput in $managedOutputs) {
+        if (!(Test-Path -LiteralPath $managedOutput.Root)) {
+            continue
+        }
+
+        foreach ($compiledFile in Get-ChildItem `
+            -LiteralPath $managedOutput.Root `
+            -File `
+            -Recurse `
+            -Filter $managedOutput.Filter) {
+            $fullPath = [System.IO.Path]::GetFullPath($compiledFile.FullName)
+            if (!$expected.Contains($fullPath)) {
+                Remove-Item -LiteralPath $fullPath -Force
+                $removed++
+            }
+        }
+
+        foreach ($directory in Get-ChildItem -LiteralPath $managedOutput.Root -Directory -Recurse |
+            Sort-Object { $_.FullName.Length } -Descending) {
+            if ($null -eq (Get-ChildItem -LiteralPath $directory.FullName -Force | Select-Object -First 1)) {
+                Remove-Item -LiteralPath $directory.FullName -Force
+            }
+        }
+    }
+
+    return $removed
+}
+
+function Write-CompiledAssetManifest {
+    param(
+        [Parameter(Mandatory = $true)][string]$GameAddonRoot,
+        [Parameter(Mandatory = $true)][string[]]$CompiledPaths,
+        [Parameter(Mandatory = $true)][string]$ManifestPath
+    )
+
+    $fullGameAddonRoot = [System.IO.Path]::GetFullPath($GameAddonRoot).TrimEnd(
+        [System.IO.Path]::DirectorySeparatorChar)
+    $expectedPrefix = $fullGameAddonRoot + [System.IO.Path]::DirectorySeparatorChar
+    $relativePaths = @(
+        foreach ($compiledPath in $CompiledPaths) {
+            $fullPath = [System.IO.Path]::GetFullPath($compiledPath)
+            if (!$fullPath.StartsWith(
+                    $expectedPrefix,
+                    [System.StringComparison]::OrdinalIgnoreCase)) {
+                throw "Compiled output is outside the addon root: $fullPath"
+            }
+            if (!(Test-Path -LiteralPath $fullPath)) {
+                throw "Expected compiled output is missing: $fullPath"
+            }
+
+            [System.IO.Path]::GetRelativePath($fullGameAddonRoot, $fullPath)
+        }
+    )
+
+    $relativePaths = @($relativePaths | Sort-Object -Unique)
+    if ($relativePaths.Count -eq 0) {
+        throw "Refusing to write an empty compiled asset manifest."
+    }
+
+    $manifestParent = Split-Path -Parent $ManifestPath
+    New-Item -ItemType Directory -Force -Path $manifestParent | Out-Null
+    [System.IO.File]::WriteAllLines(
+        $ManifestPath,
+        [string[]]$relativePaths,
+        [System.Text.UTF8Encoding]::new($false))
+
+    return $relativePaths.Count
+}
+
 function Assert-ParticleTextAssetContract {
     param(
         [Parameter(Mandatory = $true)][string]$SourceParticleDir,
@@ -396,7 +486,8 @@ $obsoleteCompiledOutputs = @(
     (Join-Path $gameMaterialDir "box_sound_highlight.vtex_c"),
     (Join-Path $gameParticleDir "box_sound_highlight.vpcf_c"),
     (Join-Path $gameMaterialDir "box_sound_cursor.vtex_c"),
-    (Join-Path $gameParticleDir "box_sound_cursor.vpcf_c")
+    (Join-Path $gameParticleDir "box_sound_cursor.vpcf_c"),
+    (Join-Path $gameAddonRoot "soundevents\soundevents_swift_particle_menu_smb.vsndevts_c")
 )
 for ($legacyParticleTextSlot = 1; $legacyParticleTextSlot -le 7; $legacyParticleTextSlot++) {
     $obsoleteCompiledOutputs += Join-Path $gameParticleDir (
@@ -427,6 +518,16 @@ foreach ($obsoletePath in $obsoleteCompiledOutputs) {
     if (Test-Path -LiteralPath $obsoletePath) {
         Remove-Item -LiteralPath $obsoletePath -Force
         Write-Host "Removed obsolete compiled output: $obsoletePath"
+    }
+}
+
+$obsoleteContentOutputs = @(
+    (Join-Path $contentAddonRoot "soundevents\soundevents_swift_particle_menu_smb.vsndevts")
+)
+foreach ($obsoletePath in $obsoleteContentOutputs) {
+    if (Test-Path -LiteralPath $obsoletePath) {
+        Remove-Item -LiteralPath $obsoletePath -Force
+        Write-Host "Removed obsolete content source: $obsoletePath"
     }
 }
 
@@ -462,9 +563,9 @@ if ($compilerInputs.Count -eq 0) {
     throw "No Source 2 compiler inputs were found under $contentAddonRoot"
 }
 
-$missingOutputs = @(
+$expectedCompiledOutputs = @(
     foreach ($inputFile in $compilerInputs) {
-        $outputPath = Get-CompiledOutputPath `
+        Get-CompiledOutputPath `
             -SourceFile $inputFile `
             -MaterialInputRoot $contentMaterialDir `
             -MaterialOutputRoot $gameMaterialDir `
@@ -472,6 +573,20 @@ $missingOutputs = @(
             -ParticleOutputRoot $gameParticleDir `
             -SoundInputRoot $contentSoundDir `
             -SoundOutputRoot $gameSoundDir
+    }
+)
+
+$removedExtraneousCompiled = Remove-ExtraneousCompiledOutputs `
+    -ExpectedPaths $expectedCompiledOutputs `
+    -MaterialOutputRoot $gameMaterialDir `
+    -ParticleOutputRoot $gameParticleDir `
+    -SoundOutputRoot $gameSoundDir
+if ($removedExtraneousCompiled -gt 0) {
+    Write-Host "Removed $removedExtraneousCompiled compiled outputs not backed by current menu sources."
+}
+
+$missingOutputs = @(
+    foreach ($outputPath in $expectedCompiledOutputs) {
         if (!(Test-Path -LiteralPath $outputPath)) {
             $outputPath
         }
@@ -527,6 +642,13 @@ Assert-BoxSoundAssetContract `
     -SourceSoundDir $sourceSoundDir `
     -ContentSoundDir $contentSoundDir `
     -GameSoundDir $gameSoundDir
+
+$compiledManifestPath = Join-Path $projectRoot "build\source2_compiled_manifest.txt"
+$manifestCount = Write-CompiledAssetManifest `
+    -GameAddonRoot $gameAddonRoot `
+    -CompiledPaths $expectedCompiledOutputs `
+    -ManifestPath $compiledManifestPath
+Write-Host "Compiled asset manifest: $manifestCount files at $compiledManifestPath"
 
 Remove-Item -LiteralPath $compilePendingMarker -Force
 
