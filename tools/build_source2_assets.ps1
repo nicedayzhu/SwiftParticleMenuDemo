@@ -76,6 +76,65 @@ function Sync-FilteredFiles {
     return $sourceFiles
 }
 
+function Remove-ExtraneousCompiledOutputs {
+    param(
+        [Parameter(Mandatory = $true)][string[]]$ExpectedPaths,
+        [Parameter(Mandatory = $true)][hashtable[]]$ManagedRoots
+    )
+
+    $expected = [System.Collections.Generic.HashSet[string]]::new(
+        [System.StringComparer]::OrdinalIgnoreCase)
+    foreach ($path in $ExpectedPaths) {
+        [void]$expected.Add([System.IO.Path]::GetFullPath($path))
+    }
+
+    $removed = 0
+    foreach ($managedRoot in $ManagedRoots) {
+        if (!(Test-Path -LiteralPath $managedRoot.Root)) { continue }
+        foreach ($file in Get-ChildItem `
+            -LiteralPath $managedRoot.Root `
+            -File `
+            -Recurse `
+            -Filter $managedRoot.Filter) {
+            $fullPath = [System.IO.Path]::GetFullPath($file.FullName)
+            if (!$expected.Contains($fullPath)) {
+                Remove-Item -LiteralPath $fullPath -Force
+                $removed++
+            }
+        }
+    }
+    return $removed
+}
+
+function Write-CompiledAssetManifest {
+    param(
+        [Parameter(Mandatory = $true)][string]$CompiledRoot,
+        [Parameter(Mandatory = $true)][string[]]$ExpectedPaths,
+        [Parameter(Mandatory = $true)][string]$ManifestPath
+    )
+
+    $fullRoot = [System.IO.Path]::GetFullPath($CompiledRoot).TrimEnd(
+        [System.IO.Path]::DirectorySeparatorChar)
+    $prefix = $fullRoot + [System.IO.Path]::DirectorySeparatorChar
+    $entries = @(
+        foreach ($path in $ExpectedPaths) {
+            $fullPath = [System.IO.Path]::GetFullPath($path)
+            if (!$fullPath.StartsWith($prefix, [System.StringComparison]::OrdinalIgnoreCase)) {
+                throw "Compiled output is outside the Blackjack addon root: $fullPath"
+            }
+            if (!(Test-Path -LiteralPath $fullPath)) {
+                throw "Expected compiled Blackjack output is missing: $fullPath"
+            }
+            [System.IO.Path]::GetRelativePath($fullRoot, $fullPath)
+        })
+    $entries = @($entries | Sort-Object -Unique)
+    [System.IO.File]::WriteAllLines(
+        $ManifestPath,
+        [string[]]$entries,
+        [System.Text.UTF8Encoding]::new($false))
+    return $entries.Count
+}
+
 $materialFiles = @(Sync-FilteredFiles $sourceMaterialDir $contentMaterialDir "blackjack_*")
 $particleFiles = @(Sync-FilteredFiles $sourceParticleDir $contentParticleDir "blackjack_*.vpcf")
 $soundFiles = @(Sync-FilteredFiles $sourceSoundDir $contentSoundDir "blackjack_*.mp3")
@@ -88,6 +147,29 @@ $compilerInputs = @(
 
 if ($compilerInputs.Count -eq 0) {
     throw "No Blackjack Source 2 compiler inputs were found."
+}
+
+$expectedOutputs = @()
+$expectedOutputs += @(
+    Get-ChildItem -LiteralPath $contentMaterialDir -File -Filter "blackjack_*.vtex" |
+        ForEach-Object { Join-Path $compiledMaterialDir ($_.Name + "_c") })
+$expectedOutputs += @(
+    Get-ChildItem -LiteralPath $contentParticleDir -File -Filter "blackjack_*.vpcf" |
+        ForEach-Object { Join-Path $compiledParticleDir ($_.Name + "_c") })
+$expectedOutputs += @(
+    Get-ChildItem -LiteralPath $contentSoundDir -File -Filter "blackjack_*.mp3" |
+        ForEach-Object {
+            Join-Path $compiledSoundDir ([System.IO.Path]::ChangeExtension($_.Name, ".vsnd_c"))
+        })
+
+$removedCompiled = Remove-ExtraneousCompiledOutputs `
+    -ExpectedPaths $expectedOutputs `
+    -ManagedRoots @(
+        @{ Root = $compiledMaterialDir; Filter = "*.vtex_c" },
+        @{ Root = $compiledParticleDir; Filter = "*.vpcf_c" },
+        @{ Root = $compiledSoundDir; Filter = "*.vsnd_c" })
+if ($removedCompiled -gt 0) {
+    Write-Host "Removed $removedCompiled stale Blackjack compiled outputs."
 }
 
 $buildDir = Join-Path $projectRoot "build"
@@ -106,18 +188,6 @@ if ($LASTEXITCODE -ne 0) {
     throw "resourcecompiler failed with exit code $LASTEXITCODE"
 }
 
-$expectedOutputs = @()
-$expectedOutputs += @(
-    Get-ChildItem -LiteralPath $contentMaterialDir -File -Filter "blackjack_*.vtex" |
-        ForEach-Object { Join-Path $compiledMaterialDir ($_.Name + "_c") })
-$expectedOutputs += @(
-    Get-ChildItem -LiteralPath $contentParticleDir -File -Filter "blackjack_*.vpcf" |
-        ForEach-Object { Join-Path $compiledParticleDir ($_.Name + "_c") })
-$expectedOutputs += @(
-    Get-ChildItem -LiteralPath $contentSoundDir -File -Filter "blackjack_*.mp3" |
-        ForEach-Object {
-            Join-Path $compiledSoundDir ([System.IO.Path]::ChangeExtension($_.Name, ".vsnd_c"))
-        })
 $missing = @($expectedOutputs | Where-Object { !(Test-Path -LiteralPath $_) })
 if ($missing.Count -ne 0) {
     throw "Missing compiled Blackjack resources: $($missing -join ', ')"
@@ -130,5 +200,12 @@ if ($vtexCount -ne 7 -or $vpcfCount -ne 31 -or $soundCount -ne 9) {
     throw "Blackjack asset contract mismatch: $vtexCount/7 VTEX, $vpcfCount/31 VPCF, $soundCount/9 MP3."
 }
 
+$manifestPath = Join-Path $buildDir "source2_compiled_manifest.txt"
+$manifestCount = Write-CompiledAssetManifest `
+    -CompiledRoot $compiledRoot `
+    -ExpectedPaths $expectedOutputs `
+    -ManifestPath $manifestPath
+
 Write-Host "Blackjack assets compiled: $vtexCount VTEX, $vpcfCount VPCF, $soundCount audio files."
+Write-Host "Compiled asset manifest: $manifestCount files at $manifestPath"
 Write-Host "Compiled addon: $compiledRoot"
