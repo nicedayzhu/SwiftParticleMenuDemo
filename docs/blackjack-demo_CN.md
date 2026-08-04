@@ -77,13 +77,35 @@
 pwsh -NoProfile -ExecutionPolicy Bypass -File .\tools\generate_blackjack_assets.ps1
 ```
 
-完整菜单资源生成也会自动调用该脚本。离线效果图输出到
+独立项目的 `tools/build_source2_assets.ps1` 与一键部署脚本会自动调用该生成器。离线效果图输出到
 `build/previews/blackjack_demo.png`、`blackjack_result_demo.png` 和
 `blackjack_loss_demo.png`。
 
 胜利结算使用折角徽章、星芒和纸屑，并由独立结算根执行两段上扬弹跳；
 失败结算使用冷红色徽章、下落入场和短促左右震动。结算提示显示
 `PLAY AGAIN?`，不会重复显示胜负文字，也不会带动牌面和点数一起晃动。
+
+## 独立编译与部署
+
+完整开发部署命令：
+
+```powershell
+pwsh -NoProfile -ExecutionPolicy Bypass -File .\build_and_deploy.ps1 -ForceAssetRebuild
+```
+
+该命令形成独立交付链：
+
+1. 发布 `SwiftParticleBlackjackDemo.dll`，安装到专用服务器的
+   `game/csgo/addons/swiftlys2/plugins/SwiftParticleBlackjackDemo/`；
+2. 生成并编译 Blackjack 的 VTEX、VPCF 与音频源；
+3. 把当前编译结果写入 `build/source2_compiled_manifest.txt`，打包时只读取这份精确清单；
+4. 生成客户端 `game/csgo/overrides/swift_particle_blackjack_demo.vpk`，再复制同名 VPK 到服务器；
+5. 为客户端和服务器的 `gameinfo.gi` 安装对应 SearchPath；
+6. 校验发布 DLL/服务器 DLL以及客户端/服务器 VPK 的 SHA-256。
+
+2026-08-04 的独立项目实测编译了 47 个资源（7 VTEX、31 VPCF、9 VSND），
+客户端与服务器 VPK 哈希一致，SMB 条目为 0，DLL 哈希一致。资源变化后必须重启
+CS2 客户端和专用服务器；只热重载插件 DLL 不会刷新客户端已经缓存的粒子资源。
 
 ## 音效反馈
 
