@@ -16,11 +16,13 @@
   </PropertyGroup>
 
   <ItemGroup>
-    <Content Include="menu_config.json" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
-    <Content Include="dynamic_text_demo.json" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
-    <Content Include="particle_atlas_poc.json" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
-    <Content Include="particle_text_ui_manifest.json" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
-    <Content Include="box_sounds.json" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
+    <!-- Source files are organized under config/runtime, but the deployed
+         plugin keeps its historical flat file layout for compatibility. -->
+    <Content Include="config/runtime/menu_config.json" TargetPath="menu_config.json" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
+    <Content Include="config/runtime/dynamic_text_demo.json" TargetPath="dynamic_text_demo.json" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
+    <Content Include="config/runtime/particle_atlas_poc.json" TargetPath="particle_atlas_poc.json" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
+    <Content Include="config/runtime/particle_text_ui_manifest.json" TargetPath="particle_text_ui_manifest.json" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
+    <Content Include="config/runtime/box_sounds.json" TargetPath="box_sounds.json" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
   </ItemGroup>
 
   <ItemGroup>

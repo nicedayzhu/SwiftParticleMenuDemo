@@ -2,7 +2,7 @@
 
 [Chinese](menu-resource-generator_CN.md)
 
-This document explains how generated `menu_config.json` produces PNG, MKS, VTEX, and VPCF resources and describes the ScreenLocked particle topology. Ordinary developers should start from `menu_definition.json` and the [Menu Customization Guide](menu-customization-guide.md); this document is for advanced resource work. Players still open the runtime menu with `!pmenu`.
+This document explains how generated `config/runtime/menu_config.json` produces PNG, MKS, VTEX, and VPCF resources and describes the ScreenLocked particle topology. Ordinary developers should start from `config/authoring/menu_definition.json` and the [Menu Customization Guide](menu-customization-guide.md); this document is for advanced resource work. Players still open the runtime menu with `!pmenu`.
 
 ## Why the Final Asset Is PNG
 
@@ -16,15 +16,15 @@ SVG remains useful for source icons or vector decoration, but the final layer sh
 
 ## Authoring and Generator Entry Points
 
-The normal authoring command converts a flat menu definition into pages, hidden disabled padding, stable action IDs, `menu_config.json`, an action-case stub, resources, and an offline preview:
+The normal authoring command converts a menu tree into pages, hidden disabled padding, stable action IDs, `config/runtime/menu_config.json`, an action-case stub, resources, and an offline preview:
 
 ```powershell
 pwsh -NoProfile -ExecutionPolicy Bypass -File .\tools\build_menu.ps1
 ```
 
-The lower-level resource generator accepts the complete `menu_config.json` format.
+The lower-level resource generator accepts the complete `config/runtime/menu_config.json` format.
 
-The default configuration is `menu_config.json` at the repository root.
+The default configuration is `config/runtime/menu_config.json`.
 
 ```powershell
 pwsh -NoProfile -ExecutionPolicy Bypass -File .\tools\generate_menu_assets.ps1
@@ -89,7 +89,7 @@ Field responsibilities:
 
 The particle topology requires `itemsPerPage` to equal `6`, and the lower-level configuration must contain exactly six slots per page. `build_menu.ps1` hides this constraint by paginating a flat list and adding disabled transparent slots automatically. The generator supports 1–64 pages. Previous, Next, and Close do not consume item rows. A legacy top-level `items` array is still accepted as a single page.
 
-`menu_config.json` generates the artwork and is published so the plugin reads each item's `id`, `title`, and `enabled` state. Menu position, cursor behavior, World hit testing, and network thresholds belong to SwiftlyS2 runtime `config.jsonc`. Business behavior is implemented in `src/MenuActions.cs`.
+`config/runtime/menu_config.json` generates the artwork and is published as `menu_config.json` in the plugin directory so runtime code can read each item's `id`, `title`, and `enabled` state. Menu position, cursor behavior, World hit testing, and network thresholds belong to SwiftlyS2 runtime `config.jsonc`. Business behavior is implemented in `src/MenuActions.cs`.
 
 ## Style Fields
 
@@ -179,7 +179,7 @@ The `menu_item_1..6` family is not part of the ScreenLocked root, but Fixed and 
 
 Maintenance is divided into three levels:
 
-1. Menu data and style: normally edit `menu_definition.json` and run `build_menu.ps1`; edit full `menu_config.json` only for advanced control.
+1. Menu data and style: normally edit `config/authoring/menu_definition.json` and run `build_menu.ps1`; edit full `config/runtime/menu_config.json` only for advanced control.
 2. Particle behavior variants: add a small `*.vpcf.fragment` and compose it in `New-MenuParticleDefinition`.
 3. Renderer topology: edit `sprite.vpcf.tmpl` only when the underlying sprite renderer changes.
 
@@ -228,8 +228,8 @@ See [Workshop Deployment](workshop-deployment.md) for the exact SearchPath disti
 
 ### Named Configuration Limitation
 
-`-MenuConfigPath` passes a named configuration to resource generation/compilation, but the current `dotnet publish` still publishes only the repository-root `menu_config.json` as the runtime plugin configuration. Therefore:
+`-MenuConfigPath` passes a named configuration to resource generation/compilation, but `dotnet publish` publishes `config/runtime/menu_config.json` as the flat runtime file `menu_config.json`. Therefore:
 
-- The recommended release workflow is to save the menu being shipped as the root `menu_config.json`, compile it, update the existing Workshop item, and deploy the same runtime configuration with the C# plugin.
+- The recommended release workflow is to save the menu being shipped as `config/runtime/menu_config.json`, compile it, update the existing Workshop item, and deploy the same runtime configuration with the C# plugin.
 - If resources are generated from `menu_config.inventory.json`, the same file must also be installed as `menu_config.json` in the plugin publish/server directory. Reload the plugin or restart the server afterward.
 - One resource namespace represents one menu version at a time. Multiple independently addressable menus need separate resource namespaces and plugin routing; copying JSON alone is not sufficient.

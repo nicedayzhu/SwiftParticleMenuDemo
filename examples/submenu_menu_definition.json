@@ -1,5 +1,5 @@
 {
-  "$schema": "../menu_definition.schema.json",
+  "$schema": "../config/schemas/menu_definition.schema.json",
   "title": "Player Services",
   "eyebrow": "API EXAMPLE",
   "hint": "MOUSE AIM   E SELECT   PREVIOUS = BACK   R / ESC CLOSE",

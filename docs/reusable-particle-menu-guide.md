@@ -47,7 +47,7 @@ feature controllers,” not a complete generic menu engine.
 | Replication | target/page immediately; cursor movement uses step and interval throttling | writes changed values without the main cursor throttle |
 | Activation guard | both input paths pass through a 180ms activation gate | 250ms prevents opening pass-through; no equivalent common activation gate |
 | Action | page, submenu, close, or `MenuActions`; leaf closes | play a sound and remain open |
-| Definition | pages, items, and actions in `menu_config.json` | sounds in `box_sounds.json`; four IDs, images, and layout remain fixed |
+| Definition | pages, items, and actions in `config/runtime/menu_config.json` | sounds in `config/runtime/box_sounds.json`; four IDs, images, and layout remain fixed |
 
 Fixed, FollowPosition, and other non-HUD `!pmenu` paths use an aim ray against a
 world panel. They should remain outside a reusable ScreenLocked card-menu core.
@@ -93,7 +93,7 @@ The main menu and `src/BoxSoundFeature.cs` separately own:
 
 Copying Box Sound for a third feature would copy this state machine again.
 
-`box_sounds.json` is not a topology definition today. Loading is normalized
+`config/runtime/box_sounds.json` is not a topology definition today. Loading is normalized
 against `DefaultBoxSoundItems.Length` and four fixed IDs;
 `BoxSoundItem.ParticlePath` is mainly used for precache while visible children
 are statically compiled into `box_sound_hud_root.vpcf`. Of the four
@@ -118,7 +118,7 @@ Prefer small components composed by each feature.
 | Requirement | Work needed today |
 | --- | --- |
 | Keep the four Box slots, IDs, and actions; replace four images | mostly replace source assets and rebuild; baked visible labels also require generator changes |
-| Keep four slots; replace sounds | update `box_sounds.json`, reload, and ensure precache |
+| Keep four slots; replace sounds | update `config/runtime/box_sounds.json`, redeploy/reload, and ensure precache |
 | Change four slots to three real cards | change image generation, root topology, hover targets, C# items, and hit testing |
 | Use three images for non-audio actions | also add action configuration and dispatch |
 | Let future authors provide only images, rectangles, and actions | first implement the generic runtime and manifest generator below |

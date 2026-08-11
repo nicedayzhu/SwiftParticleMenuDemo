@@ -1,5 +1,5 @@
 {
-  "$schema": "./menu_studio_project.schema.json",
+  "$schema": "../schemas/menu_studio_project.schema.json",
   "version": 1,
   "projectName": "Swift Particle UI",
   "activeView": "information",

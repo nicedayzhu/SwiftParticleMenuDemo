@@ -9,7 +9,7 @@
 玩家存活时输入 `!pspeed`；再次输入或按 `R`/`Esc` 关闭。它显示水平速度（单位/秒），
 完整命令名为 `swift_particle_dynamic_text_demo`。
 
-`dynamic_text_demo.json` 独立控制布局与采样：
+`config/runtime/dynamic_text_demo.json` 独立控制布局与采样：
 
 ```json
 { "X": 0.55, "Y": 0.55, "Scale": 0.45, "UpdateIntervalMs": 100, "MaximumDisplayValue": 9999 }
@@ -47,7 +47,7 @@ tick、按键处理、清理路径都与普通菜单隔离。预览图为 `build
 | 4 | CP33.z |
 
 CP33.xy、CP34.x、CP17.xy 继续用于位置、缩放、生命周期与 alpha。独立
-`particle_atlas_poc.json` 使用 `{ "X": 0, "Y": 0, "Scale": 0.45 }`；可用
+`config/runtime/particle_atlas_poc.json` 使用 `{ "X": 0, "Y": 0, "Scale": 0.45 }`；可用
 `patlas_layout <x> <y> <scale>` 即时调整，编辑后执行 `patlas_layout reload`。
 
 部署后预期画面依次为 `0123`、每 750ms 递进至 `9012`、全空白、回到 `0123`。整个循环只应
@@ -57,5 +57,5 @@ CP33.xy、CP34.x、CP17.xy 继续用于位置、缩放、生命周期与 alpha�
 renderer animation；闪烁则检查单帧 sequence 时长与动画参数。
 
 主要实现文件：`src/ParticleAtlasPoc.cs`、`src/ParticleAtlasPocConfig.cs`、
-`particle_atlas_poc.json` 与 `tools/templates/particles/particle_ui_atlas_*`。ResourceCompiler
+`config/runtime/particle_atlas_poc.json` 与 `tools/templates/particles/particle_ui_atlas_*`。ResourceCompiler
 已验证 11 sequence 的 DXT5 图集格式；游戏内测试负责确认实际持续切换与清晰度。

@@ -40,13 +40,13 @@ asset generators. Verify with `pwsh --version`.
 
 ## Interactive menu
 
-Edit the fixed labels and action tree, reorder siblings, and use **Add submenu item** on any action to create nested menus. A node with children is navigation-only; only leaf actions generate and invoke C# callbacks. Test hover, click, paging, submenu entry, and Previous-to-parent behavior in the central preview. The interactive Live Preview composes the actual generated shell, item, highlight, pagination, navigation, and cursor PNG layers; it does not draw a CSS approximation. Selecting **Generate project** writes `menu_definition.json`, invokes the existing authoring pipeline, and produces:
+Edit the fixed labels and action tree, reorder siblings, and use **Add submenu item** on any action to create nested menus. A node with children is navigation-only; only leaf actions generate and invoke C# callbacks. Test hover, click, paging, submenu entry, and Previous-to-parent behavior in the central preview. The interactive Live Preview composes the actual generated shell, item, highlight, pagination, navigation, and cursor PNG layers; it does not draw a CSS approximation. Selecting **Generate project** writes `config/authoring/menu_definition.json`, invokes the existing authoring pipeline, and produces:
 
 ```text
 build/menu-authoring/MenuActions.generated.cs.txt
 ```
 
-Six-item paging, transparent padding, submenu targets, and parent return paths remain automatic. Preview asset page ordering follows the same depth-first expansion as the generated `menu_config.json`.
+Six-item paging, transparent padding, submenu targets, and parent return paths remain automatic. Preview asset page ordering follows the same depth-first expansion as the generated `config/runtime/menu_config.json`.
 Before generation, Studio applies that same expansion and blocks projects exceeding the particle layout's 64-page limit.
 
 ## Information panel
@@ -63,7 +63,7 @@ The default **Full common Chinese/English pack** contains 3500 common Chinese
 characters, uppercase/lowercase English, digits, Chinese/English punctuation,
 and common symbols. Samples and data presets contribute their Unicode glyphs
 automatically. Use **Supplemental characters outside the pack** only for rare
-characters or project-specific symbols. Generating writes `particle_text_ui.json` and:
+characters or project-specific symbols. Generating writes `config/authoring/particle_text_ui.json` and:
 
 ```text
 build/menu-authoring/ParticleTextBinding.generated.cs.txt
@@ -78,7 +78,7 @@ render as `?`.
 
 ## Outputs
 
-**Save design** updates `menu_studio_project.json`. **Generate project** validates and exports both authoring formats, runs `tools/build_menu.ps1 -NoOpen`, and exposes links to:
+**Save design** updates `config/authoring/menu_studio_project.json`. **Generate project** validates and exports both authoring formats, runs `tools/build_menu.ps1 -NoOpen`, and exposes links to:
 
 - the exact generated-layer menu preview;
 - the interactive action stub;

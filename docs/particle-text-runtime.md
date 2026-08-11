@@ -252,7 +252,7 @@ seven-slot glyph-child VPCFs, and the whole-panel preview. Files under
 
 ## Maintenance contract
 
-- The Unicode-to-sequence map in `particle_text_ui_manifest.json` is shared by
+- The Unicode-to-sequence map in `config/runtime/particle_text_ui_manifest.json` is shared by
   runtime code and compiled VPCFs. Generation preserves existing sequence order
   and appends only new glyphs; never hand-reorder glyph PNGs.
 - Keep one renderer-less root per currently needed `(segment, bank)` pair. Tear

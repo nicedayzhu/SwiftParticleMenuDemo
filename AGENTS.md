@@ -13,10 +13,10 @@ CS2 粒子菜单插件。基于 SwiftlyS2 框架，用 Source 2 粒子系统和�
 
 | 改什么 | 编辑文件 | 是否需要生成 |
 |--------|----------|-------------|
-| 菜单树、标题、样式 | `menu_definition.json` | 运行 `tools/build_menu.ps1` 后自动更新 `menu_config.json` |
+| 菜单树、标题、样式 | `config/authoring/menu_definition.json` | 运行 `tools/build_menu.ps1` 后自动更新 `config/runtime/menu_config.json` |
 | 叶子 action 行为 | `src/MenuActions.cs` → `RegisterMenuHandlers()` | 重新 `dotnet build` 并部署 |
 | 位置/灵敏度/WASD/网络 | SwiftlyS2 插件目录的 `config.jsonc` | 热重载，部分需重开菜单 |
-| 动态文字面板 | `particle_text_ui.json` | 重新生成并编译资源 |
+| 动态文字面板 | `config/authoring/particle_text_ui.json` | 重新生成并编译资源 |
 | 粒子行为/渲染器 | `tools/templates/` | 重新生成并编译资源 |
 
 **`resources_src/` 是生成产物，永远不要手动编辑。`tools/templates/` 才是 Source 2 结构源。**
@@ -28,7 +28,7 @@ CS2 粒子菜单插件。基于 SwiftlyS2 框架，用 Source 2 粒子系统和�
 .\menu-studio.cmd
 .\menu-studio-stop.cmd   # 关闭 studio
 
-# 从 menu_definition.json 生成所有配置和资源
+# 从 config/authoring/menu_definition.json 生成所有配置和资源
 pwsh -NoProfile -ExecutionPolicy Bypass -File .\tools\build_menu.ps1
 
 # 仅生成 PNG/MKS/VTEX/VPCF 源文件
@@ -61,7 +61,7 @@ src/
   ParticleAtlasPoc.cs             — !patlas 独立 PoC
   ParticleTextDemo.cs             — !ptext 通用文字面板
 tools/
-  build_menu.ps1                  — 从 menu_definition.json 生成 menu_config.json + 资源
+  build_menu.ps1                  — 从作者配置生成运行时菜单配置 + 资源
   generate_menu_assets.ps1        — 生成 PNG/MKS/VTEX/VPCF
   build_source2_assets.ps1        — 编译 Source 2 资源（调用 Valve resourcecompiler）
   verify_menu.ps1                 — 完整验证流水线
@@ -70,12 +70,12 @@ tools/
   templates/                      — Source 2 资源模板（结构源，非生成产物）
   menu_designer/                  — Menu Studio 设计器
   assets/                         — 工具链辅助资源
-menu_definition.json              — 菜单定义（源文件，开发者编辑）
-menu_config.json                  — 生成的运行时配置（产物，不手动编辑）
-menu_definition.schema.json       — menu_definition.json 的 JSON Schema
-menu_studio_project.json          — Menu Studio 项目文件
-particle_text_ui.json             — 动态文字面板配置
-particle_text_ui_manifest.json    — 生成的文字清单（随插件发布）
+config/
+  authoring/                      — Menu Studio 项目、菜单定义和文字面板源配置
+  runtime/                        — 生成后或手动维护、随插件发布的运行时配置
+  schemas/                        — 作者格式的 JSON Schema
+assets/box-sounds/                — Box Sound 原图
+docs/images/                      — README 和专题文档图片
 build_and_deploy.ps1              — 一键构建部署脚本
 ```
 
@@ -103,7 +103,7 @@ build_and_deploy.ps1              — 一键构建部署脚本
 
 ## 常见陷阱
 
-1. **直接改 `menu_config.json`** — 这是 `build_menu.ps1` 的产物，下次生成会覆盖。应改 `menu_definition.json`。
+1. **直接改 `config/runtime/menu_config.json`** — 这是 `build_menu.ps1` 的产物，下次生成会覆盖。应改 `config/authoring/menu_definition.json`。
 2. **手改 `resources_src/` 下的 MKS/VTEX/VPCF** — 这些是生成的，改动会在下次生成时丢失。
 3. **修改粒子行为时改生成产物而非 `tools/templates/`** — 模板才是源。
 4. **用 Windows PowerShell 5.x 而非 pwsh** — 脚本需要 PowerShell 7+，低价版会报错。

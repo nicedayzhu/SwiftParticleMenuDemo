@@ -8,6 +8,7 @@ $ErrorActionPreference = "Stop"
 Add-Type -AssemblyName System.Drawing
 
 $outputDirectory = Join-Path $ProjectRoot "resources_src\materials\swift_particle_menu"
+$sourceImageDirectory = Join-Path $ProjectRoot "assets\box-sounds"
 New-Item -ItemType Directory -Force -Path $outputDirectory | Out-Null
 
 function New-ChamferedRectanglePath {
@@ -376,7 +377,7 @@ $tiles = @(
 for ($index = 0; $index -lt $tiles.Count; $index++) {
     $tile = $tiles[$index]
     New-BoxSoundItemLayer `
-        -SourcePath (Join-Path $ProjectRoot $tile.Source) `
+        -SourcePath (Join-Path $sourceImageDirectory $tile.Source) `
         -Label $tile.Label `
         -Index ($index + 1) `
         -TileRect $tile.Rect `

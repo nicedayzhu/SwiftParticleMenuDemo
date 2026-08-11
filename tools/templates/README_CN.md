@@ -4,7 +4,7 @@
 
 PowerShell 负责读取配置、绘制 PNG、编排和验证；静态 Source 2 文本语法放在这里，避免把数百行 MKS、VTEX、VPCF hardcode 回生成脚本。
 
-一般的标题、选项、样式和页面修改不需要进入此目录。请修改 `menu_definition.json`、运行 `tools/build_menu.ps1`，并参考[菜单客制化教程](../../docs/menu-customization-guide_CN.md)。只有新增粒子行为或改变底层 renderer 拓扑时才修改模板。
+一般的标题、选项、样式和页面修改不需要进入此目录。请修改 `config/authoring/menu_definition.json`、运行 `tools/build_menu.ps1`，并参考[菜单客制化教程](../../docs/menu-customization-guide_CN.md)。只有新增粒子行为或改变底层 renderer 拓扑时才修改模板。
 
 ## 文件
 

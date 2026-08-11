@@ -1,6 +1,6 @@
 param(
-    [string]$DefinitionPath = (Join-Path $PSScriptRoot "..\menu_definition.json"),
-    [string]$OutputPath = (Join-Path $PSScriptRoot "..\menu_config.json"),
+    [string]$DefinitionPath = (Join-Path $PSScriptRoot "..\config\authoring\menu_definition.json"),
+    [string]$OutputPath = (Join-Path $PSScriptRoot "..\config\runtime\menu_config.json"),
     [string]$ActionStubPath = (Join-Path $PSScriptRoot "..\build\menu-authoring\MenuActions.generated.cs.txt"),
     [switch]$NoOpen,
     [switch]$NoPreview

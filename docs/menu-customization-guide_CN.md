@@ -8,11 +8,11 @@
 
 | 文件 | 用途 |
 | --- | --- |
-| `menu_definition.json` | 面向开发者的标题、菜单树和样式 |
+| `config/authoring/menu_definition.json` | 面向开发者的标题、菜单树和样式 |
 | `src/MenuActions.cs` | 叶子节点被选中后执行的业务代码 |
 | SwiftlyS2 `config.jsonc` | 可选的运行时布局和光标调节 |
 
-`menu_config.json`、PNG、MKS、VTEX、VPCF 属于生成结果或高级实现细节。普通客制化不要编辑 `resources_src` 下的文件。
+`config/runtime/menu_config.json`、PNG、MKS、VTEX、VPCF 属于生成结果或高级实现细节。普通客制化不要编辑 `resources_src` 下的文件。
 
 ## 1. 定义菜单
 
@@ -34,7 +34,7 @@
 
 选项可以是扁平列表，也可以用 `children` 组成任意深度的子菜单。开发者不需要自己分页、写返回逻辑或写占位项；工具会拒绝超过 64 页的展开结果。
 
-项目附带 `menu_definition.schema.json`，支持 JSON Schema 的编辑器可以直接提供校验和自动补全。
+项目附带 `config/schemas/menu_definition.schema.json`，支持 JSON Schema 的编辑器可以直接提供校验和自动补全。
 
 对于字符串选项，工具会自动生成 action ID，例如 `Inventory` → `inventory`、`Trade Offers` → `trade_offers`。如果显示标题改名后仍要保持 ID 不变，可以使用可选的对象形式：
 
@@ -85,14 +85,14 @@ pwsh -NoProfile -ExecutionPolicy Bypass -File .\tools\build_menu.ps1
 
 工具会自动完成：
 
-1. 校验 `menu_definition.json`。
+1. 校验 `config/authoring/menu_definition.json`。
 2. 把菜单树按每页 6 行自动分页，并为子菜单写入跳转和返回目标。
 3. 给不满 6 项的最后一页添加不可见、不可用的补位槽。
-4. 生成运行时和资源生成器使用的 `menu_config.json`。
+4. 生成运行时和资源生成器使用的 `config/runtime/menu_config.json`。
 5. 在 `build/menu-authoring/MenuActions.generated.cs.txt` 生成可直接复制的叶子回调注册代码。
 6. 重新生成 PNG layer，并打开交互式离线预览。
 
-自动化环境可使用 `-NoOpen`，生成预览但不启动浏览器；如果只需要 `menu_config.json` 和 action stub，则使用 `-NoPreview`。还可以通过 `-DefinitionPath`、`-OutputPath`、`-ActionStubPath` 指定路径。
+自动化环境可使用 `-NoOpen`，生成预览但不启动浏览器；如果只需要 `config/runtime/menu_config.json` 和 action stub，则使用 `-NoPreview`。还可以通过 `-DefinitionPath`、`-OutputPath`、`-ActionStubPath` 指定路径。
 
 每页 6 行只是内部粒子布局约束。补位槽不会绘制，鼠标不能 hover/选择，W/S 导航也会跳过它们。
 
@@ -153,7 +153,7 @@ plugin.TryCloseParticleTextPanel(player.Slot);
 
 ## 4. 可选样式
 
-建议先使用默认样式。如需调整，可在 `menu_definition.json` 中增加 `style`：
+建议先使用默认样式。如需调整，可在 `config/authoring/menu_definition.json` 中增加 `style`：
 
 ```json
 "style": {
@@ -171,7 +171,7 @@ plugin.TryCloseParticleTextPanel(player.Slot);
 
 颜色使用 `#RRGGBB`，alpha 使用 `0–255`。`panelBackgroundOpacity` 使用 `0–1`，只缩放面板、行和底部按钮的背景/阴影，不会降低文字、图标或高亮透明度。修改烘焙文字或样式后，重新执行 `build_menu.ps1`。
 
-高级开发者仍可直接修改生成的 `menu_config.json`，再运行 `tools/preview_menu.ps1` 或 `tools/generate_menu_assets.ps1`。不要在高级路径和 `build_menu.ps1` 之间交替编辑，因为后者会根据简化定义覆盖 `menu_config.json`。
+高级开发者仍可直接修改生成的 `config/runtime/menu_config.json`，再运行 `tools/preview_menu.ps1` 或 `tools/generate_menu_assets.ps1`。不要在高级路径和 `build_menu.ps1` 之间交替编辑，因为后者会根据简化定义覆盖运行时配置。
 
 ## 5. 光标和布局调节
 
@@ -230,7 +230,7 @@ Workshop Manager 操作、完整 AddonsManager 配置、服务器命令、更新
 
 当前工具生成的是 `particles/swift_particle_menu` 命名空间中的一套可分页菜单，可直接替换 `!pmenu` 背后的菜单。
 
-同一插件同时运行多套独立菜单时，需要独立资源命名空间、root particle 常量、precache 项和命令路由。仅复制 `menu_definition.json` 不够，否则生成资源会互相覆盖。
+同一插件同时运行多套独立菜单时，需要独立资源命名空间、root particle 常量、precache 项和命令路由。仅复制 `config/authoring/menu_definition.json` 不够，否则生成资源会互相覆盖。
 
 ## 验证清单
 

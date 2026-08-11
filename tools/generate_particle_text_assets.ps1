@@ -1,8 +1,8 @@
 param(
     [string]$OutputDir = (Join-Path $PSScriptRoot "..\resources_src\materials\swift_particle_menu"),
     [string]$ParticleDir = (Join-Path $PSScriptRoot "..\resources_src\particles\swift_particle_menu"),
-    [string]$DefinitionPath = (Join-Path $PSScriptRoot "..\particle_text_ui.json"),
-    [string]$ManifestPath = (Join-Path $PSScriptRoot "..\particle_text_ui_manifest.json"),
+    [string]$DefinitionPath = (Join-Path $PSScriptRoot "..\config\authoring\particle_text_ui.json"),
+    [string]$ManifestPath = (Join-Path $PSScriptRoot "..\config\runtime\particle_text_ui_manifest.json"),
     [string]$PreviewPath = (Join-Path $PSScriptRoot "..\build\previews\particle_text_runtime.png"),
     [switch]$PreviewOnly
 )

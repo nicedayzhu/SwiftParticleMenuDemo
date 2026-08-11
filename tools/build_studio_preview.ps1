@@ -1,9 +1,9 @@
 param(
     [ValidateSet("Full", "MenuOnly", "InformationOnly", "DefinitionsOnly", "MenuPreview", "InformationPreview")]
     [string]$Mode = "Full",
-    [string]$MenuDefinitionPath = (Join-Path $PSScriptRoot "..\menu_definition.json"),
-    [string]$MenuConfigPath = (Join-Path $PSScriptRoot "..\menu_config.json"),
-    [string]$ParticleTextDefinitionPath = (Join-Path $PSScriptRoot "..\particle_text_ui.json"),
+    [string]$MenuDefinitionPath = (Join-Path $PSScriptRoot "..\config\authoring\menu_definition.json"),
+    [string]$MenuConfigPath = (Join-Path $PSScriptRoot "..\config\runtime\menu_config.json"),
+    [string]$ParticleTextDefinitionPath = (Join-Path $PSScriptRoot "..\config\authoring\particle_text_ui.json"),
     [string]$OutputDir = (Join-Path $PSScriptRoot "..\resources_src\materials\swift_particle_menu"),
     [string]$PreviewDir = (Join-Path $PSScriptRoot "..\build\previews"),
     [string]$ActionStubPath = (Join-Path $PSScriptRoot "..\build\menu-authoring\MenuActions.generated.cs.txt")

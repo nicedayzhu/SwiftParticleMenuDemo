@@ -349,7 +349,7 @@ export function normalizeProject(rawProject) {
   const information = project.information ?? {};
 
   const result = {
-    $schema: "./menu_studio_project.schema.json",
+    $schema: "../schemas/menu_studio_project.schema.json",
     version: 1,
     projectName: text(project.projectName, "Swift Particle UI").trim() || "Swift Particle UI",
     activeView: information.active === true && interactive.active !== true
@@ -540,7 +540,7 @@ export function toMenuDefinition(rawProject) {
 
   const preset = themePresets[project.interactive.theme];
   return {
-    $schema: "./menu_definition.schema.json",
+    $schema: "../schemas/menu_definition.schema.json",
     title: project.interactive.title,
     eyebrow: project.interactive.eyebrow,
     closeGlyph: project.interactive.closeGlyph,

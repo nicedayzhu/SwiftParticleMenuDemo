@@ -998,7 +998,7 @@ else {
         -OutputDir $OutputDir `
         -ParticleDir $particleDir `
         -DefinitionPath $ParticleTextDefinitionPath `
-        -ManifestPath (Join-Path $PSScriptRoot "..\particle_text_ui_manifest.json") `
+        -ManifestPath (Join-Path $PSScriptRoot "..\config\runtime\particle_text_ui_manifest.json") `
         -PreviewPath (Join-Path $PreviewDir "particle_text_runtime.png")
 }
 

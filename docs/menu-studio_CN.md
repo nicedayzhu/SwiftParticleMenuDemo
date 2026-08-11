@@ -14,7 +14,7 @@ Menu Studio 是项目的统一可视化设计入口，覆盖两类已经验证�
 - MKS、VTEX、VPCF 及粒子层级；
 - 中文、英文、数字和符号的动态字形收集；
 - sequence 数量、七槽长度和 Handle ID 校验；
-- `menu_definition.json`、`particle_text_ui.json` 和运行时 manifest；
+- `config/authoring/menu_definition.json`、`config/authoring/particle_text_ui.json` 和运行时 manifest；
 - 交互 action 与动态文字的 C# handle stub。
 
 它不会生成业务逻辑。开发者仍然在插件端决定点击某个 action 后做什么，以及速度、等级、名称等数据从哪里读取。
@@ -67,7 +67,7 @@ Node API 和 PowerShell 链路，不会在浏览器中复制分页或导出规�
 7. 打开生成的 `MenuActions.generated.cs.txt`，把需要的 case 放入 `src/MenuActions.cs`。
 
 每页固定六项，但开发者不需要处理分页、子菜单目标页或返回路径。工具按树形菜单自动
-计算页面并生成透明补位；预览和最终 `menu_config.json` 使用相同的深度优先页序。
+计算页面并生成透明补位；预览和最终 `config/runtime/menu_config.json` 使用相同的深度优先页序。
 设计器会在生成前按同一规则校验展开后的总页数，超过粒子布局的 64 页上限时直接阻止生成。
 
 ## 信息面板工作流
@@ -99,14 +99,14 @@ Node API 和 PowerShell 链路，不会在浏览器中复制分页或导出规�
 “保存设计”只更新统一项目文件：
 
 ```text
-menu_studio_project.json
+config/authoring/menu_studio_project.json
 ```
 
 “生成工程”会：
 
 1. 校验项目模型；
-2. 输出 `menu_definition.json`；
-3. 输出 `particle_text_ui.json`；
+2. 输出 `config/authoring/menu_definition.json`；
+3. 输出 `config/authoring/particle_text_ui.json`；
 4. 调用现有 `tools/build_menu.ps1 -NoOpen`；
 5. 生成 PNG/MKS/VTEX/VPCF 源、manifest 和离线菜单预览；
 6. 生成两个 C# stub：

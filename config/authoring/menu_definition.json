@@ -1,5 +1,5 @@
 {
-  "$schema": "./menu_definition.schema.json",
+  "$schema": "../schemas/menu_definition.schema.json",
   "title": "Swift Particle Menu",
   "eyebrow": "SERVER MENU",
   "closeGlyph": "X",

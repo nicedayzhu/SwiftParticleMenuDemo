@@ -1,8 +1,8 @@
 param(
     [string]$OutputDir = (Join-Path $PSScriptRoot "..\resources_src\materials\swift_particle_menu"),
     [string]$NativeDotTexturePath = (Join-Path $PSScriptRoot "assets\bluedots_large.png"),
-    [string]$ConfigPath = (Join-Path $PSScriptRoot "..\menu_config.json"),
-    [string]$ParticleTextDefinitionPath = (Join-Path $PSScriptRoot "..\particle_text_ui.json"),
+    [string]$ConfigPath = (Join-Path $PSScriptRoot "..\config\runtime\menu_config.json"),
+    [string]$ParticleTextDefinitionPath = (Join-Path $PSScriptRoot "..\config\authoring\particle_text_ui.json"),
     [string]$PreviewDir = (Join-Path $PSScriptRoot "..\build\previews"),
     [switch]$SkipParticleTextGeneration
 )

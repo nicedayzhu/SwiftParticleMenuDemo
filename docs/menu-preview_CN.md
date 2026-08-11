@@ -10,7 +10,7 @@
 
 ## 启动预览
 
-使用普通“标题 + 选项”流程时，直接运行 authoring 工具，它会一次生成 `menu_config.json`、资源和预览：
+使用普通“标题 + 选项”流程时，直接运行 authoring 工具，它会一次生成 `config/runtime/menu_config.json`、资源和预览：
 
 ```powershell
 pwsh -NoProfile -ExecutionPolicy Bypass -File .\tools\build_menu.ps1
@@ -93,7 +93,7 @@ pwsh -NoProfile -ExecutionPolicy Bypass -File .\tools\preview_menu.ps1 -NoOpen
 
 ### 提示缺少 layer
 
-不要使用 `-SkipAssetGeneration`，重新运行脚本。如果使用底层命名配置，确认每页正好有六个槽位；如果使用 `menu_definition.json`，运行 `build_menu.ps1` 让工具自动补齐。
+不要使用 `-SkipAssetGeneration`，重新运行脚本。如果使用底层命名配置，确认每页正好有六个槽位；如果使用 `config/authoring/menu_definition.json`，运行 `build_menu.ps1` 让工具自动补齐。
 
 ### 页面打开后仍显示旧菜单
 

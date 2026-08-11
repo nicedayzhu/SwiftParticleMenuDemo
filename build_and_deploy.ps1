@@ -11,7 +11,7 @@ param(
     [switch]$ForceAssetRebuild,
     [switch]$IncludeLegacyAssets,
     [switch]$VerboseAssetCompiler,
-    [string]$MenuConfigPath = (Join-Path $PSScriptRoot "menu_config.json")
+    [string]$MenuConfigPath = (Join-Path $PSScriptRoot "config\runtime\menu_config.json")
 )
 
 $ErrorActionPreference = "Stop"

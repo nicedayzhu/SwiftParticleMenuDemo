@@ -1,5 +1,5 @@
 param(
-    [string]$ConfigPath = (Join-Path $PSScriptRoot "..\menu_config.json"),
+    [string]$ConfigPath = (Join-Path $PSScriptRoot "..\config\runtime\menu_config.json"),
     [switch]$SkipAssetGeneration,
     [switch]$NoOpen
 )

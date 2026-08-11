@@ -50,7 +50,7 @@ pwsh -NoProfile -ExecutionPolicy Bypass -File .\tools\generate_particle_text_ass
 
 ## v2 配置模型
 
-`particle_text_ui.json` 由 Studio 生成。关键结构如下：
+`config/authoring/particle_text_ui.json` 由 Studio 生成。关键结构如下：
 
 ```json
 {
@@ -275,7 +275,7 @@ ResourceCompiler 会因无法装入透明边界而强制 alpha crop。当前 64�
 
 ## 生成结果
 
-- `particle_text_ui_manifest.json`：字形映射、面板布局、每行坐标，以及为未来纯字形渲染预留的 `StaticTexts`（标题/标签/页脚的预编码序列 `EncodedSequences`）；
+- `config/runtime/particle_text_ui_manifest.json`：字形映射、面板布局、每行坐标，以及为未来纯字形渲染预留的 `StaticTexts`（标题/标签/页脚的预编码序列 `EncodedSequences`）；
 - `${ResourceName}_panel.png/.vtex`：透明固定文字层；
 - `${ResourceName}_glyphs_bank_1..57.vtex`：当前完整常用包的分片动态字形图集，
   每个 bank 64 个 sequence；
@@ -300,7 +300,7 @@ ResourceCompiler 会因无法装入透明边界而强制 alpha crop。当前 64�
 
 本节是维护运行时实现时必须遵守的架构边界。
 
-- `particle_text_ui_manifest.json` 的 Unicode → sequence 映射是运行时与已编译 VPCF
+- `config/runtime/particle_text_ui_manifest.json` 的 Unicode → sequence 映射是运行时与已编译 VPCF
   共同使用的契约。生成器保留既有 sequence 顺序，只把新字追加到末尾；不要手动替换
   glyph PNG 或重排字库。
 - 一个逻辑段只为当前需要的 `(segment, bank)` 保留 renderer-less bank root；值离开某 bank

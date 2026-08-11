@@ -2,7 +2,7 @@
 
 [English](menu-resource-generator.md)
 
-本文说明生成后的 `menu_config.json` 如何产生 PNG、MKS、VTEX、VPCF，并介绍 ScreenLocked 粒子拓扑。普通开发者应先从[十分钟快速开始](getting-started_CN.md)进入，再按需阅读[菜单客制化教程](menu-customization-guide_CN.md)；本文面向高级资源开发。玩家仍统一使用 `!pmenu` 打开运行时菜单。
+本文说明生成后的 `config/runtime/menu_config.json` 如何产生 PNG、MKS、VTEX、VPCF，并介绍 ScreenLocked 粒子拓扑。普通开发者应先从[十分钟快速开始](getting-started_CN.md)进入，再按需阅读[菜单客制化教程](menu-customization-guide_CN.md)；本文面向高级资源开发。玩家仍统一使用 `!pmenu` 打开运行时菜单。
 
 ## 为什么最终使用 PNG
 
@@ -16,15 +16,15 @@ SVG 适合保留图标或矢量装饰的源稿，但最终仍应转换为 PNG la
 
 ## Authoring 与生成入口
 
-普通开发使用以下命令，把扁平菜单定义转换为分页、隐藏禁用补位、稳定 action ID、`menu_config.json`、action-case stub、资源和离线预览：
+普通开发使用以下命令，把菜单树转换为分页、隐藏禁用补位、稳定 action ID、`config/runtime/menu_config.json`、action-case stub、资源和离线预览：
 
 ```powershell
 pwsh -NoProfile -ExecutionPolicy Bypass -File .\tools\build_menu.ps1
 ```
 
-底层资源生成器接收完整的 `menu_config.json` 格式。
+底层资源生成器接收完整的 `config/runtime/menu_config.json` 格式。
 
-默认配置是仓库根目录的 `menu_config.json`。
+默认配置是 `config/runtime/menu_config.json`。
 
 ```powershell
 pwsh -NoProfile -ExecutionPolicy Bypass -File .\tools\generate_menu_assets.ps1
@@ -89,7 +89,7 @@ pwsh -NoProfile -ExecutionPolicy Bypass -File .\tools\generate_menu_assets.ps1 -
 
 粒子拓扑要求 `itemsPerPage` 必须为 `6`，底层配置每页必须正好有 6 个槽位。`build_menu.ps1` 会对扁平列表自动分页并添加透明禁用槽，因此普通开发者无需处理该限制。生成器支持 1–64 页。Previous、Next、Close 不占 item 行；顶层 legacy `items` 数组仍可作为单页输入。
 
-`menu_config.json` 负责生成画面并随插件发布，运行时读取 item 的 `id`、`title` 和 `enabled` 状态。菜单位置、光标、World 命中和网络阈值属于 SwiftlyS2 的运行时 `config.jsonc`；业务行为在 `src/MenuActions.cs` 中实现。
+`config/runtime/menu_config.json` 负责生成画面，发布时会以文件名 `menu_config.json` 放在插件目录，供运行时读取 item 的 `id`、`title` 和 `enabled` 状态。菜单位置、光标、World 命中和网络阈值属于 SwiftlyS2 的运行时 `config.jsonc`；业务行为在 `src/MenuActions.cs` 中实现。
 
 ## 样式字段说明
 
@@ -114,7 +114,7 @@ pwsh -NoProfile -ExecutionPolicy Bypass -File .\tools\generate_menu_assets.ps1 -
 生成器还会输出 `!patlas` 技术验证资源：1 张 PoC 面板、1 个包含 `0–9 + blank` 共 11 个 sequence 的共享 VTEX、4 个字形槽粒子和 `particle_ui_atlas_poc_root.vpcf`。它用于验证 sequence atlas，不属于普通菜单或 `!pspeed` 会话。
 
 生成器还会调用 `generate_particle_text_assets.ps1`。Version 2
-`particle_text_ui.json` 中的开发者 `Rows` 决定面板高度和字符容量。生成器输出
+`config/authoring/particle_text_ui.json` 中的开发者 `Rows` 决定面板高度和字符容量。生成器输出
 1 张固定且完整的面板、每 bank 64 个 sequence 的 micro-bank（当前 3630 字形完整包
 实际为 57 个）、每个 bank 1 个无 renderer 的七槽 `segment_bank_M` root、它的 7 个
 直接 slot/bank 字形子 VPCF、面板 root、整板预览和 manifest。每行按最大长度自动拆成
@@ -175,7 +175,7 @@ overlay renderer 必须保留 `m_bOnlyRenderInEffecsGameOverlay`、`m_flMinSize`
 
 维护入口分为三层：
 
-1. 菜单数据和样式：通常修改 `menu_definition.json` 并运行 `build_menu.ps1`；只有高级控制才直接编辑完整 `menu_config.json`。
+1. 菜单数据和样式：通常修改 `config/authoring/menu_definition.json` 并运行 `build_menu.ps1`；只有高级控制才直接编辑完整 `config/runtime/menu_config.json`。
 2. 粒子行为变体：增加小型 `*.vpcf.fragment`，并在 `New-MenuParticleDefinition` 中组合。
 3. 渲染器拓扑：只有底层 sprite renderer 结构变化时才修改 `sprite.vpcf.tmpl`。
 
@@ -224,8 +224,8 @@ Workshop Manager 把编译 addon 打包为 Workshop 资源。把 item ID 加入 
 
 ### 使用命名配置的限制
 
-`-MenuConfigPath` 会把指定配置传给资源生成/编译，但当前 `dotnet publish` 仍只会把仓库根目录的 `menu_config.json` 发布为插件运行时配置。因此：
+`-MenuConfigPath` 会把指定配置传给资源生成/编译，但 `dotnet publish` 会把 `config/runtime/menu_config.json` 发布为插件目录下的平铺文件 `menu_config.json`。因此：
 
-- 推荐做法是把要上线的菜单保存为根目录 `menu_config.json`，完成编译、更新已有 Workshop item，并把同一份运行时配置随 C# 插件部署。
+- 推荐做法是把要上线的菜单保存为 `config/runtime/menu_config.json`，完成编译、更新已有 Workshop item，并把同一份运行时配置随 C# 插件部署。
 - 如果使用 `menu_config.inventory.json` 生成资源，还必须把同一份文件以文件名 `menu_config.json` 放入插件发布/服务器插件目录，确保运行时标题与画面一致；替换后需要重载插件或重启服务器。
 - 同一资源命名空间一次只代表一个菜单版本。多个可独立打开的菜单需要不同资源命名空间和插件路由，不能只复制 JSON。

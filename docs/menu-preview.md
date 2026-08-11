@@ -10,7 +10,7 @@ It composes the same generated PNG layers used by the Source 2 resources, includ
 
 ## Start the Preview
 
-For the normal title-and-options workflow, run the authoring tool. It generates `menu_config.json`, resources, and the preview in one step:
+For the normal title-and-options workflow, run the authoring tool. It generates `config/runtime/menu_config.json`, resources, and the preview in one step:
 
 ```powershell
 pwsh -NoProfile -ExecutionPolicy Bypass -File .\tools\build_menu.ps1
@@ -93,7 +93,7 @@ The final resource and input-chain check should still be performed in game, but 
 
 ### The Preview Reports Missing Layers
 
-Run the script without `-SkipAssetGeneration`. If a named low-level config is used, verify that every page has exactly six slots. With `menu_definition.json`, run `build_menu.ps1` and let it create the slots automatically.
+Run the script without `-SkipAssetGeneration`. If a named low-level config is used, verify that every page has exactly six slots. With `config/authoring/menu_definition.json`, run `build_menu.ps1` and let it create the slots automatically.
 
 ### The Page Opens but Shows an Old Menu
 

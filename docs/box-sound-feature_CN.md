@@ -38,10 +38,10 @@ models/props/crates/csgo_drop_crate_breakout.vmdl
 
 | 原图 | 四宫格项目 | 生成资源 |
 | --- | --- | --- |
-| `dagoujiao.png` | 大狗叫 | `box_sound_big_dog_bark.png` |
-| `hajimi.jpg` | 哈基米 | `box_sound_hakimi.png` |
-| `yuanshenqidong.jpg` | 原神启动 | `box_sound_genshin_start.png` |
-| `baonengqi.jpg` | 爆能器 | `box_sound_spike.png` |
+| `assets/box-sounds/dagoujiao.png` | 大狗叫 | `box_sound_big_dog_bark.png` |
+| `assets/box-sounds/hajimi.jpg` | 哈基米 | `box_sound_hakimi.png` |
+| `assets/box-sounds/yuanshenqidong.jpg` | 原神启动 | `box_sound_genshin_start.png` |
+| `assets/box-sounds/baonengqi.jpg` | 爆能器 | `box_sound_spike.png` |
 
 执行以下命令会把原图等比例缩放到 1024×1024，非正方形区域用深色补齐；脚本不会裁剪或替换原图内容。随后它会生成相应的 MKS、VTEX 和 VPCF：
 
@@ -53,7 +53,7 @@ pwsh -NoProfile -ExecutionPolicy Bypass -File .\tools\generate_box_sound_resourc
 
 ## 补充音频
 
-四个 MP3 已放在 `resources_src/sounds/dagou/`，构建脚本会递归同步并直接交给 Resource Compiler。MP3 输入会生成同目录、同文件名的 `.vsnd_c` 输出；插件与 `box_sounds.json` 均使用不带 `_c` 的 `.vsnd` 资源路径。
+四个 MP3 已放在 `resources_src/sounds/dagou/`，构建脚本会递归同步并直接交给 Resource Compiler。MP3 输入会生成同目录、同文件名的 `.vsnd_c` 输出；插件与 `config/runtime/box_sounds.json` 均使用不带 `_c` 的 `.vsnd` 资源路径。
 
 当前映射为：
 
@@ -84,13 +84,13 @@ pwsh -NoProfile -ExecutionPolicy Bypass -File .\tools\generate_box_sound_resourc
 
 插件会预缓存通过上述校验的音频路径，并只把通过校验的路径传给播放命令。
 
-`box_sounds.json` 的其他配置：
+`config/runtime/box_sounds.json` 的其他配置：
 
 - `interactionDistance`：箱子最大交互距离，限制为 80–400，默认 190。
 - `dropLifetimeSeconds`：箱子自动清理时间，限制为 30–900 秒，默认 180 秒。
 - `broadcastToAllPlayers`：`false` 时只有选择者播放；设为 `true` 时对当前所有有效玩家播放。
 
-修改 `box_sounds.json` 后需要重载或重启插件，预缓存清单会在下一次地图资源预缓存阶段生效。
+修改 `config/runtime/box_sounds.json` 后需要重新发布并重载或重启插件，预缓存清单会在下一次地图资源预缓存阶段生效。
 
 运行时固定识别 `big_dog_bark`、`hakimi`、`genshin_start` 和 `spike` 四个 ID；额外 ID 不会自动新增菜单格。资源构建只镜像项目拥有的 `resources_src/sounds/dagou` 目录，不会触碰当前 addon 下的其他音频目录；删除或重命名 Box MP3 时，对应的旧内容源文件会在下次构建中清理。
 

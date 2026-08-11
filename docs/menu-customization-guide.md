@@ -8,11 +8,11 @@ This guide covers the shortest path for turning the current `!pmenu` example int
 
 | File | Purpose |
 | --- | --- |
-| `menu_definition.json` | Author-friendly title and flat option list |
+| `config/authoring/menu_definition.json` | Author-friendly title and menu tree |
 | `src/MenuActions.cs` | Application behavior after an option is selected |
 | SwiftlyS2 `config.jsonc` | Optional runtime layout and cursor tuning |
 
-`menu_config.json`, PNG, MKS, VTEX, and VPCF files are generated or advanced implementation details. Do not edit files under `resources_src` for normal menu customization.
+`config/runtime/menu_config.json`, PNG, MKS, VTEX, and VPCF files are generated or advanced implementation details. Do not edit files under `resources_src` for normal menu customization.
 
 ## 1. Define the Menu
 
@@ -34,7 +34,7 @@ The minimum definition is:
 
 The list is flat. It may contain any number from 1 to 384; the author does not create pages or placeholders.
 
-The included `menu_definition.schema.json` provides validation and autocomplete in editors that support JSON Schema.
+The included `config/schemas/menu_definition.schema.json` provides validation and autocomplete in editors that support JSON Schema.
 
 For each string option, the tool derives an action ID such as `Inventory` → `inventory` and `Trade Offers` → `trade_offers`. When an ID must remain unchanged after renaming the visible title, use the optional object form:
 
@@ -73,14 +73,14 @@ pwsh -NoProfile -ExecutionPolicy Bypass -File .\tools\build_menu.ps1
 
 It performs all authoring boilerplate:
 
-1. Validates `menu_definition.json`.
+1. Validates `config/authoring/menu_definition.json`.
 2. Splits the flat options into six-row pages.
 3. Adds invisible disabled slots to an incomplete final page.
-4. Writes the runtime/resource input `menu_config.json`.
+4. Writes the runtime/resource input `config/runtime/menu_config.json`.
 5. Writes ready-to-paste action cases to `build/menu-authoring/MenuActions.generated.cs.txt`.
 6. Regenerates the PNG layers and opens the offline interactive preview.
 
-Use `-NoOpen` in automation to generate the preview without launching a browser, or `-NoPreview` when only `menu_config.json` and the action stub are needed. Custom paths are available through `-DefinitionPath`, `-OutputPath`, and `-ActionStubPath`.
+Use `-NoOpen` in automation to generate the preview without launching a browser, or `-NoPreview` when only `config/runtime/menu_config.json` and the action stub are needed. Custom paths are available through `-DefinitionPath`, `-OutputPath`, and `-ActionStubPath`.
 
 The six-row shape remains an internal particle-layout constraint. Disabled padding is not drawn and cannot be hovered, selected, or reached with W/S navigation.
 
@@ -152,7 +152,7 @@ panels, or unknown rows. `notice` is the compatibility alias for the default
 
 ## 4. Optional Styling
 
-Most projects should begin with the defaults. If needed, add a `style` object to `menu_definition.json`:
+Most projects should begin with the defaults. If needed, add a `style` object to `config/authoring/menu_definition.json`:
 
 ```json
 "style": {
@@ -169,7 +169,7 @@ Most projects should begin with the defaults. If needed, add a `style` object to
 
 Colors use `#RRGGBB`; alpha values use `0–255`. Re-run `build_menu.ps1` after changing baked text or style.
 
-Advanced authors may edit the generated `menu_config.json` directly and run `tools/preview_menu.ps1` or `tools/generate_menu_assets.ps1`. Do not alternate between that advanced path and `build_menu.ps1`, because the authoring tool intentionally replaces `menu_config.json` from the simpler definition.
+Advanced authors may edit the generated `config/runtime/menu_config.json` directly and run `tools/preview_menu.ps1` or `tools/generate_menu_assets.ps1`. Do not alternate between that advanced path and `build_menu.ps1`, because the authoring tool intentionally replaces the runtime config from the simpler definition.
 
 ## 5. Cursor and Layout Tuning
 
@@ -228,7 +228,7 @@ The plugin reads deployed `menu_config.json` on load, not by hot reload. Reload 
 
 The authoring tool creates one pageable menu in the existing `particles/swift_particle_menu` namespace. Replacing the menu behind `!pmenu` is supported directly.
 
-Running several independent menus at the same time requires separate resource namespaces, root-particle constants, precache entries, and command routing. Copying `menu_definition.json` alone is not sufficient because the generated resources would otherwise overwrite each other.
+Running several independent menus at the same time requires separate resource namespaces, root-particle constants, precache entries, and command routing. Copying `config/authoring/menu_definition.json` alone is not sufficient because the generated resources would otherwise overwrite each other.
 
 ## Validation Checklist
 

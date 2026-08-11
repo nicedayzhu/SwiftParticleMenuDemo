@@ -24,9 +24,10 @@ import { SerialWorkQueue } from "./serial-work-queue.mjs";
 const designerDirectory = path.dirname(fileURLToPath(import.meta.url));
 const clientDirectory = path.join(designerDirectory, "dist");
 const projectRoot = path.resolve(designerDirectory, "..", "..");
-const projectPath = path.join(projectRoot, "menu_studio_project.json");
-const menuDefinitionPath = path.join(projectRoot, "menu_definition.json");
-const particleTextPath = path.join(projectRoot, "particle_text_ui.json");
+const authoringConfigDirectory = path.join(projectRoot, "config", "authoring");
+const projectPath = path.join(authoringConfigDirectory, "menu_studio_project.json");
+const menuDefinitionPath = path.join(authoringConfigDirectory, "menu_definition.json");
+const particleTextPath = path.join(authoringConfigDirectory, "particle_text_ui.json");
 const menuMaterialDirectory = path.join(
   projectRoot,
   "resources_src",

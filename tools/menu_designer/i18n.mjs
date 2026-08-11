@@ -273,7 +273,7 @@ const DICT = {
 
   // ==================== Studio UI - build state ====================
   "build.saving":              { zh: "正在保存",                          en: "Saving" },
-  "build.saving-desc":         { zh: "校验并写入 menu_studio_project.json…", en: "Validating and writing menu_studio_project.json…" },
+  "build.saving-desc":         { zh: "校验并写入 config/authoring/menu_studio_project.json…", en: "Validating and writing config/authoring/menu_studio_project.json…" },
   "build.saved":               { zh: "设计已保存",                        en: "Design Saved" },
   "build.saved-desc":          { zh: "项目模型已保存，可以继续编辑或生成工程。", en: "Project model saved. You may continue editing or generate the project." },
   "build.save-failed":         { zh: "保存失败",                          en: "Save Failed" },

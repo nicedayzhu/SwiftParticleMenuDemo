@@ -1,7 +1,7 @@
 param(
     [string]$Cs2Root = "F:\Program Files (x86)\Steam\steamapps\common\Counter-Strike Global Offensive",
     [string]$AddonName = "swift_particle_menu_demo",
-    [string]$MenuConfigPath = (Join-Path $PSScriptRoot "..\menu_config.json"),
+    [string]$MenuConfigPath = (Join-Path $PSScriptRoot "..\config\runtime\menu_config.json"),
     [switch]$ForceAssetRebuild,
     [switch]$IncludeLegacyAssets,
     [switch]$VerboseAssetCompiler

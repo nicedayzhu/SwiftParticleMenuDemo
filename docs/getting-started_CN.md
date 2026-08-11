@@ -3,14 +3,14 @@
 本页是新开发者的唯一入口。完成后你会拥有一套带子菜单的 `!pmenu`、一个可推送
 短文字的 `!ptext`，以及可部署到本地或正式服务器的资源。
 
-不需要手改 PNG、MKS、VTEX、VPCF 或 `menu_config.json`。它们全是生成产物。
+不需要手改 PNG、MKS、VTEX、VPCF 或 `config/runtime/menu_config.json`。它们全是生成产物。
 
 ## 先选一种制作方式
 
 | 你的目标 | 推荐入口 | 后续只需改的内容 |
 | --- | --- | --- |
 | 可视化设计菜单和信息面板 | `menu-studio.cmd` | Studio 中的内容、再填写生成的 C# stub |
-| 在 Git / 编辑器中维护菜单 | `menu_definition.json` | 菜单树和 `src/MenuActions.cs` |
+| 在 Git / 编辑器中维护菜单 | `config/authoring/menu_definition.json` | 菜单树和 `src/MenuActions.cs` |
 | 只想在已有插件逻辑中调用 | [菜单客制化教程：代码集成 API](menu-customization-guide_CN.md#代码集成-api) | 注册 handler，调用公开 API |
 
 三种方式共用同一生成器和运行时。不要交替手改生成文件；下一次生成会覆盖它们。
@@ -29,7 +29,7 @@
    含子项的节点只负责导航，只有叶子节点才会执行 C# 回调。
 3. 在“信息面板”中按需增删行。`Source=custom` 的行由你的插件提供值；常规姓名、
    速度、SteamID 和固定值无需自己写 provider。
-4. 编辑时的 Live Preview 只写入 `build/menu-studio/preview` 临时目录；不会修改正式 JSON 或 `resources_src`。需要保留设计时点击“保存设计”，它只写入 `menu_studio_project.json`。
+4. 编辑时的 Live Preview 只写入 `build/menu-studio/preview` 临时目录；不会修改正式 JSON 或 `resources_src`。需要保留设计时点击“保存设计”，它只写入 `config/authoring/menu_studio_project.json`。
 5. 确认后点击“生成工程”，才会更新正式 JSON、资源源文件和下面两个生成 stub。Studio 会自动按差异生成：只改菜单时复用动态字库；只改信息面板时不重建菜单；没有资源变化时跳过渲染。
 
    ```text
@@ -44,7 +44,7 @@
 
 ## 路径 B：JSON + C# 工作流
 
-在 `menu_definition.json` 中定义标题、叶子动作和子菜单。为生产菜单显式填写稳定 `id`：
+在 `config/authoring/menu_definition.json` 中定义标题、叶子动作和子菜单。为生产菜单显式填写稳定 `id`：
 
 ```json
 {
@@ -82,7 +82,7 @@ RegisterMenuAction("loadout.rifle", (player, action) =>
 
 ## 动态信息：`!ptext`
 
-将信息行设计在 Studio 或 `particle_text_ui.json` 中。推荐完整常用字符包；运行时文本
+将信息行设计在 Studio 或 `config/authoring/particle_text_ui.json` 中。推荐完整常用字符包；运行时文本
 包含生僻字或特殊符号时，才把它们加入行的 `ExtraGlyphs`。已有字库顺序是稳定契约，
 新字只会追加，未知字显示为 `?`。
 
@@ -110,7 +110,7 @@ pwsh -NoProfile -ExecutionPolicy Bypass -File .\tools\verify_menu.ps1
 ```
 
 它验证当前菜单、深层子菜单返回链、生成资源和 C# 插件构建。默认不会重绘 3,000+
-Particle Text 字形；只有修改 `particle_text_ui.json` 后才使用：
+Particle Text 字形；只有修改 `config/authoring/particle_text_ui.json` 后才使用：
 
 ```powershell
 pwsh -NoProfile -ExecutionPolicy Bypass -File .\tools\verify_menu.ps1 -IncludeParticleTextAssetGeneration

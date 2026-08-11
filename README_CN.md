@@ -2,308 +2,117 @@
 
 [English](README.md)
 
-SwiftParticleMenuDemo 是一个基于 SwiftlyS2 的 CS2 粒子菜单示例。项目不加载自定义 Panorama XML，而是用 Source 2 粒子、图片材质和服务端输入事件实现贴近 HUD 的菜单。项目的核心功能和推荐入口是玩家在聊天框输入：
+SwiftParticleMenuDemo 是一个面向 [SwiftlyS2](https://github.com/swiftly-solution/swiftlys2) 的数据驱动 CS2 粒子 UI 框架。它不加载自定义 Panorama XML，而是使用 Source 2 粒子和图片材质构建贴近 HUD 的菜单。
+
+玩家的主要入口是：
 
 ```text
 !pmenu
 ```
 
-玩家必须存活。菜单打开后，移动鼠标控制光标，按 `E` 或 `Mouse1` 确认，按 `R` 或 `Esc` 关闭；底部的 Previous、Next 和 Close 也可以直接点击。
-
-> 当前仓库是菜单框架和资源流水线示例。大多数开发者只需修改 `menu_definition.json`，并在 `src/MenuActions.cs` 的 `RegisterMenuHandlers()` 注册叶子回调；分页、子菜单跳转和 Source 2 资源由工具自动生成。新项目请从 [十分钟快速开始](docs/getting-started_CN.md) 进入。
+移动鼠标瞄准，按 `E` 或 `Mouse1` 激活，按 `R` 或 `Esc` 关闭。菜单粒子只向打开它的玩家传输。
 
 ## 游戏内效果
 
-| 第 1 页：item 高亮 | 第 2 页：底部操作高亮 |
+| Item 高亮 | 底部操作高亮 |
 | :---: | :---: |
-| ![Swift Particle Menu 第 1 页，Loadout item 处于高亮状态](screenshoot_1.png) | ![Swift Particle Menu 第 2 页，Close 操作处于高亮状态](screenshoot_2.png) |
+| ![粒子菜单高亮 Inventory](docs/images/menu-page-1.png) | ![粒子菜单高亮 Close](docs/images/menu-page-2.png) |
 
-## 当前功能
+## 项目亮点
 
-- `!pmenu` 打开跟随玩家视角的 ScreenLocked 粒子 HUD；聊天命令会被插件消费，不会发送给其他玩家。
-- 开发者提供菜单树；`children` 自动成为子菜单，叶子节点自动生成回调 stub。工具会生成每页 6 行、子菜单返回路径和不可见禁用补位，最多 64 页。
-- 鼠标/视角移动驱动连续光标，`E` 或 `Mouse1` 激活当前目标，`R` 或 `Esc` 关闭。
-- 可选 W/S 导航；默认关闭，因此菜单打开时不会冻结玩家移动。
-- 提供 Fixed、FollowPosition 和内置粒子回退模式，便于调试输入、实体和资源问题。
-- 菜单粒子只向打开菜单的玩家传输。
-- 自定义粒子和材质通过 `OnPrecacheResource` 注册；客户端和服务端都必须安装相同资源。
-- 菜单内容、图片、VTEX、MKS、VPCF 都可由配置和模板重复生成。
+- 使用 Menu Studio 可视化编辑菜单树、信息行、主题和稳定 action ID。
+- Live Preview 直接组合真实生成的 PNG 图层，不使用 CSS 模拟最终菜单画面。
+- 自动处理每页六项、嵌套子菜单、父级返回路径、禁用补位和 C# handler stub。
+- 只向操作者显示的 ScreenLocked HUD，支持连续光标、hover、底部操作和可选 W/S 导航。
+- 可重复生成 PNG、MKS、VTEX、VPCF，并提供面向 Workshop 的发布工具链。
+- 可复用 Particle Text Runtime，用于显示简短的中英文动态信息。
 
-ScreenLocked 模式只创建一个网络根粒子。根粒子直接挂载静态外框、每页状态、所有 item、总页数、高亮、底部高亮和光标子粒子。CP17.z 表示页码，CP34.y 表示 hover 目标，CP33.z/CP34.z 表示连续光标位置。详细资源结构见 [菜单资源生成器](docs/menu-resource-generator_CN.md)。
+## 快速开始
 
-## 玩家使用
-
-1. 加入服务器并保持存活。
-2. 在聊天框输入 `!pmenu`。
-3. 移动鼠标，将光标移到 item 或底部操作上。
-4. 按 `E` 或 `Mouse1` 确认。
-5. 按 `R` 或 `Esc` 随时关闭。
-
-聊天入口兼容 `!pmenu`、`.pmenu`、`pmenu`、`!swift_particle_menu` 和 `.swift_particle_menu`，但文档、服务器提示和后续开发统一推荐 `!pmenu`。
-
-## 命令
-
-| 命令 | 用途 |
-| --- | --- |
-| `!pmenu` | 推荐的玩家聊天入口，打开自定义 ScreenLocked 菜单 |
-| `pmenu` / `swift_particle_menu` / `swift_particle_menu_hud` | 控制台/raw command 入口，打开相同的自定义 ScreenLocked 菜单 |
-| `swift_particle_menu_fixed` | 打开固定在世界中的旧式面板 |
-| `swift_particle_menu_follow` | 跟随玩家位置，但保留打开时的朝向 |
-| `swift_particle_menu_builtin` / `swift_particle_menu_builtin_hud` | 用内置粒子测试 ScreenLocked 输入链路，不依赖自定义材质 |
-| `swift_particle_menu_builtin_fixed` / `swift_particle_menu_builtin_follow` | 用内置粒子测试其他跟随模式 |
-| `swift_particle_menu_prev` / `swift_particle_menu_next` | 调试：切换当前 item |
-| `swift_particle_menu_confirm` | 调试：确认当前目标 |
-| `swift_particle_menu_close` | 关闭当前菜单 |
-| `swift_particle_menu_test` / `swift_particle_menu_overlay_test` | 粒子和 overlay 定位测试 |
-| `!patlas` / `patlas` | 独立 sequence-atlas PoC；运行时循环切换同一 VTEX 中的数字和空白 sequence |
-| `patlas_layout [x y scale\|reload]` | 查看、实时调节或重新加载 atlas PoC 的位置和缩放 |
-| `!ptext` / `ptext` | 打开独立的可配置信息面板 |
-| `ptext_set <rowId> <文字>` / `ptext_auto [rowId]` | 覆盖指定现有行，或恢复一行/全部行的数据源 |
-| `ptext_layout [x y scale\|reload]` | 查看、实时调节或重新加载 Particle Text 的位置和缩放 |
-
-## 配置分层
-
-不要把三类配置混在一起：
-
-| 修改目标 | 修改位置 | 是否需要重新生成/部署 |
-| --- | --- | --- |
-| 菜单标题、菜单树和视觉样式 | `menu_definition.json` | 执行 `tools/build_menu.ps1`；自动生成分页、子菜单跳转、补位、配置、资源和预览 |
-| 高级烘焙样式和生成页面 | `menu_config.json` | 高级路径；需要重新生成并部署资源 |
-| 菜单位置、尺寸、光标灵敏度、W/S、网络阈值 | SwiftlyS2 插件目录中的 `config.jsonc` | 自动热重载；部分布局值需关闭并重开菜单 |
-| 叶子 item 被选中后执行的功能 | `src/MenuActions.cs` 的 `RegisterMenuHandlers()` | 需要重新构建并部署插件 |
-| 动态文字面板和字符包 | `particle_text_ui.json` | 重新生成、编译和部署资源；生成的 manifest 随插件发布 |
-| 新的粒子行为或渲染器结构 | `tools/templates` 和生成脚本 | 需要生成、编译并部署资源 |
-
-日常增加 item、换文案或增加页面时，不要手改 `resources_src` 下的 MKS、VTEX、VPCF；这些都是可再生输出。也不需要修改粒子模板。
-
-## 运行时配置
-
-插件首次加载时会通过 SwiftlyS2 配置服务创建 `config.jsonc`，并监听文件变化。日志中的 `Particle menu config loaded from ...` 会显示实际路径。
-
-```jsonc
-{
-  "ParticleMenu": {
-    "Hud": {
-      "ItemScale": 0.18,
-      "HighlightScale": 0.18,
-      "ItemX": 0.0,
-      "TopY": 1.35,
-      "PanelY": 0.10,
-      "PanelScale": 0.44,
-      "ItemSpacing": 0.54,
-      "HighlightYOffset": 0.0,
-      "CursorSensitivityX": 0.042,
-      "CursorRowsPerPitchDegree": 0.20,
-      "CursorXLimit": 0.66
-    },
-    "World": {
-      "ScreenDistance": 72.0,
-      "WorldDistance": 115.0,
-      "ItemHalfWidth": 32.0,
-      "ItemHalfHeight": 4.2,
-      "ItemSpacing": 8.2,
-      "HighlightDepthOffset": 0.65,
-      "MaxInteractDistance": 260.0
-    },
-    "Input": {
-      "EnableWsNavigation": false
-    },
-    "Network": {
-      "CursorXStep": 0.004,
-      "CursorRowStep": 0.02,
-      "CursorSyncIntervalMs": 15,
-      "TransmitRefreshIntervalMs": 1000
-    }
-  }
-}
-```
-
-光标灵敏度主要由两个值控制：
-
-- `CursorSensitivityX`：水平灵敏度，值越大移动越快；有效范围 `0.001–0.25`。
-- `CursorRowsPerPitchDegree`：垂直灵敏度，值越大跨行越快；有效范围 `0.01–1.0`。
-- `CursorXLimit`：水平活动范围，不是灵敏度。
-
-灵敏度、活动范围、输入和网络阈值会在下一次 tick 应用于已经打开的菜单。HUD 布局和 World 参数在打开菜单时保存为会话快照，修改后需要关闭并重新输入 `!pmenu`。
-
-## 独立动态文字 Demo
-
-输入 `!pspeed` 打开只向当前玩家传输的独立 overlay，实时显示玩家水平速度；再次输入 `!pspeed`，或按 `R`/`Esc` 关闭。
-
-该 Demo 有意与 `!pmenu` 分离：它在 `src/DynamicTextDemo.cs` 中拥有自己的命令、会话字典、粒子根、生成面板/数字资源、Tick 更新、传输过滤和清理生命周期。普通菜单不会创建或更新任何速度实体。
-
-服务端每 100 毫秒采样一次，将结果四舍五入并限制为 `0–9999`，而且只有显示整数变化时才更新四个控制点分量。固定 VPCF 树包含“4 个数字位 × 10 个可复用数字选择器”；更新数值不会创建新实体。详见 [粒子实验与验证](docs/particle-experiments_CN.md)。
-
-信息面板没有鼠标、hover 或选择行为。独立的 `dynamic_text_demo.json` 控制屏幕位置、缩放、采样间隔和最大值。可用 `pspeed_layout <x> <y> <scale>` 实时调节已打开的面板；编辑文件后执行 `pspeed_layout reload` 重新加载。
-
-## Sequence Atlas 技术验证
-
-输入 `!patlas` 打开独立图集 PoC。面板会每 750ms 循环显示 `0123`、`1234`、……、`9012` 和一个全空白步骤，而且整个过程不会重建粒子实体。
-
-该 PoC 使用一个共享数字 VTEX 和四个字形槽。每个槽通过 `C_OP_SetFloat` 将 CP 分量写入 `PARTICLE_ATTRIBUTE_SEQUENCE_NUMBER`（属性 9）。资源拓扑从 `!pspeed` 的 41 个粒子系统缩减为 5 个。完整成功/失败判定见 [粒子实验与验证](docs/particle-experiments_CN.md)。
-
-独立的 `particle_atlas_poc.json` 控制位置与缩放，默认 `X=0、Y=0、Scale=0.45`，即屏幕居中。面板打开时可执行 `patlas_layout <x> <y> <scale>` 实时调整；编辑 JSON 后执行 `patlas_layout reload`。这些设置不读取也不修改 `dynamic_text_demo.json`。
-
-## 通用 Particle Text Runtime
-
-输入 `!ptext` 打开独立的可配置信息面板。开发者可以自由新增、删除和排序
-`Rows`；速度、名称、等级和 SteamID 只是示例。`ptext_set <rowId> <文字>` 覆盖
-指定现有行，`ptext_auto [rowId]` 恢复一行或全部行的数据源。
-
-![CS2 游戏内的可配置信息面板](docs/images/information-panel-in-game.png)
-
-生成器根据行数计算面板高度。每个内部文字根提供 7 个字形槽；一行可配置
-1–21 个 Unicode 字形，并自动拆成 1–3 个文字根。运行时只更新已有实体的控制点，
-不会按刷新频率重建实体。完整流程见
-[Particle Text Runtime](docs/particle-text-runtime_CN.md)。
-
-默认完整字符包使用 `tools/charset/` 中的 3500 常用汉字及英文、数字、
-中英文标点和常用符号（源自 [wy-luke/All-Chinese-Character-Set](https://github.com/wy-luke/All-Chinese-Character-Set)，感谢），
-生成到 57 个自动分片、每个 64-sequence 的字形 bank。运行时只为
-实际使用的“文字段 + bank”创建 `segment_bank_M` root；每个无 renderer 的 root 直接拥有
-7 个字形子粒子。完整固定面板是唯一背景，不挖空文字区域，也没有每段 backdrop。开发者
-只需为生僻字或特殊符号填写补充字符；插件仍直接传入普通字符串。
-
-## 娱乐音效箱 Demo
-
-同一插件还包含私有四宫格娱乐音效菜单。输入 `!box`（也兼容 `.box` 或 `box`），移动鼠标选择图片，按 `E` 或 `Mouse1` 播放随项目提供的 MP3 衍生 VSND 音频，按 `R` 或 `Esc` 关闭。
-
-![CS2 游戏内的娱乐音效箱菜单](docs/images/box-sound-menu-in-game.png)
-
-Box Sound HUD 只向操作者传输，并使用一个 ScreenLocked 根粒子。CP33/CP34 传递光标与 hover 状态，运行时仅同步发生变化的控制点。项目保留了 Breakout 武器箱掉落、碰撞追踪和按键交互逻辑；当前直接打开模式下默认禁用。
-
-音频路径、交互距离、生命周期和广播方式在 `box_sounds.json` 中配置。配置变更需要重新构建并部署插件；MP3 变化还需要重新编译 Source 2 资源。完整实现和部署说明见 [娱乐音效箱](docs/box-sound-feature_CN.md)。
-
-## 客制化菜单
-
-内容优先的开发建议直接运行或双击 `menu-studio.cmd`。本地可视化设计器同时覆盖可交互 `!pmenu` 和非交互 `!ptext` 信息面板，提供实时预览、自动分页/字形收集、安全主题预设、约束校验、一键生成工程和 C# handle stub。详见 [Swift Particle Menu Studio](docs/menu-studio_CN.md)。
-
-开发者从这里开始：
-
-- [十分钟快速开始](docs/getting-started_CN.md)：从设计、回调、动态文字到验证/部署的一条最短路径。
-- [Swift Particle Menu Studio](docs/menu-studio_CN.md)：无需编辑布局、PNG、VTEX 或 VPCF，直观设计交互菜单和动态信息面板。
-- [菜单交互实现原理](docs/menu-interaction-internals_CN.md)：视角输入如何变成虚拟光标、hover 控制点、粒子高亮和去重点击。
-- [可复用虚拟光标粒子菜单](docs/reusable-particle-menu-guide_CN.md)：当前复用边界、三图菜单教学和推荐的数据驱动架构。
-- [菜单客制化教程](docs/menu-customization-guide_CN.md)：改文案/样式、增加页面、接入 item 动作、调光标、生成和部署。
-- [菜单客制化教程](docs/menu-customization-guide_CN.md#代码集成-api)：菜单树、回调注册、代码打开/关闭和 `!ptext` API。
-- [独立离线菜单预览](docs/menu-preview_CN.md)：无需 CS2 或持续运行 Studio 服务，独立查看真实生成图层、测试自定义截图背景，并检查分页、hover、cursor 和场景对比度。
-- [粒子实验与验证](docs/particle-experiments_CN.md)：`!pspeed` 的限频数字 HUD 与 `!patlas` 的 sequence-atlas 技术验证。
-- [Particle Text Runtime](docs/particle-text-runtime_CN.md)：配置完整常用字符包、调用运行时编码器，并按需补充生僻字符。
-- [Workshop 正式部署](docs/workshop-deployment_CN.md)：通过 CS2 Workshop Tools 发布资源，搭配 SwiftlyS2 AddonsManager 分发，不为本菜单修改 `gameinfo.gi`。
-- [菜单资源生成器](docs/menu-resource-generator_CN.md)：PNG、MKS、VTEX、VPCF 的生成规则和运行时拓扑。
-- [Source 2 模板说明](tools/templates/README_CN.md)：只有增加粒子行为时才需要阅读。
-
-最快的开发流程是：
+环境要求：Node.js 20.19+、PowerShell 7+（`pwsh`）、.NET 10、SwiftlyS2；编译资源还需要 CS2 Workshop Tools。
 
 ```powershell
-# 1. 打开 Menu Studio，可视化编辑内容
 .\menu-studio.cmd
-# 2. 在浏览器中点击“生成工程”
-# 3. 实现生成的交互菜单/动态文字 stub
-# 4. 发布/编译，但不安装本地 override VPK，也不写 gameinfo.gi
-pwsh -NoProfile -ExecutionPolicy Bypass -File .\build_and_deploy.ps1 -SkipLocalVpk -SkipGameInfo -SkipServerVpk -SkipServerGameInfo
-# 5. 用 CS2 Workshop Manager 发布 addon，并把 ID 加入 AddonsManager
-# 6. 部署插件，按需重启/重载，再用 !pmenu 验证
 ```
 
-## 独立离线预览
+1. 在浏览器中编辑交互菜单或信息面板。
+2. 使用真实生成图层的 Live Preview 检查效果。
+3. 点击“生成工程”。
+4. 实现生成的 action / 数据 stub。
+5. 按照 [Workshop 正式部署](docs/workshop-deployment_CN.md)编译并发布资源。
 
-设计过程中推荐使用 Menu Studio 中央的 Live Preview。如果需要一份无需 CS2、服务器或持续运行 Studio 服务，并且可以独立保持打开的浏览器预览，可执行：
+如果使用文件方式维护菜单，请编辑 `config/authoring/menu_definition.json` 并运行 `tools/build_menu.ps1`。完整流程见[十分钟快速开始](docs/getting-started_CN.md)和[菜单客制化教程](docs/menu-customization-guide_CN.md)。
 
-```powershell
-pwsh -NoProfile -ExecutionPolicy Bypass -File .\tools\preview_menu.ps1
-```
+## 包含的粒子 UI
 
-独立预览器组合真实生成 PNG layer，支持鼠标 hover、选择、Previous/Next/Close、缩放调节和自定义游戏截图背景。输出为 `build/menu-preview/index.html`，不需要本地 Web server 或网络连接，并与 Menu Studio 共享命中模型。参数和精度边界见 [独立离线菜单预览](docs/menu-preview_CN.md)。
+| 入口 | 用途 |
+| --- | --- |
+| `!pmenu` | 主要的交互式粒子菜单 |
+| `!ptext` | 可配置的动态信息面板 |
+| `!pspeed` | 独立实时速度 HUD 实验 |
+| `!patlas` | 运行时 sequence-atlas 技术验证 |
+| `!box` | 可选的四宫格娱乐音效 Demo |
 
-## 一键验证
+别名、布局和诊断命令见[命令参考](docs/command-reference_CN.md)。
 
-提交或部署前，运行以下命令验证当前菜单、子菜单示例、生成的回调模板、粒子资源流水线和 C# 插件构建；它不会部署到服务器或改写 `menu_definition.json`：
+## 仓库结构
+
+| 路径 | 职责 |
+| --- | --- |
+| `config/authoring` | Menu Studio 项目和开发者编辑的源定义 |
+| `config/runtime` | 生成后或手动维护、随插件发布的数据 |
+| `config/schemas` | 作者格式使用的 JSON Schema |
+| `assets` | 生成器使用的原始美术资源 |
+| `src` | SwiftlyS2 插件实现 |
+| `resources_src` | 生成的 Source 2 源资源 |
+| `tools` | Menu Studio、生成器、模板、验证和部署工具 |
+| `docs` | 按任务组织的专题文档和文档图片 |
+
+运行时源文件在仓库中整理到 `config/runtime`，发布时仍会平铺到插件目录以保持兼容。详见[仓库目录与配置生命周期](docs/project-layout_CN.md)。
+
+## 文档导航
+
+| 主题 | 文档 |
+| --- | --- |
+| 最短上手流程 | [十分钟快速开始](docs/getting-started_CN.md) |
+| 可视化设计 | [Menu Studio](docs/menu-studio_CN.md) |
+| 菜单内容、回调和光标调节 | [菜单客制化教程](docs/menu-customization-guide_CN.md) |
+| 命令和别名 | [命令参考](docs/command-reference_CN.md) |
+| 仓库结构和配置生命周期 | [项目结构](docs/project-layout_CN.md) |
+| 视角输入、hover CP 和激活 | [菜单交互实现原理](docs/menu-interaction-internals_CN.md) |
+| 可复用虚拟光标架构 | [可复用粒子菜单](docs/reusable-particle-menu-guide_CN.md) |
+| 动态 Unicode 信息面板 | [Particle Text Runtime](docs/particle-text-runtime_CN.md) |
+| PNG/MKS/VTEX/VPCF 生成 | [菜单资源生成器](docs/menu-resource-generator_CN.md) |
+| 只在浏览器检查生成图层 | [独立离线预览](docs/menu-preview_CN.md) |
+| Workshop 与 AddonsManager 发布 | [Workshop 正式部署](docs/workshop-deployment_CN.md) |
+| `!pspeed` 与 `!patlas` 验证 | [粒子实验与验证](docs/particle-experiments_CN.md) |
+| 可选 Box Sound Demo | [娱乐音效箱](docs/box-sound-feature_CN.md) |
+
+## 验证与构建
+
+运行仓库冒烟验证，不执行部署：
 
 ```powershell
 pwsh -NoProfile -ExecutionPolicy Bypass -File .\tools\verify_menu.ps1
 ```
 
-默认只生成菜单 PNG/VPCF，刻意不触碰 3,000+ Particle Text 字形 PNG；只有修改 `particle_text_ui.json` 时才追加 `-IncludeParticleTextAssetGeneration`。只验证 JSON/API/编译、不生成任何资源时，追加 `-SkipAssetGeneration`。
-
-## 只生成或编译资源
-
-生成仓库内的 PNG、MKS、VTEX 和 VPCF 源文件：
-
-```powershell
-pwsh -NoProfile -ExecutionPolicy Bypass -File .\tools\generate_menu_assets.ps1
-```
-
-同步到 CS2 addon content 并用 Valve `resourcecompiler.exe` 编译：
-
-```powershell
-pwsh -NoProfile -ExecutionPolicy Bypass -File .\tools\build_source2_assets.ps1
-```
-
-资源构建默认是增量的：内容未变化的源文件和编译输出会保留；没有变化时跳过 resource compiler。需要完整重编译时使用 `-ForceAssetRebuild`，排查编译问题时加 `-VerboseAssetCompiler`。
-
-## 构建插件
+只构建 SwiftlyS2 插件：
 
 ```powershell
 dotnet build .\SwiftParticleMenuDemo.csproj
 ```
 
-输出目录为 `build/`。
+正式资源分发应使用 CS2 Workshop Tools 与 SwiftlyS2 AddonsManager。本地 override VPK 只适合明确的本地测试；发布前请阅读 [Workshop 正式部署](docs/workshop-deployment_CN.md)。
 
-## 构建和部署
+## 当前范围
 
-### 正式环境：Workshop + AddonsManager（推荐）
+- 这是粒子 UI，不是 Panorama DOM 或客户端布局引擎。
+- 交互拓扑每页固定六个槽位，最多支持 64 页；作者工具会自动隐藏这些约束。
+- Particle Text 最多支持 8 行、每行 21 个 Unicode 字形，字符集在构建期确定。
+- 当前资源命名空间代表一套主要自定义菜单；同时运行多套独立菜单需要额外命名空间和路由。
 
-正式资源分发应使用 CS2 Workshop Tools 和 [SwiftlyS2-Plugins/AddonsManager](https://github.com/SwiftlyS2-Plugins/AddonsManager)。不要在客户端或服务器 `gameinfo.gi` 中增加本项目的本地 override-VPK SearchPath。
+## 支持项目
 
-构建并部署插件/编译 addon，同时跳过全部本地 override 步骤：
+如果这个项目对你有帮助，可以通过 Ko-fi 支持后续开发：
 
-```powershell
-pwsh -NoProfile -ExecutionPolicy Bypass -File .\build_and_deploy.ps1 -SkipLocalVpk -SkipGameInfo -SkipServerVpk -SkipServerGameInfo
-```
-
-然后在 CS2 Workshop Tools 的 Workshop Manager 中发布或更新 `swift_particle_menu_demo`，并把得到的 Workshop item ID 配置到：
-
-```text
-game/csgo/addons/swiftlys2/configs/plugins/AddonsManager/config.jsonc
-Main.Addons
-```
-
-Workshop 分发粒子/材质资源；`SwiftParticleMenuDemo` C# 插件及其运行时 `menu_config.json` 仍需单独部署到服务器。完整步骤、AddonsManager 命令和更新流程见 [Workshop 正式部署](docs/workshop-deployment_CN.md)。
-
-### 仅本地 Override 测试
-
-不带参数运行脚本只适合明确需要的本地/进服 override 测试：
-
-```powershell
-pwsh -NoProfile -ExecutionPolicy Bypass -File .\build_and_deploy.ps1
-```
-
-默认流程会生成 `game/csgo/overrides/swift_particle_menu_demo.vpk`、复制到配置的专用服务器，并在两端 `gameinfo.gi` 的 `Game csgo` 之前加入：
-
-```text
-Game    csgo/overrides/swift_particle_menu_demo.vpk
-```
-
-Workshop 正式部署不要使用这条本菜单 SearchPath。如果之前本地测试遗留了该行，应在验证 Workshop 分发前删除，避免旧 override 覆盖 Workshop 版本。它不包括 SwiftlyS2 自身必须的 loader 行 `Game csgo/addons/swiftlys2`；服务器仍需保留后者。
-
-其他本地构建参数：
-
-```powershell
-pwsh -NoProfile -ExecutionPolicy Bypass -File .\build_and_deploy.ps1 -ServerRoot F:\csgoserver_win\cs2 -Cs2Root "F:\Program Files (x86)\Steam\steamapps\common\Counter-Strike Global Offensive"
-pwsh -NoProfile -ExecutionPolicy Bypass -File .\build_and_deploy.ps1 -ForceAssetRebuild -VerboseAssetCompiler
-pwsh -NoProfile -ExecutionPolicy Bypass -File .\build_and_deploy.ps1 -IncludeLegacyAssets
-```
-
-修改本地 override VPK 或 `gameinfo.gi` 挂载后，需要重启对应客户端/服务器。Workshop 正式部署则由 AddonsManager 为服务器和连接客户端下载并挂载同一个 Workshop 资源。
-
-## 当前边界
-
-- 这不是真正的 Panorama UI，没有 DOM 和客户端布局引擎；光标是由服务端虚拟坐标驱动的粒子。
-- Particle Text Runtime 最多支持 8 个开发者行、每行 21 个 Unicode 字形，并使用
-  构建期项目字形子集。无界任意字符串、运行时新纹理、段落和自动换行仍不属于
-  Particle 方案的能力范围。
-- 运行时粒子拓扑仍固定每页 6 个槽位，但 `build_menu.ps1` 会自动分页并添加透明禁用补位，普通开发者无需处理该约束。
-- 运行时使用稳定 item ID，并统一从 `src/MenuActions.cs` 的注册表分发。字符串选项会自动派生 ID；显示标题可能改名时应使用显式对象 `id`。有 `children` 的节点仅导航，不会调用 handler。
-- 当前资源命名空间只代表一个自定义菜单。命名配置可以替换这套菜单，但多个可同时寻址的独立菜单需要新的资源命名空间、粒子常量、预缓存项和命令路由。
-- `resources_src` 是生成结果，`tools/templates` 才是 Source 2 文本资源结构的源模板。
+[![Support me on Ko-fi](https://ko-fi.com/img/githubbutton_sm.svg)](https://ko-fi.com/K6C623WHCQ)

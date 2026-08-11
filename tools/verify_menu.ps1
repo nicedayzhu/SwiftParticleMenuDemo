@@ -3,11 +3,11 @@
     One-command smoke verification for the menu tree API and particle pipeline.
 
 .DESCRIPTION
-    Does not deploy to CS2 or modify menu_definition.json. It validates both the
+    Does not deploy to CS2 or modify config/authoring/menu_definition.json. It validates both the
     checked-in menu and the nested-menu example, then builds the plugin. Asset
     Menu asset generation is included by default, but the 3,000+ Particle Text
     glyph PNGs are deliberately left untouched. Use
-    -IncludeParticleTextAssetGeneration only after changing particle_text_ui.json.
+    -IncludeParticleTextAssetGeneration only after changing config/authoring/particle_text_ui.json.
     Use -SkipAssetGeneration for a faster code-and-authoring check.
 #>
 param(
@@ -83,7 +83,7 @@ try {
     if (!$SkipAssetGeneration) {
         Invoke-VerificationStep "Update generated menu configuration for the current definition" {
             & $buildMenu -NoOpen -NoPreview
-            $generatedConfig = Join-Path $projectRoot "menu_config.json"
+            $generatedConfig = Join-Path $projectRoot "config\runtime\menu_config.json"
             $config = Get-Content -Raw -LiteralPath $generatedConfig | ConvertFrom-Json -Depth 100
             # The default menu is editable through Studio, so its page count is
             # intentionally data-driven. Compare the checked-in generated
@@ -108,6 +108,9 @@ try {
 
     Invoke-VerificationStep "Build the SwiftlyS2 plugin" {
         dotnet build $projectFile --nologo
+        if ($LASTEXITCODE -ne 0) {
+            throw "dotnet build failed with exit code $LASTEXITCODE"
+        }
         $assembly = Join-Path $projectRoot "build\net10.0\SwiftParticleMenuDemo.dll"
         Assert-Condition (Test-Path -LiteralPath $assembly) "plugin assembly was not produced"
     }

@@ -43,7 +43,7 @@
 | 网络更新 | hover/页码立即更新，连续坐标按步长和时间限频 | 仅在值变化时更新，不使用主菜单的坐标限频 |
 | 点击去重 | 两条输入路径统一经过 180ms 激活门限 | 250ms 只防打开穿透；没有同等的统一激活门限 |
 | 激活结果 | 翻页、进子菜单、关闭或调用 `MenuActions`；叶子 action 后关闭 | 播放声音后保持菜单打开 |
-| 内容来源 | `menu_config.json` 的页、item、action | `box_sounds.json` 的声音；四个 ID、图片和布局仍固定 |
+| 内容来源 | `config/runtime/menu_config.json` 的页、item、action | `config/runtime/box_sounds.json` 的声音；四个 ID、图片和布局仍固定 |
 
 `!pmenu` 的 Fixed/FollowPosition 等非 HUD 模式使用准星射线与世界面板求交，
 不属于这里讨论的 ScreenLocked 虚拟光标核心。后续抽象时也不应强行把这条射线路径
@@ -91,7 +91,7 @@ owner-only transmit 的策略一致，但主菜单的 `ApplyMenuTransmit` 与 Bo
 这意味着第三个类似功能如果直接复制 Box Sound，会继续复制同一批状态机代码。
 它可以工作，但维护成本会随功能数量线性增长。
 
-另外，`box_sounds.json` 目前不是菜单拓扑定义：加载器仍按
+另外，`config/runtime/box_sounds.json` 目前不是菜单拓扑定义：加载器仍按
 `DefaultBoxSoundItems.Length` 和四个固定 ID 归一化；`BoxSoundItem.ParticlePath`
 主要用于预缓存，真正可见的 children 已静态写入 `box_sound_hud_root.vpcf`。
 `BoxSoundTileCenters` 的四个值中，运行时只使用 `[0]` 作为初始光标位置，后续命中完全
@@ -115,7 +115,7 @@ owner-only transmit 的策略一致，但主菜单的 `ApplyMenuTransmit` 与 Bo
 | 需求 | 当前工作量 |
 | --- | --- |
 | 保持 Box 四格、四个 ID 和 action，只替换四张图片 | 主要是替换源图并重新生成/编译；可视 label 烘焙在 PNG 中，也要同步生成脚本 |
-| 保持四格，只替换声音 | 修改 `box_sounds.json`，确保路径通过校验并重新加载/预缓存 |
+| 保持四格，只替换声音 | 修改 `config/runtime/box_sounds.json`，确保路径通过校验并重新部署/预缓存 |
 | 四格改为三个卡片 | 需要修改图片生成、VPCF 根拓扑、hover target、C# item 定义和 hit test |
 | 三张图片执行非音频 action | 还需要新的 action 配置与分发代码 |
 | 希望以后只填图片、矩形和 action | 需要先完成本文后半部分建议的通用抽象与 manifest 生成器 |
