@@ -2,13 +2,7 @@
 
 [English](README.md)
 
-SwiftParticleMenuDemo 是一个基于 SwiftlyS2 的 CS2 粒子菜单示例。项目不加载自定义 Panorama XML，而是用 Source 2 粒子、图片材质和服务端输入事件实现贴近 HUD 的菜单。
-
-同一插件现已包含私有四宫格娱乐音效菜单：输入 `!box`，移动鼠标选择图片，按 `E` 或 `Mouse1` 播放随项目提供的音频。完整说明见 [娱乐音效箱](docs/box-sound-feature_CN.md)。
-
-![CS2 游戏内的娱乐音效箱菜单](docs/images/box-sound-menu-in-game.png)
-
-当前推荐入口是玩家在聊天框输入：
+SwiftParticleMenuDemo 是一个基于 SwiftlyS2 的 CS2 粒子菜单示例。项目不加载自定义 Panorama XML，而是用 Source 2 粒子、图片材质和服务端输入事件实现贴近 HUD 的菜单。项目的核心功能和推荐入口是玩家在聊天框输入：
 
 ```text
 !pmenu
@@ -26,9 +20,6 @@ SwiftParticleMenuDemo 是一个基于 SwiftlyS2 的 CS2 粒子菜单示例。项
 
 ## 当前功能
 
-- `!box`、`.box` 或 `box` 打开只向操作者传输的四宫格音效菜单，包含四张图片和由 MP3 编译得到的 VSND 音频。
-- Box Sound HUD 使用一个 ScreenLocked 根粒子；CP33/CP34 传递光标与 hover 状态，运行时仅同步发生变化的控制点。
-- Breakout 武器箱掉落、碰撞追踪和按键交互逻辑已经保留；当前直接打开模式下默认禁用。
 - `!pmenu` 打开跟随玩家视角的 ScreenLocked 粒子 HUD；聊天命令会被插件消费，不会发送给其他玩家。
 - 开发者提供菜单树；`children` 自动成为子菜单，叶子节点自动生成回调 stub。工具会生成每页 6 行、子菜单返回路径和不可见禁用补位，最多 64 页。
 - 鼠标/视角移动驱动连续光标，`E` 或 `Mouse1` 激活当前目标，`R` 或 `Esc` 关闭。
@@ -50,13 +41,10 @@ ScreenLocked 模式只创建一个网络根粒子。根粒子直接挂载静态�
 
 聊天入口兼容 `!pmenu`、`.pmenu`、`pmenu`、`!swift_particle_menu` 和 `.swift_particle_menu`，但文档、服务器提示和后续开发统一推荐 `!pmenu`。
 
-音效菜单使用 `!box` 打开；选择图片后按 `E` 或 `Mouse1` 播放，按 `R` 或 `Esc` 关闭。
-
 ## 命令
 
 | 命令 | 用途 |
 | --- | --- |
-| `!box` / `.box` / `box` | 打开私有四宫格娱乐音效菜单 |
 | `!pmenu` | 推荐的玩家聊天入口，打开自定义 ScreenLocked 菜单 |
 | `pmenu` / `swift_particle_menu` / `swift_particle_menu_hud` | 控制台/raw command 入口，打开相同的自定义 ScreenLocked 菜单 |
 | `swift_particle_menu_fixed` | 打开固定在世界中的旧式面板 |
@@ -83,7 +71,6 @@ ScreenLocked 模式只创建一个网络根粒子。根粒子直接挂载静态�
 | 高级烘焙样式和生成页面 | `menu_config.json` | 高级路径；需要重新生成并部署资源 |
 | 菜单位置、尺寸、光标灵敏度、W/S、网络阈值 | SwiftlyS2 插件目录中的 `config.jsonc` | 自动热重载；部分布局值需关闭并重开菜单 |
 | 叶子 item 被选中后执行的功能 | `src/MenuActions.cs` 的 `RegisterMenuHandlers()` | 需要重新构建并部署插件 |
-| 音效箱音频路径、交互距离、生命周期和广播方式 | `box_sounds.json` | 配置变更需重新构建/部署插件；MP3 变化还需重新编译 Source 2 资源 |
 | 动态文字面板和字符包 | `particle_text_ui.json` | 重新生成、编译和部署资源；生成的 manifest 随插件发布 |
 | 新的粒子行为或渲染器结构 | `tools/templates` 和生成脚本 | 需要生成、编译并部署资源 |
 
@@ -176,6 +163,16 @@ ScreenLocked 模式只创建一个网络根粒子。根粒子直接挂载静态�
 实际使用的“文字段 + bank”创建 `segment_bank_M` root；每个无 renderer 的 root 直接拥有
 7 个字形子粒子。完整固定面板是唯一背景，不挖空文字区域，也没有每段 backdrop。开发者
 只需为生僻字或特殊符号填写补充字符；插件仍直接传入普通字符串。
+
+## 娱乐音效箱 Demo
+
+同一插件还包含私有四宫格娱乐音效菜单。输入 `!box`（也兼容 `.box` 或 `box`），移动鼠标选择图片，按 `E` 或 `Mouse1` 播放随项目提供的 MP3 衍生 VSND 音频，按 `R` 或 `Esc` 关闭。
+
+![CS2 游戏内的娱乐音效箱菜单](docs/images/box-sound-menu-in-game.png)
+
+Box Sound HUD 只向操作者传输，并使用一个 ScreenLocked 根粒子。CP33/CP34 传递光标与 hover 状态，运行时仅同步发生变化的控制点。项目保留了 Breakout 武器箱掉落、碰撞追踪和按键交互逻辑；当前直接打开模式下默认禁用。
+
+音频路径、交互距离、生命周期和广播方式在 `box_sounds.json` 中配置。配置变更需要重新构建并部署插件；MP3 变化还需要重新编译 Source 2 资源。完整实现和部署说明见 [娱乐音效箱](docs/box-sound-feature_CN.md)。
 
 ## 客制化菜单
 

@@ -2,13 +2,7 @@
 
 [Chinese](README_CN.md)
 
-SwiftParticleMenuDemo is a SwiftlyS2 example that implements a CS2 particle menu without loading custom Panorama XML. It combines Source 2 particles, image materials, and server-side input events to create a HUD-like menu.
-
-The same plugin also includes a private four-tile entertainment sound menu. Enter `!box`, move the mouse to select a tile, and press `E` or `Mouse1` to play its bundled sound. See the [Box Sound feature guide](docs/box-sound-feature_CN.md).
-
-![Box Sound menu running in CS2](docs/images/box-sound-menu-in-game.png)
-
-The recommended player entry point is the chat command:
+SwiftParticleMenuDemo is a SwiftlyS2 example that implements a CS2 particle menu without loading custom Panorama XML. It combines Source 2 particles, image materials, and server-side input events to create a HUD-like menu. Its primary feature and recommended player entry point is the chat command:
 
 ```text
 !pmenu
@@ -26,9 +20,6 @@ The player must be alive. After the menu opens, move the mouse to control the cu
 
 ## Current Features
 
-- `!box`, `.box`, or `box` opens a private four-tile sound menu with bundled images and MP3-derived VSND resources.
-- The Box Sound HUD uses one ScreenLocked root particle; CP33/CP34 carry its cursor and hover state, and only changed control points are synchronized.
-- The retained Breakout-case drop, trace, and use-key implementation is disabled in the current direct-open mode.
 - `!pmenu` opens a ScreenLocked particle HUD that follows the player's view. The plugin consumes the chat command, so it is not broadcast to other players.
 - Developers provide either a flat list or a tree using `children`. The authoring tool creates six-row pages, submenu targets, parent-page return paths, and invisible disabled padding automatically; up to 64 generated pages are supported.
 - Mouse/view movement drives a continuous cursor. `E` or `Mouse1` activates the target; `R` or `Esc` closes the menu.
@@ -50,13 +41,10 @@ ScreenLocked mode creates one networked root particle. The root directly owns th
 
 The chat hook also accepts `!pmenu`, `.pmenu`, `pmenu`, `!swift_particle_menu`, and `.swift_particle_menu`. Documentation, server hints, and future development should consistently use `!pmenu`.
 
-For the sound menu, enter `!box`, select one of the four image tiles, press `E` or `Mouse1` to play it, and press `R` or `Esc` to close.
-
 ## Commands
 
 | Command | Purpose |
 | --- | --- |
-| `!box` / `.box` / `box` | Open the private four-tile entertainment sound menu |
 | `!pmenu` | Recommended player chat command; opens the custom ScreenLocked menu |
 | `pmenu` / `swift_particle_menu` / `swift_particle_menu_hud` | Console/raw-command entry points for the same custom ScreenLocked menu |
 | `swift_particle_menu_fixed` | Opens the legacy fixed world panel |
@@ -83,7 +71,6 @@ Keep these responsibilities separate:
 | Advanced baked appearance and generated pages | `menu_config.json` | Advanced path; regenerate and deploy resources |
 | Menu position/scale, cursor sensitivity, W/S, and network thresholds | SwiftlyS2 plugin `config.jsonc` | Hot-reloaded; some layout values require closing and reopening the menu |
 | What a leaf item does | `RegisterMenuHandlers()` in `src/MenuActions.cs` | Rebuild and redeploy the plugin |
-| Box Sound paths, range, lifetime, and broadcast mode | `box_sounds.json` | Rebuild/redeploy the plugin for config changes; rebuild Source 2 assets when MP3 files change |
 | Dynamic Particle Text panel/character pack | `particle_text_ui.json` | Regenerate, compile, and deploy resources; the generated manifest ships with the plugin |
 | New particle behavior or renderer structure | `tools/templates` and the generator | Regenerate, compile, and deploy resources |
 
@@ -180,6 +167,16 @@ renderer-less root owns seven direct glyph children. The intact baked panel rema
 the sole background—there are no text-region cutouts or per-segment backdrops.
 Developers only list rare supplemental glyphs; plugin code still passes ordinary
 strings.
+
+## Box Sound Demo
+
+The same plugin also includes a private four-tile entertainment sound menu. Enter `!box` (also accepted as `.box` or `box`), move the mouse to select an image tile, and press `E` or `Mouse1` to play its bundled MP3-derived VSND sound. Press `R` or `Esc` to close it.
+
+![Box Sound menu running in CS2](docs/images/box-sound-menu-in-game.png)
+
+The Box Sound HUD is transmitted only to its operator and uses one ScreenLocked root particle. CP33/CP34 carry the cursor and hover state, and the runtime synchronizes only changed control points. Its retained Breakout-case drop, collision trace, and use-key implementation is disabled in the current direct-open mode.
+
+Configure sound paths, interaction range, lifetime, and broadcast mode in `box_sounds.json`. Configuration changes require rebuilding and redeploying the plugin; MP3 changes also require rebuilding the Source 2 resources. See the [Box Sound feature guide](docs/box-sound-feature_CN.md) for the complete implementation and deployment notes.
 
 ## Customizing the Menu
 
