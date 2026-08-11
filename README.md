@@ -110,6 +110,12 @@ Production resource delivery should use CS2 Workshop Tools with SwiftlyS2 Addons
 - Particle Text supports up to eight rows and 21 Unicode glyphs per row from a build-time character set.
 - The current resource namespace represents one primary custom menu; simultaneous independent menus require separate namespaces and routing.
 
+## License
+
+Project-authored code and documentation are available under the [MIT License](LICENSE). Third-party material and notices are documented in [Third-Party Licenses and Notices](THIRD_PARTY_LICENSES.md).
+
+The bundled character lists sourced from `wy-luke/All-Chinese-Character-Set` are not covered by this project's MIT License because the upstream repository does not currently declare a license. Review the third-party notice before redistribution.
+
 ## Support
 
 If this project is useful to you, you can support continued development on Ko-fi:

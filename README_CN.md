@@ -111,6 +111,12 @@ dotnet build .\SwiftParticleMenuDemo.csproj
 - Particle Text 最多支持 8 行、每行 21 个 Unicode 字形，字符集在构建期确定。
 - 当前资源命名空间代表一套主要自定义菜单；同时运行多套独立菜单需要额外命名空间和路由。
 
+## 开源协议
+
+项目自行编写的代码和文档采用 [MIT License](LICENSE)。第三方材料和许可声明见[第三方许可证与声明](THIRD_PARTY_LICENSES.md)。
+
+仓库中源自 `wy-luke/All-Chinese-Character-Set` 的字符表不属于本项目 MIT 授权范围，因为该上游仓库目前没有声明许可证。再次分发前请阅读第三方声明并确认授权。
+
 ## 支持项目
 
 如果这个项目对你有帮助，可以通过 Ko-fi 支持后续开发：

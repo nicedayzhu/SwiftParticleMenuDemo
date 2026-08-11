@@ -48,5 +48,7 @@ Files under `resources_src` are reproducible outputs. For ordinary menu or infor
 | `menu-studio-stop.cmd` | Stop its local service |
 | `build_and_deploy.ps1` | Build and deploy the plugin and Source 2 resources |
 | `SwiftParticleMenuDemo.sln` / `.csproj` | IDE and .NET build entry points |
+| `LICENSE` | MIT license for project-authored material |
+| `THIRD_PARTY_LICENSES.md` | Third-party attribution, license terms, and exceptions |
 
 For authoring steps, see [Menu Studio](menu-studio.md) and the [Menu Customization Guide](menu-customization-guide.md). For production packaging, see [Workshop Deployment](workshop-deployment.md).

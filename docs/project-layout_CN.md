@@ -48,5 +48,7 @@ tools/                  生成器、Menu Studio、模板和构建工具
 | `menu-studio-stop.cmd` | 停止本地服务 |
 | `build_and_deploy.ps1` | 构建并部署插件与 Source 2 资源 |
 | `SwiftParticleMenuDemo.sln` / `.csproj` | IDE 和 .NET 构建入口 |
+| `LICENSE` | 项目自行编写内容使用的 MIT 协议 |
+| `THIRD_PARTY_LICENSES.md` | 第三方归属、许可条款和例外说明 |
 
 作者工作流见 [Menu Studio](menu-studio_CN.md) 和[菜单客制化教程](menu-customization-guide_CN.md)；正式打包与分发见 [Workshop 正式部署](workshop-deployment_CN.md)。
