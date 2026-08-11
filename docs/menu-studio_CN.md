@@ -19,6 +19,10 @@ Menu Studio 是项目的统一可视化设计入口，覆盖两类已经验证�
 
 它不会生成业务逻辑。开发者仍然在插件端决定点击某个 action 后做什么，以及速度、等级、名称等数据从哪里读取。
 
+![Menu Studio 交互菜单工作区，中央显示真实生成图层预览](images/menu-studio-web-preview.png)
+
+工作区把当前任务集中在一个页面：顶部负责项目导入、导出、保存和生成；左侧编辑整体设计；中央使用真实生成图层进行 Live Preview；右侧管理菜单树和当前选中项；底部显示预览同步状态以及 Source 2 生成、编译和部署的边界。
+
 ## 启动
 
 在项目根目录双击：
@@ -121,6 +125,12 @@ ResourceCompiler 生成并部署。Studio 底部会明确显示这两个阶段�
 `build_menu.ps1 -NoOpen` 生成链路。在新图层完成前，画布明确显示“正在刷新”，
 不会用 HTML/CSS 文案冒充最终资源。完成后通过 cache-busting 重新加载真实 PNG，
 因此交互预览使用真实 PNG 图层，信息面板直接显示生成器输出的整张最终预览。
+
+### Studio Live Preview 与独立离线预览
+
+Menu Studio 中央的 Live Preview 是日常设计的主要入口：项目变化后自动刷新，并把编辑、校验和生成放在同一页面。独立的 `tools/preview_menu.ps1` 流程仍然保留，适用于需要单文件本地 HTML 预览、自定义游戏背景截图，或希望关闭 Studio 服务后继续查看预览的情况。它输出 `build/menu-preview/index.html`；完整用法见 [独立离线菜单预览](menu-preview_CN.md)。
+
+独立页面的实现位于 `tools/menu_preview`。这不是未使用的遗留目录：Menu Studio 仍会加载其中共享的 `preview_model.js`，Studio 测试也会执行对应的命中测试。共享同一模型可以避免两个浏览器界面在 item、底部按钮、分页和 cursor 命中规则上产生偏差。
 
 ## 主题和样式
 

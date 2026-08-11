@@ -188,7 +188,7 @@ Start with these documents:
 - [Menu Interaction Internals](docs/menu-interaction-internals.md): how view-angle input becomes a virtual cursor, hover CPs, particle highlights, and debounced activation.
 - [Reusable Virtual-Cursor Particle Menus](docs/reusable-particle-menu-guide.md): current reuse boundaries, a three-image tutorial, and the recommended data-driven architecture.
 - [Menu Customization Guide](docs/menu-customization-guide.md): change content/style, add pages, implement actions, tune the cursor, and deploy.
-- [Offline Menu Preview](docs/menu-preview.md): inspect the generated menu, pagination, hover, cursor, and contrast without starting CS2.
+- [Standalone Offline Menu Preview](docs/menu-preview.md): keep a self-contained generated-layer preview open, test custom screenshot backgrounds, and inspect pagination, hover, cursor, and contrast without CS2 or a running Studio service.
 - [Particle Experiments and Validation](docs/particle-experiments.md): the rate-limited `!pspeed` HUD and live sequence-atlas `!patlas` validation.
 - [Particle Text Runtime](docs/particle-text-runtime.md): configure the full common character pack, use the runtime encoder, and add rare supplemental glyphs when needed.
 - [Workshop Deployment](docs/workshop-deployment.md): publish resources through CS2 Workshop Tools and distribute them with SwiftlyS2 AddonsManager without a menu-specific `gameinfo.gi` edit.
@@ -208,15 +208,15 @@ pwsh -NoProfile -ExecutionPolicy Bypass -File .\build_and_deploy.ps1 -SkipLocalV
 # 6. Deploy the plugin, restart/reload as required, and validate with !pmenu
 ```
 
-## Offline Preview
+## Standalone Offline Preview
 
-Generate the current assets and open an interactive browser preview without entering a server:
+Menu Studio's central Live Preview is the recommended surface while authoring. To generate a self-contained browser preview that can remain open without CS2, a server, or the Studio service, run:
 
 ```powershell
 pwsh -NoProfile -ExecutionPolicy Bypass -File .\tools\preview_menu.ps1
 ```
 
-The preview composes the actual generated PNG layers, supports mouse hover, selection, Previous/Next/Close, scale adjustment, and custom screenshot backgrounds. It writes `build/menu-preview/index.html`; no local web server or network connection is required. See [Offline Menu Preview](docs/menu-preview.md) for options and accuracy limits.
+The standalone preview composes the actual generated PNG layers, supports mouse hover, selection, Previous/Next/Close, scale adjustment, and custom screenshot backgrounds. It writes `build/menu-preview/index.html`; no local web server or network connection is required. It shares its hit-test model with Menu Studio. See [Standalone Offline Menu Preview](docs/menu-preview.md) for options and accuracy limits.
 
 ## Generate or Compile Resources Only
 

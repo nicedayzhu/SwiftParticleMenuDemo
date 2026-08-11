@@ -1,8 +1,10 @@
-# 离线菜单预览
+# 独立离线菜单预览
 
 [English](menu-preview.md)
 
-离线预览器可以在普通桌面浏览器中渲染当前粒子菜单，不需要启动 CS2、不需要连接游戏，也不需要专用服务器。
+日常可视化设计应优先使用 [Menu Studio](menu-studio_CN.md)，其中央 Live Preview 会在编辑项目时自动刷新。这个独立辅助工具可以在普通桌面浏览器中渲染当前粒子菜单，不需要启动 CS2、不需要连接游戏、不需要专用服务器，也不需要保持 Studio 服务运行。
+
+需要单文件本地 HTML 预览、希望在自定义游戏截图上检查菜单，或想让生成结果独立于设计会话持续打开时，可以使用它。
 
 它组合的就是 Source 2 资源所使用的生成 PNG layer，包括 shell、页面状态、总页数、六个 item、行高亮、导航高亮和 cursor。开发者可以在部署 VPK 前检查文字、对比度、分页和交互。
 
@@ -80,10 +82,12 @@ pwsh -NoProfile -ExecutionPolicy Bypass -File .\tools\preview_menu.ps1 -NoOpen
 | `tools/preview_menu.ps1` | 校验/生成资源、创建预览页面并打开浏览器 |
 | `tools/menu_preview/index.template.html` | 预览应用结构 |
 | `tools/menu_preview/preview.css` | 桌面/响应式布局和模拟场景 |
-| `tools/menu_preview/preview_model.js` | 共享资源命名和与插件一致的命中规则 |
+| `tools/menu_preview/preview_model.js` | 共享资源命名和与插件一致的命中规则；Menu Studio 也会加载它 |
 | `tools/menu_preview/preview.js` | layer 组合、命中测试、分页和控制器 |
 | `tools/menu_preview/preview_model.test.js` | 无依赖的 item/footer 命中测试 |
 | `build/menu-preview/index.html` | 生成的本地页面，不是源文件 |
+
+`tools/menu_preview` 仍是有效的共享组件，并非被 Menu Studio 替代后遗留的废弃目录。独立页面拥有自己的 HTML、CSS 和控制器；`preview_model.js` 及其测试则与 Studio 共享，使两个预览界面使用相同的 1024×1024 命中模型。
 
 ## 常见问题
 

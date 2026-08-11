@@ -186,7 +186,7 @@ Box Sound HUD 只向操作者传输，并使用一个 ScreenLocked 根粒子。C
 - [可复用虚拟光标粒子菜单](docs/reusable-particle-menu-guide_CN.md)：当前复用边界、三图菜单教学和推荐的数据驱动架构。
 - [菜单客制化教程](docs/menu-customization-guide_CN.md)：改文案/样式、增加页面、接入 item 动作、调光标、生成和部署。
 - [菜单客制化教程](docs/menu-customization-guide_CN.md#代码集成-api)：菜单树、回调注册、代码打开/关闭和 `!ptext` API。
-- [离线菜单预览](docs/menu-preview_CN.md)：不启动 CS2，直接检查生成菜单、分页、hover、cursor 和场景对比度。
+- [独立离线菜单预览](docs/menu-preview_CN.md)：无需 CS2 或持续运行 Studio 服务，独立查看真实生成图层、测试自定义截图背景，并检查分页、hover、cursor 和场景对比度。
 - [粒子实验与验证](docs/particle-experiments_CN.md)：`!pspeed` 的限频数字 HUD 与 `!patlas` 的 sequence-atlas 技术验证。
 - [Particle Text Runtime](docs/particle-text-runtime_CN.md)：配置完整常用字符包、调用运行时编码器，并按需补充生僻字符。
 - [Workshop 正式部署](docs/workshop-deployment_CN.md)：通过 CS2 Workshop Tools 发布资源，搭配 SwiftlyS2 AddonsManager 分发，不为本菜单修改 `gameinfo.gi`。
@@ -206,15 +206,15 @@ pwsh -NoProfile -ExecutionPolicy Bypass -File .\build_and_deploy.ps1 -SkipLocalV
 # 6. 部署插件，按需重启/重载，再用 !pmenu 验证
 ```
 
-## 离线预览
+## 独立离线预览
 
-不进服务器，直接生成当前资源并打开交互式浏览器预览：
+设计过程中推荐使用 Menu Studio 中央的 Live Preview。如果需要一份无需 CS2、服务器或持续运行 Studio 服务，并且可以独立保持打开的浏览器预览，可执行：
 
 ```powershell
 pwsh -NoProfile -ExecutionPolicy Bypass -File .\tools\preview_menu.ps1
 ```
 
-预览器组合真实生成 PNG layer，支持鼠标 hover、选择、Previous/Next/Close、缩放调节和自定义游戏截图背景。输出为 `build/menu-preview/index.html`，不需要本地 Web server 或网络连接。参数和精度边界见 [离线菜单预览](docs/menu-preview_CN.md)。
+独立预览器组合真实生成 PNG layer，支持鼠标 hover、选择、Previous/Next/Close、缩放调节和自定义游戏截图背景。输出为 `build/menu-preview/index.html`，不需要本地 Web server 或网络连接，并与 Menu Studio 共享命中模型。参数和精度边界见 [独立离线菜单预览](docs/menu-preview_CN.md)。
 
 ## 一键验证
 

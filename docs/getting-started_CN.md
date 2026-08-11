@@ -150,7 +150,7 @@ pwsh -NoProfile -ExecutionPolicy Bypass -File .\build_and_deploy.ps1 `
 - [菜单客制化教程](menu-customization-guide_CN.md#代码集成-api)：代码注册、菜单打开/关闭和 `!ptext` API。
 - [菜单资源生成器](menu-resource-generator_CN.md)：PNG/MKS/VTEX/VPCF 生成与 CP 拓扑。
 - [Particle Text Runtime](particle-text-runtime_CN.md#维护契约)：稳定字形序列、bank 与实体生命周期。
-- [离线菜单预览](menu-preview_CN.md)：无需启动 CS2 检查生成后的真实图层。
+- [独立离线菜单预览](menu-preview_CN.md)：无需启动 CS2 或持续运行 Studio 服务，独立检查生成后的真实图层。
 
 除非你要新增粒子行为或修改资源模板，否则不必阅读 `tools/templates` 或手工编辑
 `resources_src`。

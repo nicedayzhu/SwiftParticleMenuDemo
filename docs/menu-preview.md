@@ -1,8 +1,10 @@
-# Offline Menu Preview
+# Standalone Offline Menu Preview
 
 [Chinese](menu-preview_CN.md)
 
-The offline preview renders the current particle menu in a normal desktop browser. It does not require CS2, a game client connection, or a dedicated server.
+The primary visual-authoring experience is [Menu Studio](menu-studio.md), whose central Live Preview refreshes while a project is edited. This standalone companion renders the current particle menu in a normal desktop browser without requiring CS2, a game client connection, a dedicated server, or a running Studio service.
+
+Use it when you need a self-contained local HTML preview, want to test the menu over a custom game screenshot, or prefer to keep a generated preview open independently from the authoring session.
 
 It composes the same generated PNG layers used by the Source 2 resources, including the shell, page status, total page count, six item rows, row highlight, navigation highlights, and cursor. This makes it useful for reviewing text, contrast, pagination, and interaction before deploying a VPK.
 
@@ -80,10 +82,12 @@ The final resource and input-chain check should still be performed in game, but 
 | `tools/preview_menu.ps1` | Validates/generates assets, writes the preview page, and opens it |
 | `tools/menu_preview/index.template.html` | Preview application markup |
 | `tools/menu_preview/preview.css` | Desktop/responsive layout and simulated scenes |
-| `tools/menu_preview/preview_model.js` | Shared asset naming and plugin-equivalent hit-test rules |
+| `tools/menu_preview/preview_model.js` | Shared asset naming and plugin-equivalent hit-test rules; also loaded by Menu Studio |
 | `tools/menu_preview/preview.js` | Layer composition, hit testing, pagination, and controls |
 | `tools/menu_preview/preview_model.test.js` | Dependency-free Node tests for item/footer targeting |
 | `build/menu-preview/index.html` | Generated local page; not a source file |
+
+`tools/menu_preview` remains an active shared component rather than an abandoned predecessor to Menu Studio. The standalone page owns its HTML/CSS/controller, while `preview_model.js` and its tests are shared with Studio so both previews use the same 1024×1024 targeting model.
 
 ## Troubleshooting
 
